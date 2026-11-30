@@ -33,7 +33,15 @@ vi.mock('@syena/ds', async (importOriginal) => {
   const digits = (n: number) => (String(n).split('.')[1] ?? '').length;
   return {
     ...actual,
-    DataTable: ({ caption, columns, rows, density, maxVisibleRows }: { caption: string; columns: Col[]; rows: Record<string, unknown>[]; density?: string; maxVisibleRows?: number }) => (
+    DataTable: ({ caption, columns, rows, density, maxVisibleRows, onFilterChange }: { caption: string; columns: Col[]; rows: Record<string, unknown>[]; density?: string; maxVisibleRows?: number; onFilterChange?: (info: unknown) => void }) => (
+      <>
+      {/* Stands in for the table's filter report: a filter that leaves no rows, and one taken off. */}
+      {onFilterChange ? (
+        <>
+          <button type="button" onClick={() => onFilterChange({ active: true, shown: 0, loaded: rows.length, clear: () => {} })}>apply filter</button>
+          <button type="button" onClick={() => onFilterChange({ active: false, shown: rows.length, loaded: rows.length, clear: () => {} })}>remove filter</button>
+        </>
+      ) : null}
       <table aria-label={caption} data-density={density ?? 'comfortable'} data-max-rows={maxVisibleRows ?? 10}>
         <thead>
           <tr>
@@ -63,6 +71,7 @@ vi.mock('@syena/ds', async (importOriginal) => {
           ))}
         </tbody>
       </table>
+      </>
     ),
   };
 });
@@ -559,6 +568,40 @@ describe('DataExplorerPage', () => {
     expect(links.map((l) => l.getAttribute('href'))).toEqual(['#dataset-preview', '#summary-stats']);
     expect(document.getElementById('dataset-preview')).not.toBeNull();
     expect(document.getElementById('summary-stats')).not.toBeNull();
+  });
+});
+
+describe('what a column filter on the preview does not reach', () => {
+  it('says it searches only this page while one is applied, and nothing otherwise', async () => {
+    const user = userEvent.setup();
+    setUp({ data: { ...DATA, total_rows: 120 } });
+    renderPage();
+    await screen.findByText('120 rows · page 1 of 3');
+    expect(screen.queryByText(/Column filters/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'apply filter' }));
+    expect(screen.getByText('Column filters search only this page: 0 of its 1 rows shown. Summary Statistics and the download do not follow them.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'remove filter' }));
+    expect(screen.queryByText(/Column filters/)).not.toBeInTheDocument();
+  });
+
+  it('does not speak of a page when there is only one', async () => {
+    const user = userEvent.setup();
+    setUp();
+    renderPage();
+    await screen.findByText('1 rows · page 1 of 1');
+    await user.click(screen.getByRole('button', { name: 'apply filter' }));
+    expect(screen.getByText('Column filters: 0 of 1 rows shown. Summary Statistics and the download do not follow them.')).toBeInTheDocument();
+  });
+
+  it('starts the next page without the notice', async () => {
+    const user = userEvent.setup();
+    setUp({ data: { ...DATA, total_rows: 120 } });
+    renderPage();
+    await screen.findByText('120 rows · page 1 of 3');
+    await user.click(screen.getByRole('button', { name: 'apply filter' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('button', { name: 'apply filter' });
+    await waitFor(() => expect(screen.queryByText(/Column filters/)).not.toBeInTheDocument());
   });
 });
 

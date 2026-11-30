@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { MethodNote } from '../components/MethodNote';
 import { METHODS_ANCHORS, type MethodsAnchor } from '../lib/methodology';
-import { Button, MultiSelect, RangeSlider, DataTable, InlineAlert, Select, Spinner, Text, useReducedMotion, type DataTableColumn } from '@syena/ds';
+import { Button, MultiSelect, RangeSlider, DataTable, InlineAlert, Select, Spinner, Text, useReducedMotion, type DataTableColumn, type DataTableFilterInfo } from '@syena/ds';
 import type { JumpLinkItem } from '@syena/ds';
 import { api } from '../api/client';
 import { useAsync } from '../hooks/useAsync';
@@ -52,6 +52,25 @@ const COUNTRY_FILTER_NOTE: Record<ExplorerDataset['grain'], string> = {
 const methodsAnchor = (name: string): MethodsAnchor => Object.values(METHODS_ANCHORS).find((a) => a === name) ?? METHODS_ANCHORS.sources;
 
 const writeYears = (years: number[]) => (years.length === 1 ? `${years[0]} is` : `${years.slice(0, -1).join(', ')} and ${years[years.length - 1]} are`);
+
+// The preview table, and under it, while a column filter is applied, what the filter does not reach: the API pages the rows, so it searches only those shown here
+// (SPEC.md §5.38). The state lives here, with the table, so it goes when the table does (a change of page, data set or page-wide filter).
+function FilterReach({ paged, children }: { paged: boolean; children: (onFilterChange: (info: DataTableFilterInfo) => void) => ReactNode }) {
+  const [filter, setFilter] = useState<DataTableFilterInfo | null>(null);
+  return (
+    <>
+      {children(setFilter)}
+      <div role="status">
+        {filter?.active ? (
+          <p className="syn-caption" style={{ color: 'var(--syn-color-text-muted)', margin: '8px 0 0' }}>
+            {paged ? `Column filters search only this page: ${filter.shown} of its ${filter.loaded} rows shown.` : `Column filters: ${filter.shown} of ${filter.loaded} rows shown.`}{' '}
+            Summary Statistics and the download do not follow them.
+          </p>
+        ) : null}
+      </div>
+    </>
+  );
+}
 
 // Split out so the data/summary fetches only ever start once `meta` (and the default
 // column selection / year range derived from it) are already known -- avoiding a wasted
@@ -166,7 +185,11 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
           <p className="syn-caption" style={{ color: 'var(--syn-color-text-muted)', margin: '4px 0 8px' }}>
             {data.data.total_rows.toLocaleString()} rows · page {page} of {totalPages}
           </p>
-          <DataTable filterable density="compact" maxVisibleRows={14} caption={`${dataset.title}, ${yearMin}–${yearMax}`} columns={dataColumns} rows={data.data.rows} />
+          <FilterReach paged={totalPages > 1}>
+            {(onFilterChange) => (
+              <DataTable filterable onFilterChange={onFilterChange} density="compact" maxVisibleRows={14} caption={`${dataset.title}, ${yearMin}–${yearMax}`} columns={dataColumns} rows={data.data!.rows} />
+            )}
+          </FilterReach>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>
             <Button variant="secondary" size="small" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
               Previous
