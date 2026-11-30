@@ -1,7 +1,8 @@
 // Opens every page with a table, and checks that each of the ten tables has a filter button on every column and that no header text runs under it. Every column's
 // filter is opened: it must be the kind expected (a checklist of values on the columns named below, a number or text filter on the rest), open where it can be
 // reached, and close on Escape with focus back on its button. Every checklist filters by a ticked value, searches and clears; each table's first number or text
-// filter filters and clears. The Ask page's tables are drawn from a canned answer (the request to the agent is answered here), so no model is called.
+// filter filters and clears. The Data Explorer's preview must hold as many rows as it states. The Ask page's tables are drawn from a canned answer (the request
+// to the agent is answered here), so no model is called.
 // Usage: node scripts/check-table-filters.mjs <base url> [WxH ...]   (default 1440x900 and 390x844)
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -129,6 +130,11 @@ for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
       // Every column's filter.
       const rows = () => table.locator('[aria-rowcount]').first().getAttribute('aria-rowcount').then((n) => Number(n) - 1);
       const before = await rows();
+      // The preview holds the whole selection, not a page of it: as many rows as the count above it states.
+      if (typeof caption !== 'string') {
+        const stated = await page.locator('#dataset-preview p').filter({ hasText: /^[\d,]+ rows$/ }).allInnerTexts();
+        if (stated.length !== 1 || Number(stated[0].replace(/\D/g, '')) !== before) fail(where, `the table holds ${before} rows and the page states ${stated.join(', ') || 'no count'}`);
+      }
       let conditionsTried = false;
       let lists = 0;
       for (const column of columns.values()) {

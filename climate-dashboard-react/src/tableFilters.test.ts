@@ -15,7 +15,7 @@ const TABLES = [
   'agent/climateWidgets.tsx: "Emissions by gas"',
   'pages/CountryProfilePage.tsx: {`Key statistics for ${country}`}',
   'pages/DataExplorerPage.tsx: "Summary statistics"',
-  'pages/DataExplorerPage.tsx: {`${dataset.title}, ${yearMin}–${yearMax}`}',
+  'pages/DataExplorerPage.tsx: {`${dataset.title}, ${data.data!.yearMin}–${data.data!.yearMax}`}',
   'pages/ForecastsPage.tsx: "ETS(A,Ad,N) fitted parameters by country"',
   'pages/ForecastsPage.tsx: "Five-model comparison: mean absolute error and root mean squared error"',
   'pages/ForecastsPage.tsx: "Forecast summary by country"',
