@@ -2,7 +2,8 @@
 // filter is opened: it must be the kind expected (a checklist of values on the columns named below, a number or text filter on the rest), open where it can be
 // reached, and close on Escape with focus back on its button. Every checklist filters by a ticked value, searches and clears; each table's first number or text
 // filter filters and clears. The Data Explorer's preview must hold as many rows as it states. The Ask page's tables are drawn from a canned answer (the request
-// to the agent is answered here), so no model is called.
+// to the agent is answered here), so no model is called. Last, on the Data Explorer: a filter on a column the reader removes is cleared, and does not come back
+// with the column.
 // Usage: node scripts/check-table-filters.mjs <base url> [WxH ...]   (default 1440x900 and 390x844)
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -52,6 +53,7 @@ const PAGES = [
 const browser = await chromium.launch({ args: ['--disable-features=OverlayScrollbar'], ignoreDefaultArgs: ['--hide-scrollbars'] });
 let failures = 0;
 let checked = 0;
+let removals = 0;
 const fail = (where, what) => { failures += 1; console.log(`FAIL ${where}: ${what}`); };
 
 for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
@@ -224,6 +226,59 @@ for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
     await context.close();
   }
 }
+// A filter on a column the reader removes: its rows come back, nothing says a filter is on, and the column returns without it (SPEC.md §5.38). At a desktop width,
+// where the column picker is on the page.
+{
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${base}/data-explorer`, { waitUntil: 'networkidle' });
+  const preview = page.locator('#dataset-preview');
+  const grid = preview.locator('.ag-root-wrapper');
+  await grid.locator('.ag-header-cell').first().waitFor({ timeout: 20000 }).catch(() => {});
+  const rows = () => grid.locator('[aria-rowcount]').first().getAttribute('aria-rowcount').then((n) => Number(n) - 1);
+  const notice = preview.getByText(/^Column filters:/);
+  const header = (name) => grid.getByRole('button', { name: new RegExp(`^Filter ${name}(, filtered)?$`) });
+  const toggle = async (name) => {
+    await page.getByRole('combobox', { name: /Columns/ }).click();
+    await page.getByRole('option', { name, exact: true }).click();
+    await page.keyboard.press('Escape');
+  };
+  const filters = [
+    { column: 'Country', apply: () => preview.getByRole('group', { name: 'Country values' }).locator('label').first().click() },
+    { column: 'CO2', apply: () => preview.locator('.ag-popup .ag-filter input[type="number"]:visible').first().fill('-987654321') },
+  ];
+  for (const { column, apply } of filters) {
+    const where = `removed column "${column}"`;
+    try {
+      const before = await rows();
+      await header(column).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await header(column).click();
+      await apply();
+      await page.keyboard.press('Escape');
+      await notice.waitFor({ timeout: 5000 });
+      if (!((await rows()) < before)) fail(where, 'the filter did not narrow the rows');
+      await toggle(column);
+      await header(column).waitFor({ state: 'detached', timeout: 20000 });
+      await page.waitForTimeout(1500);
+      if ((await rows()) !== before) fail(where, `removed, ${await rows()} of ${before} rows show`);
+      if (await notice.count()) fail(where, `removed, the page still says "${await notice.innerText()}"`);
+      await toggle(column);
+      await header(column).waitFor({ timeout: 20000 });
+      await page.waitForTimeout(1500);
+      const label = await header(column).getAttribute('aria-label');
+      if ((await rows()) !== before || label !== `Filter ${column}` || (await notice.count())) fail(where, `added again, the filter came back (${await rows()} of ${before} rows, button "${label}")`);
+      else console.log(`seen ${where}: filter cleared, ${before} rows`);
+      removals += 1;
+    } catch (e) {
+      fail(where, e.message.split('\n')[0]);
+    }
+  }
+  if (errors.length) fail('removed column', `page errors: ${errors.join('; ')}`);
+  await context.close();
+}
 await browser.close();
-console.log(failures === 0 ? `PASS: filters on all ${checked} table checks` : `FAIL: ${failures} failure(s) in ${checked} table checks`);
+const done = `${checked} table checks and ${removals} removed-column checks`;
+console.log(failures === 0 ? `PASS: filters on all ${done}` : `FAIL: ${failures} failure(s) in ${done}`);
 process.exit(failures === 0 ? 0 : 1);

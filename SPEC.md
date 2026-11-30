@@ -2501,6 +2501,7 @@ Every table had column filters before the move to the design system, through the
 | While loading | The table on screen stays, under its own years, with the loading spinner, until the next one arrives; the column filters and the sort stay with it. A change of data set starts afresh |
 | One request per change | The selection is fetched once it has rested for 300 ms, so a drag of the year slider is one request, not one for each step |
 | Compression | The API gzips any answer of 1,000 bytes or more for a caller that accepts it (`GZipMiddleware`, level 5; `api/main.py`, `api/tests/test_compression.py`). Whole selections of 17.7 MB and 15.5 MB of JSON leave the server as 2.0 MB and 1.2 MB, in about 90 ms and 45 ms |
+| A removed column | Its filter goes with it: the rows return, and the column comes back unfiltered (the browser check) |
 | Offline copies | `api/explorer/data` is cached as the rest of the API is (`NetworkFirst`, 7 days), in its own cache, `explorer-data-cache`, holding the last 3 answers and dropped if storage runs out: one whole selection can be 15 MB or more unpacked, and the shared cache keeps 80 |
 | Number formatting | `lib/explorerFigures.ts` keeps one `Intl.NumberFormat` for each number of decimals. A formatter made for every cell took most of the time to draw a large table |
 | No on-demand loading | Every selection loads when chosen, with the normal loading state. Through the public preview (brotli), each data set as it opens is under 0.3 MB; the largest selections are country emissions with all 79 columns, 2.6 MB, and country emissions by gas with every year and column, 1.6 MB |
@@ -2509,7 +2510,7 @@ Every table had column filters before the move to the design system, through the
 | Aspect | Detail |
 |---|---|
 | Source check | `climate-dashboard-react/src/tableFilters.test.ts`: the ten tables by file and caption, each written with a bare `filterable`, no column opting out, and the checklist columns by name. A table or checklist column added or removed fails it until the list is updated |
-| Browser check | `climate-dashboard-react/scripts/check-table-filters.mjs <base url>`, 1440×900 and 390×844: a filter button of at least 24 px on every column, no header text under it or outside its cell; every column's filter is of the expected kind, opens in view, closes on Escape and returns focus; every checklist filters by a ticked value, searches and clears; each table's first number or text filter filters and clears; the Data Explorer preview holds as many rows as it states. The Ask page's tables are drawn from a canned answer |
+| Browser check | `climate-dashboard-react/scripts/check-table-filters.mjs <base url>`, 1440×900 and 390×844: a filter button of at least 24 px on every column, no header text under it or outside its cell; every column's filter is of the expected kind, opens in view, closes on Escape and returns focus; every checklist filters by a ticked value, searches and clears; each table's first number or text filter filters and clears; the Data Explorer preview holds as many rows as it states; last, a checklist filter and a number filter on columns that are then removed are cleared and do not return with the column. The Ask page's tables are drawn from a canned answer |
 
 ---
 
