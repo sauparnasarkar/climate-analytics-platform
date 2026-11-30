@@ -2487,6 +2487,15 @@ On the shipped page the Data set select and the card sit in the page body, below
 3. **Left as they are, pending a decision:** at 1024 px the analysis bar wraps to 258 px (304 px with the jump row; the select is about 350 px wide); and the column headings use the catalog's full names, with mixed "CO2"/"CO₂", "1850-1900" and "MtCO2e"/"Mt CO2".
 4. **Known, not a bug:** OWID column units are empty until the monthly refresh downloads the OWID codebook.
 
+### 5.38 Column filters on the tables
+
+Every table had column filters before the move to the design system, through the old table's default, and lost them in the move. The design system's `DataTable` now has them when asked (`filterable`), and all ten tables ask: Key statistics (Country Profile), cumulative emissions (Scenario Comparison), the forecast summary, model comparison and ETS parameters (Forecasts), the preview and summary statistics (Data Explorer), and the three table widgets on the Ask page. No column opts out. A numeric column has a number filter on its value; any other column a text filter on what the cell shows. As before the move, the Data Explorer's preview is paged by the API, so its filters search only the rows on the page shown and are cleared by a change of page.
+
+| Aspect | Detail |
+|---|---|
+| Source check | `climate-dashboard-react/src/tableFilters.test.ts`: the ten tables by file and caption, each written with a bare `filterable`, no column opting out. A table added or removed fails it until the list is updated |
+| Browser check | `climate-dashboard-react/scripts/check-table-filters.mjs <base url>`, 1440×900 and 390×844: a filter button on every column, no header text under it, the first column's filter opens in view, filters, clears, closes on Escape and returns focus. The Ask page's tables are drawn from a canned answer |
+
 ---
 
 ## 6. Post-Ship Corrections to the Curriculum Notebooks

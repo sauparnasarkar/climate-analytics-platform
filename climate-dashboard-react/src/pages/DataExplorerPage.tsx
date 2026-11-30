@@ -166,7 +166,7 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
           <p className="syn-caption" style={{ color: 'var(--syn-color-text-muted)', margin: '4px 0 8px' }}>
             {data.data.total_rows.toLocaleString()} rows · page {page} of {totalPages}
           </p>
-          <DataTable density="compact" maxVisibleRows={14} caption={`${dataset.title}, ${yearMin}–${yearMax}`} columns={dataColumns} rows={data.data.rows} />
+          <DataTable filterable density="compact" maxVisibleRows={14} caption={`${dataset.title}, ${yearMin}–${yearMax}`} columns={dataColumns} rows={data.data.rows} />
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>
             <Button variant="secondary" size="small" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
               Previous
@@ -208,7 +208,7 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
       ) : summary.error ? (
         <InlineAlert variant="error">{summary.error}</InlineAlert>
       ) : summary.data ? (
-        <DataTable density="compact" maxVisibleRows={14} caption="Summary statistics" columns={SUMMARY_COLUMNS} rows={summary.data.rows} />
+        <DataTable filterable density="compact" maxVisibleRows={14} caption="Summary statistics" columns={SUMMARY_COLUMNS} rows={summary.data.rows} />
       ) : null}
       <MethodNote anchor={methodsAnchor(dataset.methods_anchor)}>{dataset.method_note}</MethodNote>
     </div>

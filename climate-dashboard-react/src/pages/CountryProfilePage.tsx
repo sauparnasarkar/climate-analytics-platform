@@ -112,7 +112,7 @@ function CountryProfileContent({ featured, expanded }: { featured: string[]; exp
 
           <div id="key-stats" style={{ marginTop: 24 }}>
             <h2 className="syn-title-sm">Key Statistics</h2>
-            <DataTable caption={`Key statistics for ${country}`} columns={KEY_STATISTICS_COLUMNS} rows={data.table} />
+            <DataTable filterable caption={`Key statistics for ${country}`} columns={KEY_STATISTICS_COLUMNS} rows={data.table} />
           </div>
 
           <div id={CUMULATIVE_ANCHOR} style={{ marginTop: 24 }}>

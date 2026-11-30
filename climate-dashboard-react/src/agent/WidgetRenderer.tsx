@@ -68,7 +68,7 @@ function GridWidget({
   return (
     <Card header={<CardHeader title={title} />}>
       {note && <InlineAlert variant="default">{note}</InlineAlert>}
-      <DataTable caption={`Table of ${title}`} columns={columns} rows={rows} />
+      <DataTable filterable caption={`Table of ${title}`} columns={columns} rows={rows} />
       <SourceLine text={source} />
     </Card>
   );

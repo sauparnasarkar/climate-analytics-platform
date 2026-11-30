@@ -96,7 +96,7 @@ function ForecastsContent({ expanded, seedCountry }: { expanded: string[]; seedC
     accordionItems.push({
       id: 'model-comparison',
       title: 'Five-Model Comparison Table (MAE / RMSE)',
-      content: <DataTable caption="Five-model comparison: mean absolute error and root mean squared error" columns={columns} rows={modelComparison.data.rows} />,
+      content: <DataTable filterable caption="Five-model comparison: mean absolute error and root mean squared error" columns={columns} rows={modelComparison.data.rows} />,
     });
   }
 
@@ -110,7 +110,7 @@ function ForecastsContent({ expanded, seedCountry }: { expanded: string[]; seedC
             <strong>α</strong> (level smoothing), <strong>β*</strong> (trend smoothing), and <strong>φ</strong> (damping)
             for each country's Holt's Damped Trend model, fit on 1990–2018.
           </p>
-          <DataTable caption="ETS(A,Ad,N) fitted parameters by country" columns={ETS_COLUMNS} rows={etsParams.data.rows} />
+          <DataTable filterable caption="ETS(A,Ad,N) fitted parameters by country" columns={ETS_COLUMNS} rows={etsParams.data.rows} />
         </>
       ),
     });
@@ -201,7 +201,7 @@ function ForecastsContent({ expanded, seedCountry }: { expanded: string[]; seedC
       ) : summary.error ? (
         <InlineAlert variant="error">{summary.error}</InlineAlert>
       ) : summary.data ? (
-        <DataTable caption="Forecast summary by country" columns={SUMMARY_COLUMNS} rows={summary.data.rows} />
+        <DataTable filterable caption="Forecast summary by country" columns={SUMMARY_COLUMNS} rows={summary.data.rows} />
       ) : null}
 
       {accordionItems.length > 0 && (

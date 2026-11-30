@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:night": "node scripts/check-night-surfaces.mjs",
+    "check:table-filters": "node scripts/check-table-filters.mjs",
     "check:landing-nav": "node scripts/check-landing-nav.mjs",
     "check:landing-kpis": "node scripts/check-landing-kpis.mjs",
     "check:landing-line-heights": "node scripts/check-landing-line-heights.mjs",

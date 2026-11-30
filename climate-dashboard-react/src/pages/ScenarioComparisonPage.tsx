@@ -304,7 +304,7 @@ function ScenarioComparisonContent({ featured, expanded }: { featured: string[];
         ) : cumulative.error ? (
           <InlineAlert variant="error">{cumulative.error}</InlineAlert>
         ) : cumulative.data ? (
-          <DataTable caption="Cumulative emissions by country under each scenario, 2025–2040" columns={cumulativeColumns} rows={cumulativeRows} />
+          <DataTable filterable caption="Cumulative emissions by country under each scenario, 2025–2040" columns={cumulativeColumns} rows={cumulativeRows} />
         ) : null}
       </div>
       <MethodNote anchor={METHODS_ANCHORS.scenarios}>
