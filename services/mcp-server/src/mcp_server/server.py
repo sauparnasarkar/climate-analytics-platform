@@ -21,6 +21,9 @@ from mcp.server.transport_security import TransportSecuritySettings
 from .client import get_client
 
 DEFAULT_STREAMABLE_HTTP_PORT = 8765
+# The largest request body the server reads; a longer one is refused with 413. The SDK's own limit is 4 MiB. A tool call naming every sovereign country is about
+# 3 KB, so this leaves a wide margin while bounding what one request can make the server parse.
+MAX_REQUEST_BODY_BYTES = 64 * 1024
 
 
 def _normalize_deploy_prefix(raw: str | None) -> str:
@@ -170,6 +173,7 @@ def main() -> None:
             port=port,
             streamable_http_path=streamable_http_path,
             transport_security=transport_security,
+            max_request_body_size=MAX_REQUEST_BODY_BYTES,
         )
     elif transport == "stdio":
         mcp.run(transport="stdio")

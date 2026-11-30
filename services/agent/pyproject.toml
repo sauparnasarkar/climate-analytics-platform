@@ -23,6 +23,9 @@ dependencies = [
     # pip-audit, 2026-10-23: mcp (the client library here) < 1.30.0 carries CVE-2026-59951; certifi < 2026.10.19 still trusts a revoked root.
     "mcp>=1.30.0",
     "certifi>=2026.10.19",
+    # Dependabot, 2026-11-30: opentelemetry-api (indirect, through anthropic and fastapi) < 1.45.2 spends quadratic time on a malformed traceparent
+    # value (CVE-2026-126360).
+    "opentelemetry-api>=1.45.2",
 ]
 
 [project.optional-dependencies]

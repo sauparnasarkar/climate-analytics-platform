@@ -369,6 +369,10 @@ exists, those two facts are separable — the binding itself does not need to ch
 reads as a deliberate defense-in-depth choice (Access at the edge, network isolation
 underneath) rather than a stopgap for missing auth.
 
+**Request size.** `main()` runs the transport with `max_request_body_size=MAX_REQUEST_BODY_BYTES`, 64 KiB, where the SDK's default is 4 MiB: a tool
+call naming every sovereign country is about 3 KB, and a longer body is refused with 413 (`tests/test_server.py`). It bounds what one request can make the
+server parse; it does not replace upgrading a parser with a known flaw.
+
 ### 8.4 Required changes
 
 - [x] `services/mcp-server/src/mcp_server/server.py` — reads `DEPLOY_BASE_PATH` (via a local

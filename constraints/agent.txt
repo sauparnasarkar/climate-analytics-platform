@@ -2,6 +2,7 @@
 # Use as a constraints file: pip install -c constraints/agent.txt <the usual install arguments>.
 # Constraints only limit versions: a package listed here that the install does not need is not installed.
 # The environments that were running on 2026-10-23 held older versions of several of these (see the earlier version of this file in the history); a running environment keeps its versions until it is rebuilt.
+# opentelemetry-api raised to 1.45.2 on 2026-11-30 (CVE-2026-126360); the other versions are unchanged.
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anthropic==1.17.0
@@ -40,7 +41,7 @@ langgraph==1.2.16
 langsmith==0.14.12
 mcp==1.30.0
 openai==3.37.0
-opentelemetry-api==1.45.1
+opentelemetry-api==1.45.2
 orjson==3.13.0
 ormsgpack==1.13.0
 packaging==26.3
