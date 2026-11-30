@@ -21,6 +21,15 @@ export function apiRuntimeCachePattern(base: string): RegExp {
   return new RegExp(`^https?://[^/]+${escapeRegExp(base)}api/`);
 }
 
+/** The Data Explorer's table rows, `api/explorer/data` under a given base, which have their own, much smaller saved-copy cache: one whole selection can be 15 MB or
+ * more once unpacked (SPEC.md §5.38), against the many small answers the shared API cache is sized for. Its route goes before the API's, since the first match wins. */
+export function explorerDataCachePattern(base: string): RegExp {
+  return new RegExp(`^https?://[^/]+${escapeRegExp(base)}api/explorer/data(\\?|$)`);
+}
+
+/** How many of those answers are kept. */
+export const EXPLORER_DATA_COPIES = 3;
+
 // Paths the tunnel routes to *backends* (api/, services/mcp-server, services/agent) rather than to
 // this SPA. At a prefixed base (labs.syena.io/app-prefix/) the service worker's scope
 // was already narrow; at the root base of climate-analytics.syena.io (SPEC.md §5.25) it

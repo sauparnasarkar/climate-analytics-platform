@@ -1946,7 +1946,7 @@ On a laptop with about 700 px of page height the hero sat at its 504 px floor an
 
 | Area | Specification |
 |---|---|
-| Service worker | API responses are cached `NetworkFirst` (5 s timeout) in `api-cache`. The route pattern is built by `apiRuntimeCachePattern(base)` (`lib/basePath.ts`) and matches the request's **full URL**, anchored after the origin. Only HTTP 200 responses are stored; at most 80 entries, 7 days |
+| Service worker | API responses are cached `NetworkFirst` (5 s timeout) in `api-cache`. The route pattern is built by `apiRuntimeCachePattern(base)` (`lib/basePath.ts`) and matches the request's **full URL**, anchored after the origin. Only HTTP 200 responses are stored; at most 80 entries, 7 days. The Data Explorer's rows are the exception, in their own cache of 3 (§5.38) |
 | Contrast | Text on a primary button meets 4.5:1 in every theme and state. In the dark themes that is a dark-ink label on the brand fill (`syena-design-system`) |
 | Reflow | No page scrolls horizontally at 320 CSS px. In the compact header the wordmark shrinks and truncates; the Menu button never does |
 | Phone charts | The Scenario treemap drops its side colourbar below the phone breakpoint |
@@ -2500,6 +2500,7 @@ Every table had column filters before the move to the design system, through the
 | API cap | `/api/explorer/data` takes `page_size` up to 60,000 (it was 500), just above the largest data set, country emissions by gas (56,358 rows on 2026-11-30). A fixed cap, not unlimited. A selection past it shows its first rows and says how many there are |
 | While loading | The table on screen stays, under its own years, with the loading spinner, until the next one arrives; the column filters and the sort stay with it. A change of data set starts afresh |
 | One request per change | The selection is fetched once it has rested for 300 ms, so a drag of the year slider is one request, not one for each step |
+| Offline copies | `api/explorer/data` is cached as the rest of the API is (`NetworkFirst`, 7 days), in its own cache, `explorer-data-cache`, holding the last 3 answers and dropped if storage runs out: one whole selection can be 15 MB or more unpacked, and the shared cache keeps 80 |
 | Number formatting | `lib/explorerFigures.ts` keeps one `Intl.NumberFormat` for each number of decimals. A formatter made for every cell took most of the time to draw a large table |
 | No on-demand loading | Every selection loads when chosen, with the normal loading state. Through the public preview (brotli), each data set as it opens is under 0.3 MB; the largest selections are country emissions with all 79 columns, 2.6 MB, and country emissions by gas with every year and column, 1.6 MB |
 | Times | Data request to table, 390×844, CPU four times slower, 1.6 Mbit/s, design system `401504b`: country emissions 2.2 s as opened and 15.3 s with every column; country emissions by gas 2.7 s as opened and 9.7 s with every year. About 9.8 s and 6.5 s of the large two is the download, measured from a local server sending 1.9 MB and 1.2 MB (gzip); the public preview sends more (above), so they take longer there |

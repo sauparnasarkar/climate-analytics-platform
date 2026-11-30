@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
-import { apiProxyTarget, apiRuntimeCachePattern, backendProxyKey, navigateFallbackDenylist, stripTrailingSlash } from './src/lib/basePath.js'
+import { apiProxyTarget, apiRuntimeCachePattern, explorerDataCachePattern, EXPLORER_DATA_COPIES, backendProxyKey, navigateFallbackDenylist, stripTrailingSlash } from './src/lib/basePath.js'
 import { SECURITY_HEADERS } from './src/lib/securityHeaders.js'
 import { WORKER_CACHE_CONTROL, isWorkerScript } from './src/lib/workerCache.js'
 import { savedCopyPlugin } from './src/lib/savedCopy.js'
@@ -246,6 +246,19 @@ export default defineConfig({
         // before falling back to any cached copy), and let Workbox's default
         // precache-then-serve behavior handle the built JS/CSS/icons as-is.
         runtimeCaching: [
+          // The Data Explorer's rows come first and are kept apart, a few only: each is a whole selection, up to tens of megabytes once unpacked, and the API
+          // cache below would keep 80 of them.
+          {
+            urlPattern: explorerDataCachePattern(base),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'explorer-data-cache',
+              networkTimeoutSeconds: 5,
+              cacheableResponse: { statuses: [200] },
+              plugins: [savedCopyPlugin],
+              expiration: { maxEntries: EXPLORER_DATA_COPIES, maxAgeSeconds: 7 * 24 * 60 * 60, purgeOnQuotaError: true },
+            },
+          },
           {
             // A regex literal, not a function closing over `base` — vite-plugin-pwa
             // serializes this urlPattern into the standalone sw.js file as a string;
