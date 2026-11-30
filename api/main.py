@@ -2,6 +2,7 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from .routers import correlation, country_profile, countries, explorer, forecasts, historical, overview, scenarios
 from .schemas import HealthResponse
@@ -93,6 +94,13 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=["*"],
 )
+
+# Answers from this size up are sent gzipped to a caller that accepts it. A whole Data Explorer selection is up to 18 MB of JSON, which otherwise crosses the tunnel
+# to the edge as it is; anything smaller than this would gain nothing worth the work. The level is a middle one: the highest costs several times the time for a few
+# per cent of the size, and compressing holds up the server's other requests while it runs.
+GZIP_MINIMUM_BYTES = 1000
+GZIP_LEVEL = 5
+app.add_middleware(GZipMiddleware, minimum_size=GZIP_MINIMUM_BYTES, compresslevel=GZIP_LEVEL)
 
 app.include_router(overview.router, prefix="/api")
 app.include_router(historical.router, prefix="/api")
