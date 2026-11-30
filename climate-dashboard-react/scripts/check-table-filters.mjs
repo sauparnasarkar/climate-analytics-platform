@@ -1,10 +1,11 @@
 // Opens every page with a table, and checks that each of the ten tables has a filter button on every column and that no header text runs under it. Every column's
 // filter is opened: it must be the kind expected (a checklist of values on the columns named below, a number or text filter on the rest), open where it can be
-// reached, and close on Escape with focus back on its button. Every checklist filters by a ticked value, searches and clears; each table's first number or text
+// reached, and close on Escape with focus back on its button. Every checklist filters by a ticked value, searches and clears, and Escape closes it straight after Clear; each table's first number or text
 // filter filters and clears. The Data Explorer's preview must hold as many rows as it states. The Ask page's tables are drawn from a canned answer (the request
 // to the agent is answered here), so no model is called. Last, on the Data Explorer: a filter on a column the reader removes is cleared, and does not come back
 // with the column.
 // Usage: node scripts/check-table-filters.mjs <base url> [WxH ...]   (default 1440x900 and 390x844)
+// CHECK_TIMEOUT_MS: how long to wait for a page or a table to arrive (30000 by default); raise it on a slow link.
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { chromium } = createRequire(path.resolve(here, '../../../syena-design-system/package.json'))('playwright');
 const [base = 'http://127.0.0.1:4273', ...sizes] = process.argv.slice(2);
 
+const patience = Number(process.env.CHECK_TIMEOUT_MS) || 30000;
 const widget = (intent, title, source_tool_call, props, extra) => ({ intent, title, source_tool_call, props, ...extra });
 const ELEVEN = ['Algeria', 'Argentina', 'Australia', 'Brazil', 'Canada', 'China', 'Egypt', 'France', 'Germany', 'India', 'Japan'];
 const mover = (country, change) => ({ country, co2_1990: 100, co2_latest: 100 + change, absolute_change: change, pct_change: change });
@@ -64,7 +66,7 @@ for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     if (ask) await page.route('**/agent/query', (r) => r.fulfill({ status: 200, contentType: 'text/event-stream', body: `event: result\ndata: ${JSON.stringify(ANSWER)}\n\n` }));
-    await page.goto(base + route, { waitUntil: 'networkidle' });
+    try { await page.goto(base + route, { waitUntil: 'networkidle', timeout: patience }); } catch (e) { fail(`${size} ${route}`, `the page did not load: ${e.message.split('\n')[0]}`); await context.close(); continue; }
     if (ask) {
       const input = page.getByRole('textbox', { name: 'Ask about climate emissions' });
       await input.fill('check');
@@ -72,7 +74,7 @@ for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
     }
     for (const name of open) {
       const button = page.getByRole('button', { name }).and(page.locator('[aria-expanded="false"]'));
-      await button.first().waitFor({ timeout: 20000 }).catch(() => {}); // the section is drawn when its data arrives
+      await button.first().waitFor({ timeout: patience }).catch(() => {}); // the section is drawn when its data arrives
       if ((await button.count()) === 1) await button.click();
       else fail(`${size} ${route}`, `no one closed section named ${name}`);
     }
@@ -81,13 +83,13 @@ for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
     for (const { caption, values } of tables) {
       const where = `${size} ${route} "${caption}"`;
       const captionEl = page.locator('p[id]').filter({ hasText: typeof caption === 'string' ? new RegExp(`^${caption.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) : caption });
-      await captionEl.first().waitFor({ timeout: 20000 }).catch(() => {}); // a table is drawn when its data arrives
+      await captionEl.first().waitFor({ timeout: patience }).catch(() => {}); // a table is drawn when its data arrives
       if ((await captionEl.count()) !== 1) { fail(where, `${await captionEl.count()} captions found`); continue; }
       const id = await captionEl.getAttribute('id');
       // The table's own element: the caption's row and the grid share it.
       const table = page.locator(`xpath=//p[@id="${id}"]/ancestor::div[.//div[contains(@class,"ag-root-wrapper")]][1]`);
       await table.scrollIntoViewIfNeeded();
-      await table.locator('.ag-header-cell').first().waitFor({ timeout: 10000 });
+      await table.locator('.ag-header-cell').first().waitFor({ timeout: patience });
       checked += 1;
 
       // Every column, scrolling sideways, since the grid only draws the columns in view.
@@ -200,8 +202,9 @@ for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
             if ((await rows()) !== before) fail(at, `Clear left ${await rows()} of ${before} rows`);
             if ((await choices.count()) !== offered) fail(at, `${await choices.count()} of ${offered} values listed after Clear`);
             if ((await button.getAttribute('aria-label')) !== `Filter ${column.name}`) fail(at, 'the button still says the column is filtered');
-            // Escape is pressed from the search box, empty: with text in it the first Escape only clears the text.
-            await field.focus();
+            // Escape is pressed from wherever Clear left the focus, which must still be in the filter: Clear disables itself, and focus once fell to the page with it,
+            // so that Escape no longer closed anything.
+            if (!(await popup.evaluate((el) => el.contains(document.activeElement)))) fail(at, 'after Clear the focus left the filter');
           }
         } else if (!conditionsTried) {
           conditionsTried = true;
@@ -233,10 +236,10 @@ for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${base}/data-explorer`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/data-explorer`, { waitUntil: 'networkidle', timeout: patience }).catch((e) => fail('removed column', `the page did not load: ${e.message.split('\n')[0]}`));
   const preview = page.locator('#dataset-preview');
   const grid = preview.locator('.ag-root-wrapper');
-  await grid.locator('.ag-header-cell').first().waitFor({ timeout: 20000 }).catch(() => {});
+  await grid.locator('.ag-header-cell').first().waitFor({ timeout: patience }).catch(() => {});
   const rows = () => grid.locator('[aria-rowcount]').first().getAttribute('aria-rowcount').then((n) => Number(n) - 1);
   const notice = preview.getByText(/^Column filters:/);
   const header = (name) => grid.getByRole('button', { name: new RegExp(`^Filter ${name}(, filtered)?$`) });
@@ -260,12 +263,12 @@ for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
       await notice.waitFor({ timeout: 5000 });
       if (!((await rows()) < before)) fail(where, 'the filter did not narrow the rows');
       await toggle(column);
-      await header(column).waitFor({ state: 'detached', timeout: 20000 });
+      await header(column).waitFor({ state: 'detached', timeout: patience });
       await page.waitForTimeout(1500);
       if ((await rows()) !== before) fail(where, `removed, ${await rows()} of ${before} rows show`);
       if (await notice.count()) fail(where, `removed, the page still says "${await notice.innerText()}"`);
       await toggle(column);
-      await header(column).waitFor({ timeout: 20000 });
+      await header(column).waitFor({ timeout: patience });
       await page.waitForTimeout(1500);
       const label = await header(column).getAttribute('aria-label');
       if ((await rows()) !== before || label !== `Filter ${column}` || (await notice.count())) fail(where, `added again, the filter came back (${await rows()} of ${before} rows, button "${label}")`);
