@@ -2506,7 +2506,7 @@ Every table had column filters before the move to the design system, through the
 | Offline copies | `api/explorer/data` is cached as the rest of the API is (`NetworkFirst`, 7 days), in its own cache, `explorer-data-cache`, holding the last 3 answers and dropped if storage runs out: one whole selection can be 15 MB or more unpacked, and the shared cache keeps 80 |
 | Number formatting | `lib/explorerFigures.ts` keeps one `Intl.NumberFormat` for each number of decimals. A formatter made for every cell took most of the time to draw a large table |
 | No on-demand loading | Every selection loads when chosen, with the normal loading state. Through the public preview, gzipped by the API, each data set as it opens is under 0.3 MB; the largest selections are country emissions with all 79 columns, 2.0 MB, and country emissions by gas with every year and column, 1.2 MB |
-| Times | Data request to table, 390×844, CPU four times slower, 1.6 Mbit/s, 150 ms, design system `087ab49`, median of three (a laptop in low-power mode): country emissions 2.2 s as opened and 14.9 s with every column; country emissions by gas 2.2 s as opened and 8.7 s with every year. About 9.8 s and 6.5 s of the large two is the download. On the previous pin, `401504b`, the large two took 18.3 s and 11.8 s |
+| Times | Data request to table, 390×844, CPU four times slower, 1.6 Mbit/s, 150 ms, design system `4ff6ac3`, median of three (a laptop in low-power mode): country emissions 2.0 s as opened and 13.3 s with every column; country emissions by gas 2.2 s as opened and 8.9 s with every year. About 9.8 s and 6.5 s of the large two is the download. Measured in the same run on `401504b`, the large two took 18.6 s and 12.8 s |
 
 | Aspect | Detail |
 |---|---|
