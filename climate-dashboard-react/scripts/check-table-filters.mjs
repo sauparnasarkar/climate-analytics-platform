@@ -1,6 +1,7 @@
-// Opens every page with a table, and checks that each of the ten tables has a filter button on every column, that the button's filter opens where it can be
-// reached, that it filters the rows, that Escape closes it and puts focus back, and that no header text runs under its button. The Ask page's three tables are
-// drawn from a canned answer (the request to the agent is answered here), so no model is called.
+// Opens every page with a table, and checks that each of the ten tables has a filter button on every column and that no header text runs under it. Every column's
+// filter is opened: it must be the kind expected (a checklist of values on the columns named below, a number or text filter on the rest), open where it can be
+// reached, and close on Escape with focus back on its button. Every checklist filters by a ticked value, searches and clears; each table's first number or text
+// filter filters and clears. The Ask page's tables are drawn from a canned answer (the request to the agent is answered here), so no model is called.
 // Usage: node scripts/check-table-filters.mjs <base url> [WxH ...]   (default 1440x900 and 390x844)
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -10,23 +11,41 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { chromium } = createRequire(path.resolve(here, '../../../syena-design-system/package.json'))('playwright');
 const [base = 'http://127.0.0.1:4273', ...sizes] = process.argv.slice(2);
 
-const widget = (intent, title, source_tool_call, extra) => ({ intent, title, source_tool_call, props: {}, ...extra });
+const widget = (intent, title, source_tool_call, props, extra) => ({ intent, title, source_tool_call, props, ...extra });
+const ELEVEN = ['Algeria', 'Argentina', 'Australia', 'Brazil', 'Canada', 'China', 'Egypt', 'France', 'Germany', 'India', 'Japan'];
+const mover = (country, change) => ({ country, co2_1990: 100, co2_latest: 100 + change, absolute_change: change, pct_change: change });
 const ANSWER = {
-  thread_id: 'check', response_text: 'Three tables.', scope_notes: [], suggested_prompts: [], percent: 100,
+  thread_id: 'check', response_text: 'Tables.', scope_notes: [], suggested_prompts: [], percent: 100,
   widgets: [
-    widget('grid', 'Check rows', 'check_rows:{}', { props: { rows: [{ country: 'China', co2: 100 }, { country: 'India', co2: 50 }] } }),
-    widget('grid', 'Gas mix', 'get_ghg_composition:{}', { props: { years: [{ year: 2024, values: [{ gas: 'co2', name: 'CO₂', mtco2e: 100, share_pct: 80 }, { gas: 'ch4', name: 'Methane', mtco2e: 25, share_pct: 20 }] }], gases: [] } }),
-    widget('card', 'Sources', 'get_correlation_metadata:{}', { summary: { sources: [{ id: 'owid', coverage: [1990, 2024], retrieved_at: '2026-11-01', license: 'CC BY 4.0' }, { id: 'primap', coverage: [1970, 2023], retrieved_at: '2026-11-01', license: 'CC BY 4.0' }] } }),
+    widget('grid', 'Check rows', 'check_rows:{}', { rows: [{ country: 'China', co2: 100 }, { country: 'India', co2: 50 }] }),
+    widget('grid', 'Gas mix', 'get_ghg_composition:{}', { years: [{ year: 2024, values: [{ gas: 'co2', name: 'CO₂', mtco2e: 100, share_pct: 80 }, { gas: 'ch4', name: 'Methane', mtco2e: 25, share_pct: 20 }] }], gases: [] }),
+    widget('card', 'Sources', 'get_correlation_metadata:{}', {}, { summary: { sources: [{ id: 'owid', coverage: [1990, 2024], retrieved_at: '2026-11-01', license: 'CC BY 4.0' }, { id: 'primap', coverage: [1970, 2023], retrieved_at: '2026-11-01', license: 'CC BY 4.0' }] } }),
+    widget('chart', 'Many histories', 'get_historical_emissions:{}', { series: ELEVEN.map((name, i) => ({ name, years: [2000, 2024], values: [10 + i, 20 + i] })) }),
+    widget('chart', 'Many scenarios', 'compare_scenarios_across_countries:{}', { scenarios: { BAU: ELEVEN.map((name, i) => ({ name, years: [2040], values: [10 + i] })) } }),
+    widget('chart', 'Many forecasts', 'get_forecast_comparison:{}', { forecasts: ELEVEN.map((country, i) => ({ country, hist_years: [2024], hist_co2: [10 + i], forecast_years: [2040], forecast_mean: [20 + i] })) }),
+    widget('grid', 'Models', 'get_model_comparison:{}', { columns: ['country', 'ets_mae', 'best_model'], rows: [{ country: 'China', ets_mae: 1.5, best_model: 'ETS' }, { country: 'India', ets_mae: 2.5, best_model: 'LR' }, { country: 'Japan', ets_mae: 3.5, best_model: 'ETS' }] }),
+    widget('grid', 'Movers', 'get_emissions_change_summary:{}', { top_increases: [mover('China', 80), mover('India', 40)], top_decreases: [mover('Germany', -30)] }),
+    widget('grid', 'Outlook', 'get_forecast_summary:{}', { rows: ['China', 'India'].map((country, i) => ({ country, actual_2020: 10 + i, forecast_2030: 20 + i, forecast_2035: 30 + i, forecast_2040: 40 + i, pct_change_2020_2040: 5 + i })) }),
+    widget('grid', 'Impact', 'get_scenario_cumulative_impact:{}', { scenarios: ['BAU'], rows: ['China', 'India'].map((country, i) => ({ country, current_level: 10 + i, values: { BAU: 100 + i } })) }),
   ],
 };
 
-/** Each page's tables, by the start of the caption each is shown under. `open` names accordion items to open first. */
+/** Each page's tables, by the start of the caption each is shown under, with the columns filtered from a checklist. `open` names accordion items to open first. */
+const t = (caption, values = []) => ({ caption, values });
 const PAGES = [
-  { route: '/country-profile', tables: ['Key statistics for '] },
-  { route: '/scenarios', tables: ['Cumulative emissions by country'] },
-  { route: '/forecasts', tables: ['Forecast summary by country', 'Five-model comparison', 'ETS(A,Ad,N) fitted parameters'], open: [/Five-Model Comparison/, /ETS.*Parameters/i] },
-  { route: '/data-explorer', tables: [/, \d{4}–\d{4}$/, 'Summary statistics'] },
-  { route: '/ask', tables: ['Table of Check rows', 'Emissions by gas', 'Data sources'], ask: true },
+  { route: '/country-profile', tables: [t('Key statistics for ')] },
+  { route: '/scenarios', tables: [t('Cumulative emissions by country', ['Country'])] },
+  { route: '/forecasts', tables: [t('Forecast summary by country', ['Country']), t('Five-model comparison', ['Country', 'Best Model']), t('ETS(A,Ad,N) fitted parameters', ['Country'])], open: [/Five-Model Comparison/, /ETS.*Parameters/i] },
+  { route: '/data-explorer', tables: [t(/, \d{4}–\d{4}$/, ['Country']), t('Summary statistics', ['Unit'])] },
+  { route: '/data-explorer?dataset=primap_country', tables: [t(/, \d{4}–\d{4}$/, ['Country', 'ISO code'])] },
+  { route: '/data-explorer?dataset=co2_monthly', tables: [t(/, \d{4}–\d{4}$/, ['Month'])] },
+  {
+    route: '/ask', ask: true,
+    tables: [
+      t('Table of Check rows'), t('Emissions by gas', ['Gas']), t('Data sources', ['Source']), t('Table of Many histories', ['Country']), t('Table of Many scenarios', ['Country']),
+      t('Table of Many forecasts', ['Country']), t('Table of Models', ['Country', 'Best Model']), t('Table of Movers', ['Country', 'Direction']), t('Table of Outlook', ['Country']), t('Table of Impact', ['Country']),
+    ],
+  },
 ];
 
 const browser = await chromium.launch({ args: ['--disable-features=OverlayScrollbar'], ignoreDefaultArgs: ['--hide-scrollbars'] });
@@ -50,14 +69,16 @@ for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
     }
     for (const name of open) {
       const button = page.getByRole('button', { name }).and(page.locator('[aria-expanded="false"]'));
+      await button.first().waitFor({ timeout: 20000 }).catch(() => {}); // the section is drawn when its data arrives
       if ((await button.count()) === 1) await button.click();
       else fail(`${size} ${route}`, `no one closed section named ${name}`);
     }
     await page.waitForTimeout(2500);
 
-    for (const caption of tables) {
+    for (const { caption, values } of tables) {
       const where = `${size} ${route} "${caption}"`;
       const captionEl = page.locator('p[id]').filter({ hasText: typeof caption === 'string' ? new RegExp(`^${caption.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) : caption });
+      await captionEl.first().waitFor({ timeout: 20000 }).catch(() => {}); // a table is drawn when its data arrives
       if ((await captionEl.count()) !== 1) { fail(where, `${await captionEl.count()} captions found`); continue; }
       const id = await captionEl.getAttribute('id');
       // The table's own element: the caption's row and the grid share it.
@@ -72,19 +93,25 @@ for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
       for (let step = 0; step < 40; step += 1) {
         for (const c of await table.locator('.ag-header-cell').evaluateAll((cells) => cells.map((cell) => {
           const button = cell.querySelector('button[aria-haspopup="dialog"]');
-          const words = cell.querySelector('button')?.previousElementSibling;
-          const text = [...cell.querySelectorAll('span')].find((s) => s.children.length > 0 && !s.closest('button'));
-          // Header text past its own box, or reaching under the button.
-          let overlap = 0;
-          if (button && text) {
+          // The header's words: every text outside a button, the name first.
+          const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+          const words = [];
+          while (walker.nextNode()) if (walker.currentNode.textContent.trim() && !walker.currentNode.parentElement.closest('button')) words.push(walker.currentNode);
+          // Words reaching under the button, or past their cell; a button smaller than the 24 px target.
+          const faults = [];
+          const box = cell.getBoundingClientRect();
+          const b = button?.getBoundingClientRect();
+          for (const node of words) {
             const range = document.createRange();
-            for (const leaf of text.querySelectorAll('span')) {
-              range.selectNodeContents(leaf);
-              for (const r of range.getClientRects()) overlap = Math.max(overlap, r.right - button.getBoundingClientRect().left);
+            range.selectNodeContents(node);
+            for (const r of range.getClientRects()) {
+              if (b && Math.min(r.right, b.right) - Math.max(r.left, b.left) > 1 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1) faults.push(`"${node.textContent}" runs under the button`);
+              if (r.right > box.right + 1 || r.bottom > box.bottom + 1) faults.push(`"${node.textContent}" runs out of its cell`);
             }
           }
-          return { id: cell.getAttribute('col-id'), name: text?.firstElementChild?.textContent ?? '', label: button?.getAttribute('aria-label') ?? null, overlap: Math.round(overlap), words: Boolean(words) };
-        }))) columns.set(c.id, c);
+          if (b && (b.width < 23.5 || b.height < 23.5)) faults.push(`the button is ${Math.round(b.width)}×${Math.round(b.height)}`);
+          return { id: cell.getAttribute('col-id'), name: words[0]?.textContent ?? '', label: button?.getAttribute('aria-label') ?? null, faults };
+        }))) if (!columns.has(c.id) || c.faults.length) columns.set(c.id, c);
         const atEnd = await scroller.evaluate((el) => { const before = el.scrollLeft; el.scrollLeft += Math.max(80, el.clientWidth / 2); return el.scrollLeft === before; });
         await page.waitForTimeout(100);
         if (atEnd) break;
@@ -95,38 +122,97 @@ for (const size of (sizes.length ? sizes : ['1440x900', '390x844'])) {
       if (columns.size !== Number(total)) fail(where, `saw ${columns.size} of ${total} columns`);
       const bare = [...columns.values()].filter((c) => c.label !== `Filter ${c.name}`);
       if (bare.length) fail(where, `no filter button on: ${bare.map((c) => c.name || c.id).join(', ')}`);
-      const crowded = [...columns.values()].filter((c) => c.overlap > 1);
-      if (crowded.length) fail(where, `header text runs under the button: ${crowded.map((c) => `${c.name} by ${c.overlap}px`).join(', ')}`);
+      for (const c of columns.values()) if (c.faults.length) fail(where, `${c.name}: ${[...new Set(c.faults)].join('; ')}`);
+      const absent = values.filter((v) => ![...columns.values()].some((c) => c.name === v));
+      if (absent.length) fail(where, `no column named: ${absent.join(', ')}`);
 
-      // The first column's filter, for a value no row has.
-      const rows = () => table.locator('[aria-rowcount]').first().getAttribute('aria-rowcount').then(Number);
+      // Every column's filter.
+      const rows = () => table.locator('[aria-rowcount]').first().getAttribute('aria-rowcount').then((n) => Number(n) - 1);
       const before = await rows();
-      const button = table.locator('.ag-header-cell button[aria-haspopup="dialog"]').first();
-      if ((await button.count()) === 0) continue; // already reported above
-      await button.click();
-      const input = table.locator('.ag-popup .ag-filter input[type="text"]:visible, .ag-popup .ag-filter input[type="number"]:visible').first();
-      try { await input.waitFor({ timeout: 3000 }); } catch { fail(where, 'the filter did not open'); continue; }
-      const reach = await input.evaluate((el) => {
-        const popup = el.closest('.ag-popup-child, .ag-menu') ?? el;
-        const r = popup.getBoundingClientRect();
-        const i = el.getBoundingClientRect();
-        return { inView: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, hit: document.elementFromPoint(i.left + i.width / 2, i.top + i.height / 2) === el, box: [r.left, r.top, r.right, r.bottom].map(Math.round) };
-      });
-      if (!reach.inView || !reach.hit) fail(where, `the filter is ${reach.inView ? 'covered' : 'outside the window'} (box ${reach.box})`);
-      await input.fill((await input.getAttribute('type')) === 'number' ? '-987654321' : 'zzzznomatch');
-      await page.waitForTimeout(900);
-      const filtered = await rows();
-      const label = await button.getAttribute('aria-label');
-      if (!(filtered < before)) fail(where, `the rows did not change (${before} to ${filtered})`);
-      if (!label?.endsWith(', filtered')) fail(where, `the button does not say the column is filtered ("${label}")`);
-      await input.fill('');
-      await page.waitForTimeout(900);
-      if ((await rows()) !== before) fail(where, `the rows did not come back (${before} to ${await rows()})`);
-      await input.press('Escape');
-      await page.waitForTimeout(300);
-      if (await table.locator('.ag-popup .ag-filter').count()) fail(where, 'Escape did not close the filter');
-      if (!(await button.evaluate((el) => document.activeElement === el))) fail(where, 'focus did not return to the button');
-      console.log(`seen ${where}: ${columns.size} columns, ${before - 1} rows`);
+      let conditionsTried = false;
+      let lists = 0;
+      for (const column of columns.values()) {
+        if (column.label === null) continue; // already reported above
+        const at = `${where} column "${column.name}"`;
+        const button = table.locator(`.ag-header-cell[col-id=${JSON.stringify(column.id)}] button[aria-haspopup="dialog"]`);
+        for (let step = 0; step < 60 && (await button.count()) === 0; step += 1) {
+          await scroller.evaluate((el, first) => { el.scrollLeft = first ? 0 : el.scrollLeft + 80; }, step === 0);
+          await page.waitForTimeout(60);
+        }
+        // Brought to the middle of the window, clear of the page's sticky bars, then sideways until neither the pinned column nor the table's edge covers it.
+        await button.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+        for (let step = 0; step < 20; step += 1) {
+          const shift = await button.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            if (el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) return 0;
+            const grid = el.closest('.ag-root-wrapper');
+            const pinned = grid.querySelector('.ag-grid-pinned-left-cells')?.getBoundingClientRect().right ?? grid.getBoundingClientRect().left;
+            return r.left < pinned + 8 ? r.left - pinned - 16 : r.right - grid.getBoundingClientRect().right + 16;
+          });
+          if (shift === 0) break;
+          await scroller.evaluate((el, by) => { el.scrollLeft += by; }, shift);
+          await page.waitForTimeout(100);
+        }
+        try { await button.click({ timeout: 5000 }); } catch { fail(at, 'the filter button cannot be clicked'); continue; }
+        const popup = table.locator('.ag-popup');
+        const group = popup.getByRole('group', { name: `${column.name} values`, exact: true });
+        const input = popup.locator('.ag-filter input[type="text"]:visible, .ag-filter input[type="number"]:visible').first();
+        try { await group.or(input).first().waitFor({ timeout: 3000 }); } catch { fail(at, 'the filter did not open'); await page.keyboard.press('Escape'); continue; }
+        const isList = (await group.count()) === 1;
+        const expected = values.includes(column.name);
+        if (isList !== expected) fail(at, expected ? 'no checklist of values' : 'a checklist where a number or text filter was expected');
+        const field = isList ? popup.getByRole('searchbox', { name: `Search ${column.name} values`, exact: true }) : input;
+        if ((await field.count()) !== 1) { fail(at, 'no search box in the checklist'); await page.keyboard.press('Escape'); continue; }
+        const reach = await field.evaluate((el) => {
+          const shell = el.closest('.ag-popup-child, .ag-menu') ?? el;
+          const r = shell.getBoundingClientRect();
+          const i = el.getBoundingClientRect();
+          return { inView: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, hit: document.elementFromPoint(i.left + i.width / 2, i.top + i.height / 2) === el, box: [r.left, r.top, r.right, r.bottom].map(Math.round) };
+        });
+        if (!reach.inView || !reach.hit) fail(at, `the filter is ${reach.inView ? 'covered' : 'outside the window'} (box ${reach.box})`);
+
+        if (isList) {
+          lists += 1;
+          const choices = group.locator('label');
+          const offered = await choices.count();
+          if (offered === 0) fail(at, 'the checklist is empty');
+          else {
+            const first = (await choices.first().innerText()).trim();
+            const [, word, count] = first.match(/^(.*) \((\d+)\)$/s) ?? [];
+            await choices.first().click();
+            await page.waitForTimeout(500);
+            if ((await rows()) !== Number(count)) fail(at, `ticking "${first}" left ${await rows()} rows`);
+            if (!(await button.getAttribute('aria-label'))?.endsWith(', filtered')) fail(at, 'the button does not say the column is filtered');
+            await field.fill('zzzznomatch');
+            if ((await choices.count()) !== 0) fail(at, 'a search for no value still lists values');
+            await field.fill(word ?? first);
+            if ((await choices.count()) < 1) fail(at, `a search for "${word}" lists nothing`);
+            await popup.getByRole('button', { name: 'Clear', exact: true }).click();
+            await page.waitForTimeout(500);
+            if ((await rows()) !== before) fail(at, `Clear left ${await rows()} of ${before} rows`);
+            if ((await choices.count()) !== offered) fail(at, `${await choices.count()} of ${offered} values listed after Clear`);
+            if ((await button.getAttribute('aria-label')) !== `Filter ${column.name}`) fail(at, 'the button still says the column is filtered');
+            // Escape is pressed from the search box, empty: with text in it the first Escape only clears the text.
+            await field.focus();
+          }
+        } else if (!conditionsTried) {
+          conditionsTried = true;
+          await input.fill((await input.getAttribute('type')) === 'number' ? '-987654321' : 'zzzznomatch');
+          await page.waitForTimeout(900);
+          if (!((await rows()) < before)) fail(at, `the rows did not change (${before} to ${await rows()})`);
+          if (!(await button.getAttribute('aria-label'))?.endsWith(', filtered')) fail(at, 'the button does not say the column is filtered');
+          await input.fill('');
+          await page.waitForTimeout(900);
+          if ((await rows()) !== before) fail(at, `the rows did not come back (${before} to ${await rows()})`);
+        }
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+        if (await popup.locator('.ag-filter').count()) fail(at, 'Escape did not close the filter');
+        if (!(await button.evaluate((el) => document.activeElement === el))) fail(at, 'focus did not return to the button');
+      }
+      await scroller.evaluate((el) => { el.scrollLeft = 0; });
+      const height = await table.locator('.ag-header').first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
+      console.log(`seen ${where}: ${columns.size} columns (${lists} checklists), ${before} rows, header ${height} px`);
     }
     if (errors.length) fail(`${size} ${route}`, `page errors: ${errors.join('; ')}`);
     await context.close();

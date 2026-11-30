@@ -29,7 +29,7 @@ function mockReducedMotion(matches: boolean) {
 // The header (name, then its unit on its own line) is drawn too, so a test can read the units.
 vi.mock('@syena/ds', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@syena/ds')>();
-  type Col = { key: string; header: string; unit?: string; numeric?: boolean; format?: (v: unknown, row: unknown) => string };
+  type Col = { key: string; header: string; unit?: string; numeric?: boolean; valuesFilter?: boolean; format?: (v: unknown, row: unknown) => string };
   const digits = (n: number) => (String(n).split('.')[1] ?? '').length;
   return {
     ...actual,
@@ -46,7 +46,7 @@ vi.mock('@syena/ds', async (importOriginal) => {
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key} scope="col">
+              <th key={c.key} scope="col" data-values-filter={String(c.valuesFilter ?? false)}>
                 {c.header}
                 {c.unit ? <small>{c.unit}</small> : null}
               </th>
@@ -606,6 +606,24 @@ describe('what a column filter on the preview does not reach', () => {
 });
 
 // The page inside the real dashboard shell: the Data set select is a page-wide filter, drawn in the analysis bar (SPEC.md §5.37.1).
+describe('which columns are filtered from a checklist of their values', () => {
+  const offered = (table: HTMLElement) => within(table).getAllByRole('columnheader').filter((th) => th.dataset.valuesFilter === 'true').map((th) => th.textContent);
+
+  it('offers it on the country key and not on the year or a figure, and on the summary\'s unit', async () => {
+    setUp();
+    renderPage();
+    expect(offered(await screen.findByRole('table', { name: 'Country emissions, 1990–2023' }))).toEqual(['Country']);
+    const summary = await screen.findByRole('table', { name: 'Summary statistics' });
+    expect(offered(summary)).toEqual(['Unit']);
+  });
+
+  it('offers it on the month', async () => {
+    setUp({ data: { ...DATA, columns: ['year', 'month', 'co2_ppm'], rows: [{ year: 2026, month: 3, co2_ppm: 430.15 }] } });
+    renderPage('/data-explorer?dataset=co2_monthly');
+    expect(offered(await screen.findByRole('table', { name: 'Atmospheric CO₂, monthly, 1958–2026' }))).toEqual(['Month']);
+  });
+});
+
 describe('DataExplorerPage in the dashboard shell', () => {
   const renderShell = (url = '/data-explorer') => render(
     <AppProviders><MemoryRouter initialEntries={[url]}>

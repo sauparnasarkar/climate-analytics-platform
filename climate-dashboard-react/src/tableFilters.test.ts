@@ -22,6 +22,26 @@ const TABLES = [
   'pages/ScenarioComparisonPage.tsx: "Cumulative emissions by country under each scenario, 2025–2040"',
 ];
 
+/** Each column offered as a checklist of its values (`valuesFilter`): the statement it is written in, then the column's key, or the condition that picks it. */
+const VALUES_COLUMNS = [
+  "agent/WidgetRenderer.tsx HistoricalEmissionsWidget: 'name'",
+  "agent/WidgetRenderer.tsx CompareScenariosWidget: 'country'",
+  "agent/WidgetRenderer.tsx ForecastComparisonWidget: 'country'",
+  "agent/WidgetRenderer.tsx ModelComparisonWidget: c === 'country' || c === 'best_model'",
+  "agent/WidgetRenderer.tsx EmissionsChangeSummaryWidget: 'country'",
+  "agent/WidgetRenderer.tsx EmissionsChangeSummaryWidget: 'direction'",
+  "agent/WidgetRenderer.tsx ForecastSummaryWidget: field === 'country'",
+  "agent/WidgetRenderer.tsx ScenarioCumulativeWidget: 'country'",
+  "agent/climateWidgets.tsx GhgCompositionWidget: 'gas'",
+  "agent/climateWidgets.tsx CorrelationMetadataWidget: 'source'",
+  "pages/DataExplorerPage.tsx SUMMARY_COLUMNS: 'unit'",
+  "pages/DataExplorerPage.tsx DataExplorerContent: d?.is_key && c !== 'year'",
+  "pages/ForecastsPage.tsx SUMMARY_COLUMNS: 'country'",
+  "pages/ForecastsPage.tsx ETS_COLUMNS: 'country'",
+  "pages/ForecastsPage.tsx ForecastsContent: c === 'country' || c === 'best_model'",
+  "pages/ScenarioComparisonPage.tsx ScenarioComparisonContent: 'country'",
+];
+
 const sources = fs
   .readdirSync(src, { recursive: true, encoding: 'utf8' })
   .map((file) => file.split(path.sep).join('/'))
@@ -51,6 +71,23 @@ const tables = sources.flatMap((file) =>
     }),
 );
 
+/** The name of the top-level function or constant a node is written in. */
+function statementName(node: ts.Node): string {
+  let n = node;
+  while (!ts.isSourceFile(n.parent)) n = n.parent;
+  if (ts.isFunctionDeclaration(n)) return n.name?.getText() ?? '';
+  return ts.isVariableStatement(n) ? n.declarationList.declarations[0].name.getText() : '';
+}
+
+/** The column a `valuesFilter: true` belongs to: its literal `key`, or the condition under which it is added. */
+function columnOf(property: ts.Node): string {
+  const literal = property.parent as ts.ObjectLiteralExpression;
+  const key = literal.properties.filter(ts.isPropertyAssignment).find((p) => p.name.getText() === 'key')?.initializer;
+  if (key && ts.isStringLiteral(key)) return key.getText();
+  for (let n: ts.Node = literal; !ts.isSourceFile(n); n = n.parent) if (ts.isConditionalExpression(n)) return n.condition.getText();
+  return `unknown: ${literal.getText()}`;
+}
+
 describe('column filters on the tables', () => {
   it('finds the ten tables, no more and no fewer', () => {
     expect(tables.map((t) => t.id).sort()).toEqual([...TABLES].sort());
@@ -67,6 +104,15 @@ describe('column filters on the tables', () => {
         .map((n) => `${file.fileName}: ${n.getText()}`),
     );
     expect(optedOut).toEqual([]);
+  });
+
+  it('offers a checklist of values on these columns, and no others', () => {
+    const offered = sources.flatMap((file) =>
+      nodes(file)
+        .filter((n): n is ts.PropertyAssignment => ts.isPropertyAssignment(n) && n.name.getText() === 'valuesFilter')
+        .map((n) => `${file.fileName} ${statementName(n)}: ${n.initializer.kind === ts.SyntaxKind.TrueKeyword ? columnOf(n) : n.getText()}`),
+    );
+    expect(offered.sort()).toEqual([...VALUES_COLUMNS].sort());
   });
 
   it('imports DataTable under its own name, so none is missed above', () => {

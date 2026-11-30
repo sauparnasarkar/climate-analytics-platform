@@ -22,7 +22,7 @@ import { MODELS } from '../lib/sources';
 // literal here.
 
 const SUMMARY_COLUMNS: DataTableColumn<ForecastSummaryRow>[] = [
-  { key: 'country', header: 'Country' },
+  { key: 'country', header: 'Country', valuesFilter: true },
   { key: 'forecast_2030', header: '2030 Forecast (MtCO₂)' },
   { key: 'forecast_2035', header: '2035 Forecast' },
   { key: 'forecast_2040', header: '2040 Forecast' },
@@ -31,7 +31,7 @@ const SUMMARY_COLUMNS: DataTableColumn<ForecastSummaryRow>[] = [
 ];
 
 const ETS_COLUMNS: DataTableColumn<EtsParameterRow>[] = [
-  { key: 'country', header: 'Country' },
+  { key: 'country', header: 'Country', valuesFilter: true },
   { key: 'alpha', header: 'α (level)' },
   { key: 'beta_star', header: 'β* (trend)' },
   { key: 'phi', header: 'φ (damping)' },
@@ -92,7 +92,7 @@ function ForecastsContent({ expanded, seedCountry }: { expanded: string[]; seedC
   const accordionItems: AccordionItem[] = [];
 
   if (modelComparison.data) {
-    const columns: DataTableColumn<Record<string, unknown>>[] = modelComparison.data.columns.map((c) => ({ key: c, header: humanize(c) }));
+    const columns: DataTableColumn<Record<string, unknown>>[] = modelComparison.data.columns.map((c) => ({ key: c, header: humanize(c), ...(c === 'country' || c === 'best_model' ? { valuesFilter: true } : {}) }));
     accordionItems.push({
       id: 'model-comparison',
       title: 'Five-Model Comparison Table (MAE / RMSE)',

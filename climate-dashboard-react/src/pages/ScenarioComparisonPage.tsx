@@ -89,7 +89,7 @@ function ScenarioComparisonContent({ featured, expanded }: { featured: string[];
   // One column per scenario; each row is a country with its cumulative value under every scenario.
   type CumulativeRow = { country: string } & Record<string, number | string | null | undefined>;
   const cumulativeColumns: DataTableColumn<CumulativeRow>[] = cumulative.data
-    ? [{ key: 'country', header: 'Country' }, ...cumulative.data.scenarios.map((s) => ({ key: s, header: s, unit: 'MtCO₂' }))]
+    ? [{ key: 'country', header: 'Country', valuesFilter: true }, ...cumulative.data.scenarios.map((s) => ({ key: s, header: s, unit: 'MtCO₂' }))]
     : [];
   const cumulativeRows: CumulativeRow[] = cumulative.data?.rows.map((r) => ({ country: r.country, ...r.values })) ?? [];
 

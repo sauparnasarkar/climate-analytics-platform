@@ -32,7 +32,7 @@ type Row = Record<string, unknown>;
 // One row per column of the data set, over the filtered rows (SPEC.md §5.37): the API sends typed numbers, so no parsing here.
 const SUMMARY_COLUMNS: DataTableColumn<Row>[] = [
   { key: 'label', header: 'Column', numeric: false },
-  { key: 'unit', header: 'Unit', numeric: false, format: (v) => String(v ?? '') },
+  { key: 'unit', header: 'Unit', numeric: false, valuesFilter: true, format: (v) => String(v ?? '') },
   { key: 'count', header: 'Rows with data', numeric: true, format: formatNatural },
   { key: 'missing', header: 'Missing', numeric: true, format: formatNatural },
   { key: 'min', header: 'Min', numeric: true, format: formatStat },
@@ -116,6 +116,8 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
           unit: d?.unit ?? undefined,
           // A row key (country, year, month) is a label to read down, not a quantity: left-aligned, never rounded or separated.
           ...(d?.is_key ? { numeric: false } : {}),
+          // A key that repeats (country, ISO code, month) is picked from a checklist of its values; the year is a quantity to compare (SPEC.md §5.38).
+          ...(d?.is_key && c !== 'year' ? { valuesFilter: true } : {}),
           // A column the catalog publishes at a stated number of decimals is written at it; OWID's columns (no stated decimals) as they are.
           format: c === 'year' ? plainYear : c === 'month' ? monthName : d?.decimals != null ? (v: unknown) => formatAt(v, d.decimals as number) : formatNatural,
         };
