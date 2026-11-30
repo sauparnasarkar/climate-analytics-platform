@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { MethodNote } from '../components/MethodNote';
 import { METHODS_ANCHORS, type MethodsAnchor } from '../lib/methodology';
-import { Button, MultiSelect, RangeSlider, DataTable, InlineAlert, Select, Spinner, Text, useReducedMotion, type DataTableColumn } from '@syena/ds';
+import { MultiSelect, RangeSlider, DataTable, InlineAlert, Select, Spinner, Text, useReducedMotion, type DataTableColumn, type DataTableFilterInfo } from '@syena/ds';
 import type { JumpLinkItem } from '@syena/ds';
 import { api } from '../api/client';
 import { useAsync } from '../hooks/useAsync';
+import { useSettled } from '../hooks/useSettled';
 import { useJumpToHashOnLoad } from '../hooks/useJumpToHashOnLoad';
 import { useUrlChoice } from '../hooks/useUrlChoice';
 import type { ExplorerDataset, ExplorerMetaResponse } from '../api/types';
@@ -18,7 +19,11 @@ import { DatasetCard } from '../components/explorer/DatasetCard';
 const DEFAULT_DATASET = 'owid_country';
 const PAGE_TITLE = 'Data Explorer';
 const PAGE_PURPOSE = 'Browse the data behind this dashboard, one data set at a time. Each keeps its own rows, filters, source and licence.';
-const PAGE_SIZE = 50;
+// The preview holds every row of the selection, so sorting and the column filters cover all of it (SPEC.md §5.38). The API's own cap (`MAX_PAGE_SIZE` in
+// api/routers/explorer.py), just above the largest data set.
+const ALL_ROWS = 60_000;
+// How long the selection must rest before it is fetched.
+const SELECTION_SETTLES_MS = 300;
 
 // Stable labels (SPEC.md §5.19) -- this page uses no ChartCard at all, so both anchor ids land
 // directly on the two static <h2> headings in DataExplorerContent below.
@@ -32,7 +37,7 @@ type Row = Record<string, unknown>;
 // One row per column of the data set, over the filtered rows (SPEC.md §5.37): the API sends typed numbers, so no parsing here.
 const SUMMARY_COLUMNS: DataTableColumn<Row>[] = [
   { key: 'label', header: 'Column', numeric: false },
-  { key: 'unit', header: 'Unit', numeric: false, format: (v) => String(v ?? '') },
+  { key: 'unit', header: 'Unit', numeric: false, valuesFilter: true, format: (v) => String(v ?? '') },
   { key: 'count', header: 'Rows with data', numeric: true, format: formatNatural },
   { key: 'missing', header: 'Missing', numeric: true, format: formatNatural },
   { key: 'min', header: 'Min', numeric: true, format: formatStat },
@@ -53,10 +58,28 @@ const methodsAnchor = (name: string): MethodsAnchor => Object.values(METHODS_ANC
 
 const writeYears = (years: number[]) => (years.length === 1 ? `${years[0]} is` : `${years.slice(0, -1).join(', ')} and ${years[years.length - 1]} are`);
 
+// The preview table, and under it, while a column filter is applied, what the filter does not reach (SPEC.md §5.38). The state lives here, with the table, so it
+// goes when the table does (no columns, a failed request, another data set).
+function FilterReach({ children }: { children: (onFilterChange: (info: DataTableFilterInfo) => void) => ReactNode }) {
+  const [filter, setFilter] = useState<DataTableFilterInfo | null>(null);
+  return (
+    <>
+      {children(setFilter)}
+      <div role="status">
+        {filter?.active ? (
+          <p className="syn-caption" style={{ color: 'var(--syn-color-text-muted)', margin: '8px 0 0' }}>
+            Column filters: {filter.shown.toLocaleString()} of {filter.loaded.toLocaleString()} rows shown. Summary Statistics and the download do not follow them.
+          </p>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
 // Split out so the data/summary fetches only ever start once `meta` (and the default
 // column selection / year range derived from it) are already known -- avoiding a wasted
 // initial fetch of every column before the intended default subset is set. It is mounted with
-// `key={dataset.id}`, so switching data set resets countries, years, columns and page to the
+// `key={dataset.id}`, so switching data set resets countries, years and columns to the
 // new data set's defaults with no reset code.
 function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta: ExplorerMetaResponse }) {
   const defaultColumns = meta.columns_detail.filter((c) => c.default).map((c) => c.id);
@@ -65,20 +88,34 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
   const [yearMin, setYearMin] = useState(Math.max(meta.year_min, initialRange[0]));
   const [yearMax, setYearMax] = useState(Math.min(meta.year_max, initialRange[1]));
   const [columns, setColumns] = useState<string[]>(defaultColumns.length ? defaultColumns : meta.columns.slice(0, 7));
-  const [page, setPage] = useState(1);
 
+  const selection = useMemo(() => ({ countries, yearMin, yearMax, columns }), [countries, yearMin, yearMax, columns]);
+  const asked = useSettled(selection, SELECTION_SETTLES_MS);
+  // The columns seen to hold words. The design system types a column from the rows it is given, so a selection with no rows, or with a column all empty, would turn a
+  // number filter into a text filter and drop the reader's filter with it; each column is typed here instead, from every answer so far.
+  const wordColumns = useRef(new Set<string>());
   // An empty selection fetches nothing: the client leaves an empty `columns` list out of the request, which the API reads as "all columns", so a fetch here
-  // would show columns the reader has just cleared.
+  // would show columns the reader has just cleared. The years travel with the answer: the table on screen stays until the next one arrives, under its own years.
   const data = useAsync(
-    () => (columns.length ? api.explorerData(dataset.id, countries, yearMin, yearMax, columns, page, PAGE_SIZE) : Promise.resolve(null)),
-    [countries, yearMin, yearMax, columns, page],
+    () =>
+      asked.columns.length
+        ? api
+            .explorerData(dataset.id, asked.countries, asked.yearMin, asked.yearMax, asked.columns, 1, ALL_ROWS)
+            .then((answer) => {
+              for (const c of answer.columns) if (answer.rows.some((row) => typeof row[c] === 'string' && row[c] !== '')) wordColumns.current.add(c);
+              return { ...answer, yearMin: asked.yearMin, yearMax: asked.yearMax, figures: answer.columns.filter((c) => !wordColumns.current.has(c)) };
+            })
+        : Promise.resolve(null),
+    [asked],
   );
   const summary = useAsync(
-    () => (columns.length ? api.explorerSummary(dataset.id, countries, yearMin, yearMax, columns) : Promise.resolve(null)),
-    [countries, yearMin, yearMax, columns],
+    () => (asked.columns.length ? api.explorerSummary(dataset.id, asked.countries, asked.yearMin, asked.yearMax, asked.columns) : Promise.resolve(null)),
+    [asked],
   );
-
-  const totalPages = data.data ? Math.max(1, Math.ceil(data.data.total_rows / PAGE_SIZE)) : 1;
+  // Loading from the moment the selection changes, not only once its request has gone.
+  const waiting = asked !== selection;
+  const dataLoading = waiting || data.loading;
+  const summaryLoading = waiting || summary.loading;
   const detail = useMemo(() => new Map(meta.columns_detail.map((c) => [c.id, c])), [meta]);
 
   // AG Grid treats a new `columnDefs` array reference as a real column-model change and
@@ -86,7 +123,7 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
   // fresh `.map()` result) refetches on every filter tweak, an unmemoized array here forces
   // a full column rebuild on every keystroke/drag update instead of only when the actual
   // set of column names changes.
-  const dataColumnsKey = (data.data?.columns ?? []).join(',');
+  const dataColumnsKey = `${(data.data?.columns ?? []).join(',')}|${(data.data?.figures ?? []).join(',')}`;
   const dataColumns: DataTableColumn<Row>[] = useMemo(
     () =>
       (data.data?.columns ?? []).map((c) => {
@@ -96,7 +133,9 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
           header: d?.label ?? humanize(c),
           unit: d?.unit ?? undefined,
           // A row key (country, year, month) is a label to read down, not a quantity: left-aligned, never rounded or separated.
-          ...(d?.is_key ? { numeric: false } : {}),
+          numeric: !d?.is_key && (data.data?.figures ?? []).includes(c),
+          // A key that repeats (country, ISO code, month) is picked from a checklist of its values; the year is a quantity to compare (SPEC.md §5.38).
+          ...(d?.is_key && c !== 'year' ? { valuesFilter: true } : {}),
           // A column the catalog publishes at a stated number of decimals is written at it; OWID's columns (no stated decimals) as they are.
           format: c === 'year' ? plainYear : c === 'month' ? monthName : d?.decimals != null ? (v: unknown) => formatAt(v, d.decimals as number) : formatNatural,
         };
@@ -118,7 +157,6 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
             value={countries}
             onChange={(next) => {
               setCountries(next);
-              setPage(1);
             }}
           />
         ) : (
@@ -137,7 +175,6 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
           onChange={([lo, hi]) => {
             setYearMin(lo);
             setYearMax(hi);
-            setPage(1);
           }}
         />
         <MultiSelect
@@ -146,7 +183,6 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
           value={columns}
           onChange={(next) => {
             setColumns(next);
-            setPage(1);
           }}
         />
       </PageFilters>
@@ -157,28 +193,24 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
       <h2 id="dataset-preview-heading" className="syn-title-sm">Dataset Preview</h2>
       {columns.length === 0 ? (
         <InlineAlert variant="default">Select at least one column to preview the data.</InlineAlert>
-      ) : data.loading ? (
-        <Spinner label="Loading…" />
-      ) : data.error ? (
+      ) : data.error && !dataLoading ? (
         <InlineAlert variant="error">{data.error}</InlineAlert>
       ) : data.data ? (
         <>
-          <p className="syn-caption" style={{ color: 'var(--syn-color-text-muted)', margin: '4px 0 8px' }}>
-            {data.data.total_rows.toLocaleString()} rows · page {page} of {totalPages}
-          </p>
-          <DataTable density="compact" maxVisibleRows={14} caption={`${dataset.title}, ${yearMin}–${yearMax}`} columns={dataColumns} rows={data.data.rows} />
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, margin: '4px 0 8px' }}>
+            <p className="syn-caption" style={{ color: 'var(--syn-color-text-muted)', margin: 0 }}>
+              {data.data.total_rows > data.data.rows.length
+                ? `The first ${data.data.rows.length.toLocaleString()} of ${data.data.total_rows.toLocaleString()} rows. Choose fewer years or countries to see the rest; the download holds them all.`
+                : `${data.data.total_rows.toLocaleString()} rows`}
+            </p>
+            {dataLoading ? <Spinner label="Loading…" /> : null}
+          </div>
+          <FilterReach>
+            {(onFilterChange) => (
+              <DataTable filterable onFilterChange={onFilterChange} density="compact" maxVisibleRows={14} caption={`${dataset.title}, ${data.data!.yearMin}–${data.data!.yearMax}`} columns={dataColumns} rows={data.data!.rows} />
+            )}
+          </FilterReach>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>
-            <Button variant="secondary" size="small" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-              Previous
-            </Button>
-            <Button
-              variant="secondary"
-              size="small"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
-              Next
-            </Button>
             <a
               href={downloadUrl}
               download
@@ -193,6 +225,8 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
             </p>
           ) : null}
         </>
+      ) : dataLoading ? (
+        <Spinner label="Loading…" />
       ) : null}
 
       </section>
@@ -203,12 +237,15 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
       </p>
       {columns.length === 0 ? (
         <InlineAlert variant="default">Select at least one column to summarise the data.</InlineAlert>
-      ) : summary.loading ? (
-        <Spinner label="Loading…" />
-      ) : summary.error ? (
+      ) : summary.error && !summaryLoading ? (
         <InlineAlert variant="error">{summary.error}</InlineAlert>
       ) : summary.data ? (
-        <DataTable density="compact" maxVisibleRows={14} caption="Summary statistics" columns={SUMMARY_COLUMNS} rows={summary.data.rows} />
+        <>
+          {summaryLoading ? <Spinner label="Loading…" /> : null}
+          <DataTable filterable density="compact" maxVisibleRows={14} caption="Summary statistics" columns={SUMMARY_COLUMNS} rows={summary.data.rows} />
+        </>
+      ) : summaryLoading ? (
+        <Spinner label="Loading…" />
       ) : null}
       <MethodNote anchor={methodsAnchor(dataset.methods_anchor)}>{dataset.method_note}</MethodNote>
     </div>

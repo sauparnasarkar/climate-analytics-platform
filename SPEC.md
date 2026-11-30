@@ -551,8 +551,8 @@ other page uses. §5.37 extends the page from this one table to seven data sets,
 |---|---|
 | Filters | Country (multiselect, empty = all), year range (continuous slider/range, or a single year with both ends equal), columns (multiselect, defaults to a representative 7-column subset of the ~79 available) |
 | `app.py` | Sidebar page after "Scenario Comparison": preview table, `.describe(include="all")` summary stats, CSV download — both the preview and summary respect the column selection |
-| `api/` | `GET /api/explorer/meta` (available countries/columns/year range); `/data` (paginated, `page`/`page_size`); `/summary` (full-filtered-set `describe()`, reuses `ModelComparisonResponse`'s `{columns, rows}` shape); `/download` (CSV file, `StreamingResponse`) — all four `503` the same way as every other endpoint if `ghg_filtered.csv` is missing |
-| `climate-dashboard-react/` | `DataExplorerPage`, paginated `DataTable`, CSV download link; the year-range filter uses `syena-design-system`'s new `RangeSlider` (dual-thumb, APG multi-thumb slider pattern) — built for this page specifically, since no range-selecting control previously existed in `syena-design-system` |
+| `api/` | `GET /api/explorer/meta` (available countries/columns/year range); `/data` (paginated, `page`/`page_size`; the page now asks for the whole selection, §5.38); `/summary` (full-filtered-set `describe()`, reuses `ModelComparisonResponse`'s `{columns, rows}` shape); `/download` (CSV file, `StreamingResponse`) — all four `503` the same way as every other endpoint if `ghg_filtered.csv` is missing |
+| `climate-dashboard-react/` | `DataExplorerPage`, `DataTable` (paginated until §5.38), CSV download link; the year-range filter uses `syena-design-system`'s new `RangeSlider` (dual-thumb, APG multi-thumb slider pattern) — built for this page specifically, since no range-selecting control previously existed in `syena-design-system` |
 | Country/column pickers | Both use `syena-design-system`'s `MultiSelect`, which now opens with a type-to-search box filtering the option list by label — added directly because of this page's ~220-entry country list, but on by default for every `MultiSelect` consumer |
 
 ### 5.6 Expanded Country Set
@@ -1946,7 +1946,7 @@ On a laptop with about 700 px of page height the hero sat at its 504 px floor an
 
 | Area | Specification |
 |---|---|
-| Service worker | API responses are cached `NetworkFirst` (5 s timeout) in `api-cache`. The route pattern is built by `apiRuntimeCachePattern(base)` (`lib/basePath.ts`) and matches the request's **full URL**, anchored after the origin. Only HTTP 200 responses are stored; at most 80 entries, 7 days |
+| Service worker | API responses are cached `NetworkFirst` (5 s timeout) in `api-cache`. The route pattern is built by `apiRuntimeCachePattern(base)` (`lib/basePath.ts`) and matches the request's **full URL**, anchored after the origin. Only HTTP 200 responses are stored; at most 80 entries, 7 days. The Data Explorer's rows are the exception, in their own cache of 3 (§5.38) |
 | Contrast | Text on a primary button meets 4.5:1 in every theme and state. In the dark themes that is a dark-ink label on the brand fill (`syena-design-system`) |
 | Reflow | No page scrolls horizontally at 320 CSS px. In the compact header the wordmark shrinks and truncates; the Menu button never does |
 | Phone charts | The Scenario treemap drops its side colourbar below the phone breakpoint |
@@ -2486,6 +2486,32 @@ On the shipped page the Data set select and the card sit in the page body, below
 2. **The card's height.** Target about 80 px for `owid_country` at 1440 × 732 and at 1280; measured 116 px at both. The review's diagnosis was that "Charted on …" sits on a third line while the second has room. In the markup it is already the last item of the one wrapping facts line (`.explorer-facts-line`), so there is nothing to move; it wraps because the facts do not all fit one row, and the licence `Tag` is the tallest item in that row (the default size is about 32 px; the text beside it is shorter). *Fix:* the design system's small `Tag` (`size="small"`, which exists, so no hand-styling) and the card's spacing, measured in a real browser at 1440 and 1280. Whether the facts then fit one row at each width is measured and reported, not assumed: where they do not, the card is two rows of facts and the number says by how much.
 3. **Left as they are, pending a decision:** at 1024 px the analysis bar wraps to 258 px (304 px with the jump row; the select is about 350 px wide); and the column headings use the catalog's full names, with mixed "CO2"/"CO₂", "1850-1900" and "MtCO2e"/"Mt CO2".
 4. **Known, not a bug:** OWID column units are empty until the monthly refresh downloads the OWID codebook.
+
+### 5.38 Column filters on the tables
+
+Every table had column filters before the move to the design system, through the old table's default, and lost them in the move. The design system's `DataTable` now has them when asked (`filterable`), and all ten tables ask: Key statistics (Country Profile), cumulative emissions (Scenario Comparison), the forecast summary, model comparison and ETS parameters (Forecasts), the preview and summary statistics (Data Explorer), and the three table widgets on the Ask page. No column opts out. A numeric column has a number filter on its value; any other column a text filter on what the cell shows, except the word columns below, which have a checklist of their values (`valuesFilter`): a search, Select all, Select none, Clear, and each distinct value with its row count; with nothing ticked every row shows. Summary Statistics and the download do not follow the preview's column filters; while one is applied, a line under the table says so.
+
+**Checklist columns.** Country (forecast summary, five-model comparison, ETS parameters, cumulative emissions and the Ask tables), Best Model (the five-model comparison, on its page and on Ask), Direction (change summary), Gas (emissions by gas), Source (data sources), Unit (Data Explorer summary) and the Data Explorer preview's key columns other than the year (country, ISO code, month). Year and every figure keep the number or text filter. Several of these tables have one row per value; the checklist is there to pick a set of them at once. A data set with no units lists one value, "(blank)", under the summary's Unit.
+
+**The preview holds the whole selection.** The preview used to show 50 rows at a time, as it did before the move, so sorting and every column filter reached only the page shown: a country list named two countries of 218. It now asks for every row of the selection, and there are no pages.
+
+| Aspect | Detail |
+|---|---|
+| API cap | `/api/explorer/data` takes `page_size` up to 60,000 (it was 500), just above the largest data set, country emissions by gas (56,358 rows on 2026-11-30). A fixed cap, not unlimited. A selection past it shows its first rows and says how many there are |
+| While loading | The table on screen stays, under its own years, with the loading spinner, until the next one arrives; the column filters and the sort stay with it. A change of data set starts afresh |
+| One request per change | The selection is fetched once it has rested for 300 ms, so a drag of the year slider is one request, not one for each step |
+| Compression | The API gzips any answer of 1,000 bytes or more for a caller that accepts it (`GZipMiddleware`, level 5; `api/main.py`, `api/tests/test_compression.py`). Whole selections of 17.7 MB and 15.5 MB of JSON leave the server as 2.0 MB and 1.2 MB, in about 90 ms and 45 ms |
+| Column types | A figure column keeps its number filter, and a word column its text filter, through a selection with no rows or with the column empty: the page types each column from every answer so far, where the table alone would type it from the rows in hand and drop the filter |
+| A removed column | Its filter goes with it: the rows return, and the column comes back unfiltered (the browser check) |
+| Offline copies | `api/explorer/data` is cached as the rest of the API is (`NetworkFirst`, 7 days), in its own cache, `explorer-data-cache`, holding the last 3 answers and dropped if storage runs out: one whole selection can be 15 MB or more unpacked, and the shared cache keeps 80 |
+| Number formatting | `lib/explorerFigures.ts` keeps one `Intl.NumberFormat` for each number of decimals. A formatter made for every cell took most of the time to draw a large table |
+| No on-demand loading | Every selection loads when chosen, with the normal loading state. Through the public preview, gzipped by the API, each data set as it opens is under 0.3 MB; the largest selections are country emissions with all 79 columns, 2.0 MB, and country emissions by gas with every year and column, 1.2 MB |
+| Times | Data request to table, 390×844, CPU four times slower, 1.6 Mbit/s, 150 ms, design system `4ff6ac3`, median of three (a laptop in low-power mode): country emissions 2.0 s as opened and 13.3 s with every column; country emissions by gas 2.2 s as opened and 8.9 s with every year. About 9.8 s and 6.5 s of the large two is the download. Measured in the same run on `401504b`, the large two took 18.6 s and 12.8 s |
+
+| Aspect | Detail |
+|---|---|
+| Source check | `climate-dashboard-react/src/tableFilters.test.ts`: the ten tables by file and caption, each written with a bare `filterable`, no column opting out, and the checklist columns by name. A table or checklist column added or removed fails it until the list is updated |
+| Browser check | `climate-dashboard-react/scripts/check-table-filters.mjs <base url>`, 1440×900 and 390×844: a filter button of at least 24 px on every column, no header text under it or outside its cell; every column's filter is of the expected kind, opens in view, closes on Escape and returns focus; every checklist filters by a ticked value, searches and clears, and Escape closes it straight after Clear; each table's first number or text filter filters and clears; the Data Explorer preview holds as many rows as it states; last, a checklist filter and a number filter on columns that are then removed are cleared and do not return with the column. The Ask page's tables are drawn from a canned answer |
 
 ---
 

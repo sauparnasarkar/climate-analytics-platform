@@ -3,8 +3,20 @@ const MAX_DECIMALS = 6;
 const SUMMARY_DIGITS = 4;
 const MAX_SUMMARY_DECIMALS = 3;
 
+// One formatter for each number of decimals, kept: the Data Explorer writes every cell of a whole selection, hundreds of thousands of them, and making a formatter
+// for each one took most of the time to draw the table.
+const formatters = new Map<number, Intl.NumberFormat>();
+const formatterFor = (decimals: number) => {
+  let formatter = formatters.get(decimals);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-GB', { maximumFractionDigits: decimals });
+    formatters.set(decimals, formatter);
+  }
+  return formatter;
+};
+
 const write = (value: number, decimals: number) => {
-  const body = new Intl.NumberFormat('en-GB', { maximumFractionDigits: decimals }).format(Math.abs(value));
+  const body = formatterFor(decimals).format(Math.abs(value));
   return value < 0 && Number(body.replace(/,/g, '')) !== 0 ? `${MINUS}${body}` : body;
 };
 

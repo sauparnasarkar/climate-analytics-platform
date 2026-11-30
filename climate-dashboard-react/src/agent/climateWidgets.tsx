@@ -115,7 +115,7 @@ export function GhgCompositionWidget({ widget }: WidgetProps): ReactElement {
     const rows = singleYearRows(result);
     return (
       <Card header={<CardHeader title={widget.title} />}>
-        <DataTable caption="Emissions by gas" columns={[{ key: 'gas', header: 'Gas' }, { key: 'mtco2e', header: 'MtCO₂e' }, { key: 'share', header: 'Share' }]} rows={rows} />
+        <DataTable filterable caption="Emissions by gas" columns={[{ key: 'gas', header: 'Gas', valuesFilter: true }, { key: 'mtco2e', header: 'MtCO₂e' }, { key: 'share', header: 'Share' }]} rows={rows} />
         <SourceLine text={widget.source_line} />
       </Card>
     );
@@ -383,7 +383,7 @@ export function CorrelationMetadataWidget({ widget }: WidgetProps): ReactElement
   return (
     <Card header={<CardHeader title={widget.title} />}>
       {(summary.stale_outputs?.length ?? 0) > 0 && <InlineAlert variant="warning">{`Some climate outputs are missing or out of date: ${summary.stale_outputs!.join(', ')}.`}</InlineAlert>}
-      <DataTable caption="Data sources" columns={[{ key: 'source', header: 'Source' }, { key: 'coverage', header: 'Coverage' }, { key: 'retrieved', header: 'Retrieved' }, { key: 'licence', header: 'Licence' }]} rows={rows} />
+      <DataTable filterable caption="Data sources" columns={[{ key: 'source', header: 'Source', valuesFilter: true }, { key: 'coverage', header: 'Coverage' }, { key: 'retrieved', header: 'Retrieved' }, { key: 'licence', header: 'Licence' }]} rows={rows} />
       <SourceLine text={widget.source_line} />
     </Card>
   );

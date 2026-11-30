@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiRuntimeCachePattern, backendProxyKey, navigateFallbackDenylist, apiProxyTarget, stripTrailingSlash } from './basePath';
+import { apiRuntimeCachePattern, explorerDataCachePattern, backendProxyKey, navigateFallbackDenylist, apiProxyTarget, stripTrailingSlash } from './basePath';
 
 const denied = (base: string, url: string) => navigateFallbackDenylist(base).some((re) => re.test(url));
 
@@ -43,6 +43,21 @@ describe('apiRuntimeCachePattern', () => {
 
   it('regression: the old pathname-anchored pattern can never match a full URL', () => {
     expect(/^\/api\//.test('https://climate-analytics.syena.io/api/overview')).toBe(false);
+  });
+});
+
+describe('explorerDataCachePattern', () => {
+  it('matches the Data Explorer\'s rows, with or without a query, at the root base and under a prefix', () => {
+    const root = explorerDataCachePattern('/');
+    for (const url of ['https://degreesofcarbon.syena.io/api/explorer/data', 'https://degreesofcarbon.syena.io/api/explorer/data?dataset=primap_country&page=1&page_size=60000']) expect(root.test(url)).toBe(true);
+    expect(explorerDataCachePattern('/app-prefix/').test('https://labs.syena.io/app-prefix/api/explorer/data?page=1')).toBe(true);
+  });
+
+  it('leaves the small answers to the shared API cache', () => {
+    const root = explorerDataCachePattern('/');
+    for (const path of ['/api/explorer/datasets', '/api/explorer/meta?dataset=owid_country', '/api/explorer/summary?dataset=owid_country', '/api/explorer/download?dataset=owid_country', '/api/explorer/database', '/api/overview', '/x/api/explorer/data']) {
+      expect(root.test(`https://degreesofcarbon.syena.io${path}`)).toBe(false);
+    }
   });
 });
 

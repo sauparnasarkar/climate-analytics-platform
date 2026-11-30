@@ -29,16 +29,24 @@ function mockReducedMotion(matches: boolean) {
 // The header (name, then its unit on its own line) is drawn too, so a test can read the units.
 vi.mock('@syena/ds', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@syena/ds')>();
-  type Col = { key: string; header: string; unit?: string; numeric?: boolean; format?: (v: unknown, row: unknown) => string };
+  type Col = { key: string; header: string; unit?: string; numeric?: boolean; valuesFilter?: boolean; format?: (v: unknown, row: unknown) => string };
   const digits = (n: number) => (String(n).split('.')[1] ?? '').length;
   return {
     ...actual,
-    DataTable: ({ caption, columns, rows, density, maxVisibleRows }: { caption: string; columns: Col[]; rows: Record<string, unknown>[]; density?: string; maxVisibleRows?: number }) => (
+    DataTable: ({ caption, columns, rows, density, maxVisibleRows, onFilterChange }: { caption: string; columns: Col[]; rows: Record<string, unknown>[]; density?: string; maxVisibleRows?: number; onFilterChange?: (info: unknown) => void }) => (
+      <>
+      {/* Stands in for the table's filter report: a filter that leaves no rows, and one taken off. */}
+      {onFilterChange ? (
+        <>
+          <button type="button" onClick={() => onFilterChange({ active: true, shown: 0, loaded: rows.length, clear: () => {} })}>apply filter</button>
+          <button type="button" onClick={() => onFilterChange({ active: false, shown: rows.length, loaded: rows.length, clear: () => {} })}>remove filter</button>
+        </>
+      ) : null}
       <table aria-label={caption} data-density={density ?? 'comfortable'} data-max-rows={maxVisibleRows ?? 10}>
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key} scope="col">
+              <th key={c.key} scope="col" data-values-filter={String(c.valuesFilter ?? false)} data-typed={String(c.numeric)}>
                 {c.header}
                 {c.unit ? <small>{c.unit}</small> : null}
               </th>
@@ -63,6 +71,7 @@ vi.mock('@syena/ds', async (importOriginal) => {
           ))}
         </tbody>
       </table>
+      </>
     ),
   };
 });
@@ -207,7 +216,7 @@ describe('DataExplorerPage', () => {
     setUp();
     renderPage();
 
-    expect(await screen.findByText('1 rows · page 1 of 1')).toBeInTheDocument();
+    expect(await screen.findByText('1 rows')).toBeInTheDocument();
     expect(screen.getByText('Data Explorer')).toBeInTheDocument();
     expect(screen.getByText('Countries (leave empty to show all)')).toBeInTheDocument();
     expect(screen.getByText('Year range')).toBeInTheDocument();
@@ -215,7 +224,7 @@ describe('DataExplorerPage', () => {
 
     expect(vi.mocked(api.explorerMeta)).toHaveBeenCalledWith('owid_country');
     // Opens on the data set's own default columns and year range, which the API sends.
-    expect(vi.mocked(api.explorerData)).toHaveBeenCalledWith('owid_country', [], 1990, 2023, ['country', 'year', 'co2'], 1, 50);
+    expect(vi.mocked(api.explorerData)).toHaveBeenCalledWith('owid_country', [], 1990, 2023, ['country', 'year', 'co2'], 1, 60_000);
     const link = screen.getByText('Download data and attribution (.zip)');
     expect(link).toHaveAttribute('href', '/api/explorer/download?dataset=owid_country');
     expect(screen.getByTestId('where')).toHaveTextContent(/^$/); // the default data set keeps a clean URL
@@ -243,10 +252,10 @@ describe('DataExplorerPage', () => {
     setUp();
     renderPage('/data-explorer?dataset=temperature');
     expect(await screen.findByText('About Global temperature.')).toBeInTheDocument();
-    await screen.findByText('1 rows · page 1 of 1');
+    await screen.findByText('1 rows');
     expect(vi.mocked(api.explorerMeta)).toHaveBeenCalledWith('temperature');
     expect(vi.mocked(api.explorerMeta)).not.toHaveBeenCalledWith('owid_country');
-    expect(vi.mocked(api.explorerData)).toHaveBeenCalledWith('temperature', [], 1850, 2025, ['year', 'anomaly'], 1, 50);
+    expect(vi.mocked(api.explorerData)).toHaveBeenCalledWith('temperature', [], 1850, 2025, ['year', 'anomaly'], 1, 60_000);
   });
 
   it('does not judge ?dataset= against an empty list: the choice survives the list loading', async () => {
@@ -263,21 +272,18 @@ describe('DataExplorerPage', () => {
     expect(vi.mocked(api.explorerMeta)).toHaveBeenCalledWith('owid_country');
   });
 
-  it('switching data set resets the filters and the page, loads the new data set and writes ?dataset= to the URL', async () => {
-    setUp({ data: { ...DATA, total_rows: 120 } });
+  it('switching data set resets the filters, loads the new data set and writes ?dataset= to the URL', async () => {
+    setUp();
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('120 rows · page 1 of 3');
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(await screen.findByText('120 rows · page 2 of 3')).toBeInTheDocument();
+    await screen.findByText('1 rows');
 
     await user.click(await picker());
     await user.click(screen.getByRole('option', { name: 'Global temperature · Berkeley Earth' }));
 
     expect(await screen.findByText('About Global temperature.')).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent('?dataset=temperature');
-    expect(await screen.findByText('120 rows · page 1 of 3')).toBeInTheDocument(); // back to page 1
-    expect(vi.mocked(api.explorerData)).toHaveBeenLastCalledWith('temperature', [], 1850, 2025, ['year', 'anomaly'], 1, 50);
+    await waitFor(() => expect(vi.mocked(api.explorerData)).toHaveBeenLastCalledWith('temperature', [], 1850, 2025, ['year', 'anomaly'], 1, 60_000));
     // The default selection of the new data set, not the old one's.
     expect(vi.mocked(api.explorerSummary)).toHaveBeenLastCalledWith('temperature', [], 1850, 2025, ['year', 'anomaly']);
   });
@@ -311,7 +317,7 @@ describe('DataExplorerPage', () => {
     expect(section).toHaveAttribute('aria-labelledby', heading.id);
     expect(card.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // the card comes before the heading
     expect(heading.id).not.toBe('dataset-preview'); // the jump id is the section's
-    await screen.findByText('1 rows · page 1 of 1');
+    await screen.findByText('1 rows');
     expect(section).toContainElement(screen.getByRole('table', { name: 'Country emissions, 1990–2023' }));
     expect(screen.getByRole('link', { name: 'Dataset Preview' })).toHaveAttribute('href', '#dataset-preview');
   });
@@ -475,7 +481,7 @@ describe('DataExplorerPage', () => {
     setUp();
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('1 rows · page 1 of 1');
+    await screen.findByText('1 rows');
     vi.mocked(api.explorerData).mockClear();
     vi.mocked(api.explorerSummary).mockClear();
 
@@ -551,7 +557,7 @@ describe('DataExplorerPage', () => {
   it('renders a Jump To nav under the h1 linking to both sections', async () => {
     setUp();
     renderPage();
-    await screen.findByText('1 rows · page 1 of 1');
+    await screen.findByText('1 rows');
 
     const nav = await screen.findByRole('navigation', { name: 'On this page' });
     const links = within(nav).getAllByRole('link');
@@ -559,6 +565,112 @@ describe('DataExplorerPage', () => {
     expect(links.map((l) => l.getAttribute('href'))).toEqual(['#dataset-preview', '#summary-stats']);
     expect(document.getElementById('dataset-preview')).not.toBeNull();
     expect(document.getElementById('summary-stats')).not.toBeNull();
+  });
+});
+
+describe('what a column filter on the preview does not reach', () => {
+  it('says the summary and the download do not follow one while it is applied, and nothing otherwise', async () => {
+    const user = userEvent.setup();
+    setUp();
+    renderPage();
+    await screen.findByText('1 rows');
+    expect(screen.queryByText(/Column filters/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'apply filter' }));
+    expect(screen.getByText('Column filters: 0 of 1 rows shown. Summary Statistics and the download do not follow them.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'remove filter' }));
+    expect(screen.queryByText(/Column filters/)).not.toBeInTheDocument();
+  });
+});
+
+describe('the preview holds the whole selection', () => {
+  const lastYears = () => vi.mocked(api.explorerData).mock.calls.at(-1)?.slice(2, 4);
+
+  it('asks for every row up to the API\'s cap, with no pages to step through', async () => {
+    setUp({ data: { ...DATA, total_rows: 600, rows: Array.from({ length: 600 }, () => DATA.rows[0]) } });
+    renderPage();
+    expect(await screen.findByText('600 rows')).toBeInTheDocument();
+    expect(vi.mocked(api.explorerData).mock.calls[0].slice(5)).toEqual([1, 60_000]);
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument();
+  });
+
+  it('says so when a selection is larger than the cap, rather than passing off the first rows as all of them', async () => {
+    setUp({ data: { ...DATA, total_rows: 70_000 } });
+    renderPage();
+    expect(await screen.findByText('The first 1 of 70,000 rows. Choose fewer years or countries to see the rest; the download holds them all.')).toBeInTheDocument();
+  });
+
+  it('keeps the table on screen, under its own years, until the next one has arrived, and shows that it is loading', async () => {
+    setUp();
+    renderPage('/data-explorer?dataset=primap_global');
+    await screen.findByRole('table', { name: 'Global emissions by gas, 1970–2024' });
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
+    let arrive: (value: ExplorerDataResponse) => void = () => {};
+    vi.mocked(api.explorerData).mockImplementation(() => new Promise((resolve) => { arrive = resolve; }));
+
+    fireEvent.change(screen.getByRole('slider', { name: 'From year' }), { target: { value: '2000' } });
+    // At once, before the request has gone: the old table, and the loading state.
+    expect(screen.getByRole('table', { name: 'Global emissions by gas, 1970–2024' })).toBeInTheDocument();
+    expect(screen.getAllByText('Loading…').length).toBeGreaterThan(0);
+    await waitFor(() => expect(lastYears()).toEqual([2000, 2024]));
+    expect(screen.getByRole('table', { name: 'Global emissions by gas, 1970–2024' })).toBeInTheDocument();
+
+    arrive({ ...DATA, total_rows: 2, rows: [DATA.rows[0], DATA.rows[0]] });
+    expect(await screen.findByRole('table', { name: 'Global emissions by gas, 2000–2024' })).toBeInTheDocument();
+    expect(screen.getByText('2 rows')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
+  });
+
+  it('fetches once for a drag of the year slider, not once for each step', async () => {
+    setUp();
+    renderPage('/data-explorer?dataset=primap_global');
+    await screen.findByRole('table', { name: 'Global emissions by gas, 1970–2024' });
+    vi.mocked(api.explorerData).mockClear();
+    vi.mocked(api.explorerSummary).mockClear();
+    const from = screen.getByRole('slider', { name: 'From year' });
+    for (const year of ['1975', '1980', '1985', '1990']) fireEvent.change(from, { target: { value: year } });
+    await screen.findByRole('table', { name: 'Global emissions by gas, 1990–2024' });
+    expect(vi.mocked(api.explorerData)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.explorerSummary)).toHaveBeenCalledTimes(1);
+    expect(lastYears()).toEqual([1990, 2024]);
+  });
+});
+
+describe('what kind of filter a column keeps from one selection to the next', () => {
+  // The design system types a column from its rows: an empty selection would change a number filter into a text one, and drop the reader's filter.
+  const typed = () => Object.fromEntries(within(screen.getByRole('table', { name: /^Global emissions by gas/ })).getAllByRole('columnheader').map((th) => [th.firstChild?.textContent, th.dataset.typed]));
+  const first: ExplorerDataResponse = { columns: ['year', 'iso_code', 'co2'], rows: [{ year: 1990, iso_code: 'CHN', co2: 2 }], total_rows: 1, page: 1, page_size: 60_000 };
+
+  it.each([
+    ['no rows', [] as Record<string, unknown>[]],
+    ['figures all empty', [{ year: 2000, iso_code: null, co2: null }]],
+  ])('keeps figures as figures and words as words through a selection with %s', async (_what, rows) => {
+    setUp({ data: first });
+    renderPage('/data-explorer?dataset=primap_global');
+    await screen.findByRole('table', { name: 'Global emissions by gas, 1970–2024' });
+    expect(typed()).toEqual({ Year: 'false', 'ISO Code': 'false', 'CO2 (PRIMAP-hist national)': 'true' });
+    vi.mocked(api.explorerData).mockResolvedValue({ ...first, rows, total_rows: rows.length });
+    fireEvent.change(screen.getByRole('slider', { name: 'From year' }), { target: { value: '2000' } });
+    await screen.findByRole('table', { name: 'Global emissions by gas, 2000–2024' });
+    expect(typed()).toEqual({ Year: 'false', 'ISO Code': 'false', 'CO2 (PRIMAP-hist national)': 'true' });
+  });
+});
+
+describe('which columns are filtered from a checklist of their values', () => {
+  const offered = (table: HTMLElement) => within(table).getAllByRole('columnheader').filter((th) => th.dataset.valuesFilter === 'true').map((th) => th.textContent);
+
+  it('offers it on the country key and not on the year or a figure, and on the summary\'s unit', async () => {
+    setUp();
+    renderPage();
+    expect(offered(await screen.findByRole('table', { name: 'Country emissions, 1990–2023' }))).toEqual(['Country']);
+    const summary = await screen.findByRole('table', { name: 'Summary statistics' });
+    expect(offered(summary)).toEqual(['Unit']);
+  });
+
+  it('offers it on the month', async () => {
+    setUp({ data: { ...DATA, columns: ['year', 'month', 'co2_ppm'], rows: [{ year: 2026, month: 3, co2_ppm: 430.15 }] } });
+    renderPage('/data-explorer?dataset=co2_monthly');
+    expect(offered(await screen.findByRole('table', { name: 'Atmospheric CO₂, monthly, 1958–2026' }))).toEqual(['Month']);
   });
 });
 
@@ -579,7 +691,7 @@ describe('DataExplorerPage in the dashboard shell', () => {
   it('draws the Data set select in the analysis bar, first of the page-wide filters, and not in the page body', async () => {
     setUp();
     renderShell();
-    await screen.findByText('1 rows · page 1 of 1');
+    await screen.findByText('1 rows');
     const combos = within(bar()).getAllByRole('combobox');
     expect(combos[0]).toBe(selectInBar());
     expect(combos).toHaveLength(3); // Data set, Countries, Columns
@@ -590,7 +702,7 @@ describe('DataExplorerPage in the dashboard shell', () => {
     setUp();
     const user = userEvent.setup();
     renderShell();
-    await screen.findByText('1 rows · page 1 of 1');
+    await screen.findByText('1 rows');
     const select = selectInBar();
     await user.click(select);
     await user.click(screen.getByRole('option', { name: 'Global temperature · Berkeley Earth' }));
@@ -605,7 +717,7 @@ describe('DataExplorerPage in the dashboard shell', () => {
     vi.mocked(api.explorerMeta).mockImplementation((id: string) => (id === 'temperature' ? new Promise<ExplorerMetaResponse>((resolve) => { release = () => resolve(TEMPERATURE_META); }) : Promise.resolve(META_BY_ID[id])));
     const user = userEvent.setup();
     renderShell();
-    await screen.findByText('1 rows · page 1 of 1');
+    await screen.findByText('1 rows');
     const select = selectInBar();
     await user.click(select);
     await user.click(screen.getByRole('option', { name: 'Global temperature · Berkeley Earth' }));
@@ -622,7 +734,7 @@ describe('DataExplorerPage in the dashboard shell', () => {
     setUp();
     vi.stubGlobal('matchMedia', vi.fn().mockImplementation((q: string) => ({ matches: /max-width/.test(q), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
     renderShell('/data-explorer?dataset=temperature');
-    await screen.findByText('1 rows · page 1 of 1');
+    await screen.findByText('1 rows');
     expect(within(screen.getByRole('banner')).getByText('Global temperature')).toBeInTheDocument();
   });
 
@@ -640,7 +752,7 @@ describe('DataExplorerPage in the dashboard shell', () => {
     onTestFinished(() => { Reflect.deleteProperty(Element.prototype, 'scrollIntoView'); });
     const user = userEvent.setup();
     renderShell();
-    await screen.findByText('1 rows · page 1 of 1');
+    await screen.findByText('1 rows');
     await user.click(screen.getByRole('button', { name: 'Open analysis controls' }));
     const sheet = await screen.findByRole('dialog');
     const select = within(sheet).getByRole('combobox', { name: /Data set/ });
@@ -653,8 +765,8 @@ describe('DataExplorerPage in the dashboard shell', () => {
     expect(document.activeElement).not.toBe(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close analysis controls' }));
     release();
     expect(await screen.findByRole('table', { name: 'Summary statistics' })).toBeInTheDocument();
-    await waitFor(() => expect(vi.mocked(api.explorerData)).toHaveBeenCalledWith('temperature', [], 1850, 2025, ['year', 'anomaly'], 1, 50));
-    expect(await screen.findByText('1 rows · page 1 of 1')).toBeInTheDocument();
+    await waitFor(() => expect(vi.mocked(api.explorerData)).toHaveBeenCalledWith('temperature', [], 1850, 2025, ['year', 'anomaly'], 1, 60_000));
+    expect(await screen.findByText('1 rows')).toBeInTheDocument();
     focusIsOnTheSelect(); // and again once they have rendered
   });
 

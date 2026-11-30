@@ -68,7 +68,7 @@ function GridWidget({
   return (
     <Card header={<CardHeader title={title} />}>
       {note && <InlineAlert variant="default">{note}</InlineAlert>}
-      <DataTable caption={`Table of ${title}`} columns={columns} rows={rows} />
+      <DataTable filterable caption={`Table of ${title}`} columns={columns} rows={rows} />
       <SourceLine text={source} />
     </Card>
   );
@@ -102,7 +102,7 @@ function HistoricalEmissionsWidget({ widget }: WidgetProps) {
   const rawSeries = props.series ?? [];
   if (rawSeries.length > MAX_CHART_SERIES) {
     const columns: DataTableColumn<Record<string, unknown>>[] = [
-      { key: 'name', header: 'Country' },
+      { key: 'name', header: 'Country', valuesFilter: true },
       { key: 'first_value', header: 'First Value' },
       { key: 'last_value', header: 'Last Value' },
       { key: 'pct_change', header: '% Change' },
@@ -162,7 +162,7 @@ function CompareScenariosWidget({ widget }: WidgetProps) {
       return row;
     });
     const columns: DataTableColumn<Record<string, unknown>>[] = [
-      { key: 'country', header: 'Country' },
+      { key: 'country', header: 'Country', valuesFilter: true },
       ...scenarioNames.map((s) => ({ key: s, header: s })),
     ];
     return <GridWidget source={widget.source_line} title={widget.title} columns={columns} rows={rows} note={tooManySeriesNote(countries.length, 'countries')} />;
@@ -249,7 +249,7 @@ function ForecastComparisonWidget({ widget }: WidgetProps) {
       return { country: f.country, latest_actual: latestActual, latest_forecast: latestForecast, pct_change };
     });
     const columns: DataTableColumn<Record<string, unknown>>[] = [
-      { key: 'country', header: 'Country' },
+      { key: 'country', header: 'Country', valuesFilter: true },
       { key: 'latest_actual', header: 'Latest Actual' },
       { key: 'latest_forecast', header: 'Forecasted' },
       { key: 'pct_change', header: '% Change' },
@@ -285,7 +285,7 @@ function TopEmittersWidget({ widget }: WidgetProps) {
 
 function ModelComparisonWidget({ widget }: WidgetProps) {
   const props = widget.props as { columns?: string[]; rows?: Record<string, unknown>[] };
-  const columns: DataTableColumn<Record<string, unknown>>[] = (props.columns ?? []).map((c) => ({ key: c, header: humanize(c) }));
+  const columns: DataTableColumn<Record<string, unknown>>[] = (props.columns ?? []).map((c) => ({ key: c, header: humanize(c), ...(c === 'country' || c === 'best_model' ? { valuesFilter: true } : {}) }));
   return <GridWidget source={widget.source_line} title={widget.title} columns={columns} rows={props.rows ?? []} />;
 }
 
@@ -310,8 +310,8 @@ function EmissionsChangeSummaryWidget({ widget }: WidgetProps) {
     ...(props.top_decreases ?? []).map((r) => ({ ...r, direction: 'Decrease' })),
   ];
   const columns: DataTableColumn<Record<string, unknown>>[] = [
-    { key: 'country', header: 'Country' },
-    { key: 'direction', header: 'Direction' },
+    { key: 'country', header: 'Country', valuesFilter: true },
+    { key: 'direction', header: 'Direction', valuesFilter: true },
     { key: 'co2_1990', header: '1990 (Mt)' },
     { key: 'co2_latest', header: 'Latest (Mt)' },
     { key: 'absolute_change', header: 'Change (Mt)' },
@@ -345,7 +345,7 @@ function ForecastSummaryWidget({ widget }: WidgetProps) {
     'forecast_2035',
     'forecast_2040',
     'pct_change_2020_2040',
-  ].map((field) => ({ key: field, header: humanize(field) }));
+  ].map((field) => ({ key: field, header: humanize(field), ...(field === 'country' ? { valuesFilter: true } : {}) }));
   return <GridWidget source={widget.source_line} title={widget.title} columns={columns} rows={props.rows ?? []} />;
 }
 
@@ -361,7 +361,7 @@ function ScenarioCumulativeWidget({ widget }: WidgetProps) {
     return row;
   });
   const columns: DataTableColumn<Record<string, unknown>>[] = [
-    { key: 'country', header: 'Country' },
+    { key: 'country', header: 'Country', valuesFilter: true },
     { key: 'current_level', header: 'Current Level' },
     ...scenarios.map((s) => ({ key: `cumulative_${s}`, header: `${s} Cumulative` })),
   ];

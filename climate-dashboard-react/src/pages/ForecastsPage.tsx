@@ -22,7 +22,7 @@ import { MODELS } from '../lib/sources';
 // literal here.
 
 const SUMMARY_COLUMNS: DataTableColumn<ForecastSummaryRow>[] = [
-  { key: 'country', header: 'Country' },
+  { key: 'country', header: 'Country', valuesFilter: true },
   { key: 'forecast_2030', header: '2030 Forecast (MtCO₂)' },
   { key: 'forecast_2035', header: '2035 Forecast' },
   { key: 'forecast_2040', header: '2040 Forecast' },
@@ -31,7 +31,7 @@ const SUMMARY_COLUMNS: DataTableColumn<ForecastSummaryRow>[] = [
 ];
 
 const ETS_COLUMNS: DataTableColumn<EtsParameterRow>[] = [
-  { key: 'country', header: 'Country' },
+  { key: 'country', header: 'Country', valuesFilter: true },
   { key: 'alpha', header: 'α (level)' },
   { key: 'beta_star', header: 'β* (trend)' },
   { key: 'phi', header: 'φ (damping)' },
@@ -92,11 +92,11 @@ function ForecastsContent({ expanded, seedCountry }: { expanded: string[]; seedC
   const accordionItems: AccordionItem[] = [];
 
   if (modelComparison.data) {
-    const columns: DataTableColumn<Record<string, unknown>>[] = modelComparison.data.columns.map((c) => ({ key: c, header: humanize(c) }));
+    const columns: DataTableColumn<Record<string, unknown>>[] = modelComparison.data.columns.map((c) => ({ key: c, header: humanize(c), ...(c === 'country' || c === 'best_model' ? { valuesFilter: true } : {}) }));
     accordionItems.push({
       id: 'model-comparison',
       title: 'Five-Model Comparison Table (MAE / RMSE)',
-      content: <DataTable caption="Five-model comparison: mean absolute error and root mean squared error" columns={columns} rows={modelComparison.data.rows} />,
+      content: <DataTable filterable caption="Five-model comparison: mean absolute error and root mean squared error" columns={columns} rows={modelComparison.data.rows} />,
     });
   }
 
@@ -110,7 +110,7 @@ function ForecastsContent({ expanded, seedCountry }: { expanded: string[]; seedC
             <strong>α</strong> (level smoothing), <strong>β*</strong> (trend smoothing), and <strong>φ</strong> (damping)
             for each country's Holt's Damped Trend model, fit on 1990–2018.
           </p>
-          <DataTable caption="ETS(A,Ad,N) fitted parameters by country" columns={ETS_COLUMNS} rows={etsParams.data.rows} />
+          <DataTable filterable caption="ETS(A,Ad,N) fitted parameters by country" columns={ETS_COLUMNS} rows={etsParams.data.rows} />
         </>
       ),
     });
@@ -201,7 +201,7 @@ function ForecastsContent({ expanded, seedCountry }: { expanded: string[]; seedC
       ) : summary.error ? (
         <InlineAlert variant="error">{summary.error}</InlineAlert>
       ) : summary.data ? (
-        <DataTable caption="Forecast summary by country" columns={SUMMARY_COLUMNS} rows={summary.data.rows} />
+        <DataTable filterable caption="Forecast summary by country" columns={SUMMARY_COLUMNS} rows={summary.data.rows} />
       ) : null}
 
       {accordionItems.length > 0 && (

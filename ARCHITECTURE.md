@@ -252,7 +252,8 @@ tidewater (light) themes and the component catalog; for those, see its `FOUNDATI
 banner only when a worker is really waiting on a page that is already controlled (`src/pwa/updates.ts`); Reload tells
 the waiting worker to take over and reloads once it has. `NetworkFirst` for `/api/*`
 (data freshness matters more than offline access for a live dashboard; 5s timeout before
-falling back to cache), default precache-then-serve for the built JS/CSS/icons.
+falling back to cache), with the Data Explorer's rows in a separate cache of three entries because each is a whole selection;
+default precache-then-serve for the built JS/CSS/icons.
 `navigateFallbackDenylist` excludes any path with a file extension from the SPA-shell
 fallback, so a direct link to a static asset (a PDF in `public/`, say) opens it
 instead of resolving to `index.html`.

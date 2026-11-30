@@ -89,7 +89,7 @@ function ScenarioComparisonContent({ featured, expanded }: { featured: string[];
   // One column per scenario; each row is a country with its cumulative value under every scenario.
   type CumulativeRow = { country: string } & Record<string, number | string | null | undefined>;
   const cumulativeColumns: DataTableColumn<CumulativeRow>[] = cumulative.data
-    ? [{ key: 'country', header: 'Country' }, ...cumulative.data.scenarios.map((s) => ({ key: s, header: s, unit: 'MtCO₂' }))]
+    ? [{ key: 'country', header: 'Country', valuesFilter: true }, ...cumulative.data.scenarios.map((s) => ({ key: s, header: s, unit: 'MtCO₂' }))]
     : [];
   const cumulativeRows: CumulativeRow[] = cumulative.data?.rows.map((r) => ({ country: r.country, ...r.values })) ?? [];
 
@@ -304,7 +304,7 @@ function ScenarioComparisonContent({ featured, expanded }: { featured: string[];
         ) : cumulative.error ? (
           <InlineAlert variant="error">{cumulative.error}</InlineAlert>
         ) : cumulative.data ? (
-          <DataTable caption="Cumulative emissions by country under each scenario, 2025–2040" columns={cumulativeColumns} rows={cumulativeRows} />
+          <DataTable filterable caption="Cumulative emissions by country under each scenario, 2025–2040" columns={cumulativeColumns} rows={cumulativeRows} />
         ) : null}
       </div>
       <MethodNote anchor={METHODS_ANCHORS.scenarios}>
