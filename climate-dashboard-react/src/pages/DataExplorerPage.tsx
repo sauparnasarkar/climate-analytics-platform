@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { MethodNote } from '../components/MethodNote';
 import { METHODS_ANCHORS, type MethodsAnchor } from '../lib/methodology';
 import { MultiSelect, RangeSlider, DataTable, InlineAlert, Select, Spinner, Text, useReducedMotion, type DataTableColumn, type DataTableFilterInfo } from '@syena/ds';
@@ -91,6 +91,9 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
 
   const selection = useMemo(() => ({ countries, yearMin, yearMax, columns }), [countries, yearMin, yearMax, columns]);
   const asked = useSettled(selection, SELECTION_SETTLES_MS);
+  // The columns seen to hold words. The design system types a column from the rows it is given, so a selection with no rows, or with a column all empty, would turn a
+  // number filter into a text filter and drop the reader's filter with it; each column is typed here instead, from every answer so far.
+  const wordColumns = useRef(new Set<string>());
   // An empty selection fetches nothing: the client leaves an empty `columns` list out of the request, which the API reads as "all columns", so a fetch here
   // would show columns the reader has just cleared. The years travel with the answer: the table on screen stays until the next one arrives, under its own years.
   const data = useAsync(
@@ -98,7 +101,10 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
       asked.columns.length
         ? api
             .explorerData(dataset.id, asked.countries, asked.yearMin, asked.yearMax, asked.columns, 1, ALL_ROWS)
-            .then((answer) => ({ ...answer, yearMin: asked.yearMin, yearMax: asked.yearMax }))
+            .then((answer) => {
+              for (const c of answer.columns) if (answer.rows.some((row) => typeof row[c] === 'string' && row[c] !== '')) wordColumns.current.add(c);
+              return { ...answer, yearMin: asked.yearMin, yearMax: asked.yearMax, figures: answer.columns.filter((c) => !wordColumns.current.has(c)) };
+            })
         : Promise.resolve(null),
     [asked],
   );
@@ -117,7 +123,7 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
   // fresh `.map()` result) refetches on every filter tweak, an unmemoized array here forces
   // a full column rebuild on every keystroke/drag update instead of only when the actual
   // set of column names changes.
-  const dataColumnsKey = (data.data?.columns ?? []).join(',');
+  const dataColumnsKey = `${(data.data?.columns ?? []).join(',')}|${(data.data?.figures ?? []).join(',')}`;
   const dataColumns: DataTableColumn<Row>[] = useMemo(
     () =>
       (data.data?.columns ?? []).map((c) => {
@@ -127,7 +133,7 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
           header: d?.label ?? humanize(c),
           unit: d?.unit ?? undefined,
           // A row key (country, year, month) is a label to read down, not a quantity: left-aligned, never rounded or separated.
-          ...(d?.is_key ? { numeric: false } : {}),
+          numeric: !d?.is_key && (data.data?.figures ?? []).includes(c),
           // A key that repeats (country, ISO code, month) is picked from a checklist of its values; the year is a quantity to compare (SPEC.md §5.38).
           ...(d?.is_key && c !== 'year' ? { valuesFilter: true } : {}),
           // A column the catalog publishes at a stated number of decimals is written at it; OWID's columns (no stated decimals) as they are.

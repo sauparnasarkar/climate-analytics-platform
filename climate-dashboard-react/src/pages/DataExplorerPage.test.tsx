@@ -46,7 +46,7 @@ vi.mock('@syena/ds', async (importOriginal) => {
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key} scope="col" data-values-filter={String(c.valuesFilter ?? false)}>
+              <th key={c.key} scope="col" data-values-filter={String(c.valuesFilter ?? false)} data-typed={String(c.numeric)}>
                 {c.header}
                 {c.unit ? <small>{c.unit}</small> : null}
               </th>
@@ -633,6 +633,26 @@ describe('the preview holds the whole selection', () => {
     expect(vi.mocked(api.explorerData)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(api.explorerSummary)).toHaveBeenCalledTimes(1);
     expect(lastYears()).toEqual([1990, 2024]);
+  });
+});
+
+describe('what kind of filter a column keeps from one selection to the next', () => {
+  // The design system types a column from its rows: an empty selection would change a number filter into a text one, and drop the reader's filter.
+  const typed = () => Object.fromEntries(within(screen.getByRole('table', { name: /^Global emissions by gas/ })).getAllByRole('columnheader').map((th) => [th.firstChild?.textContent, th.dataset.typed]));
+  const first: ExplorerDataResponse = { columns: ['year', 'iso_code', 'co2'], rows: [{ year: 1990, iso_code: 'CHN', co2: 2 }], total_rows: 1, page: 1, page_size: 60_000 };
+
+  it.each([
+    ['no rows', [] as Record<string, unknown>[]],
+    ['figures all empty', [{ year: 2000, iso_code: null, co2: null }]],
+  ])('keeps figures as figures and words as words through a selection with %s', async (_what, rows) => {
+    setUp({ data: first });
+    renderPage('/data-explorer?dataset=primap_global');
+    await screen.findByRole('table', { name: 'Global emissions by gas, 1970–2024' });
+    expect(typed()).toEqual({ Year: 'false', 'ISO Code': 'false', 'CO2 (PRIMAP-hist national)': 'true' });
+    vi.mocked(api.explorerData).mockResolvedValue({ ...first, rows, total_rows: rows.length });
+    fireEvent.change(screen.getByRole('slider', { name: 'From year' }), { target: { value: '2000' } });
+    await screen.findByRole('table', { name: 'Global emissions by gas, 2000–2024' });
+    expect(typed()).toEqual({ Year: 'false', 'ISO Code': 'false', 'CO2 (PRIMAP-hist national)': 'true' });
   });
 });
 
