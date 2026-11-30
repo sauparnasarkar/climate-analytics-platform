@@ -1,3 +1,10 @@
+import copy
+import json
+
+from starlette.testclient import TestClient
+from uvicorn.config import LOGGING_CONFIG
+
+from mcp_server import server
 from mcp_server.resolution import CountryLists, fetch_country_lists
 from mcp_server.server import _normalize_deploy_prefix, _streamable_http_settings, list_countries
 
@@ -95,3 +102,38 @@ def test_timestamp_uvicorn_logs_prefixes_access_and_default_formats():
     finally:
         LOGGING_CONFIG.clear()
         LOGGING_CONFIG.update(original)
+
+
+def _main_http_options(monkeypatch) -> dict:
+    """The options `main()` runs the HTTP transport with, without starting a server."""
+    seen: dict = {}
+    monkeypatch.setattr(server.mcp, "run", lambda **options: seen.update(options))
+    monkeypatch.setenv("MCP_TRANSPORT", "streamable-http")
+    monkeypatch.delenv("MCP_SERVER_PORT", raising=False)
+    monkeypatch.setenv("DEPLOY_BASE_PATH", "/")
+    original = copy.deepcopy(LOGGING_CONFIG)  # main() rewrites uvicorn's log formats
+    try:
+        server.main()
+    finally:
+        LOGGING_CONFIG.clear()
+        LOGGING_CONFIG.update(original)
+    return seen
+
+
+def test_main_limits_the_request_body(monkeypatch):
+    options = _main_http_options(monkeypatch)
+    assert options.pop("transport") == "streamable-http"
+    port = options.pop("port")
+    assert options["max_request_body_size"] == server.MAX_REQUEST_BODY_BYTES == 64 * 1024
+
+    def initialize(padding: int) -> bytes:
+        params = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t" + "x" * padding, "version": "1"}}
+        return json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": params}).encode()
+
+    headers = {"content-type": "application/json", "accept": "application/json, text/event-stream"}
+    app = server.mcp.streamable_http_app(**options)
+    with TestClient(app, base_url=f"http://127.0.0.1:{port}") as client:
+        assert client.post("/mcp", content=initialize(0), headers=headers).status_code == 200
+        # Room for far more than the longest real call (about 3 KB), and no more than the limit.
+        assert client.post("/mcp", content=initialize(32 * 1024), headers=headers).status_code == 200
+        assert client.post("/mcp", content=initialize(server.MAX_REQUEST_BODY_BYTES), headers=headers).status_code == 413

@@ -2,6 +2,7 @@
 # Use as a constraints file: pip install -c constraints/mcp-server.txt <the usual install arguments>.
 # Constraints only limit versions: a package listed here that the install does not need is not installed.
 # The environments that were running on 2026-10-23 held older versions of several of these (see the earlier version of this file in the history); a running environment keeps its versions until it is rebuilt.
+# opentelemetry-api raised to 1.45.2 on 2026-11-30 (CVE-2026-126360); the other versions are unchanged.
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1
@@ -28,7 +29,7 @@ mcp==2.3.0
 narwhals==2.27.1
 numpy==2.5.4
 openpyxl==3.1.5
-opentelemetry-api==1.45.1
+opentelemetry-api==1.45.2
 packaging==26.3
 pandas==3.1.0
 patsy==1.0.3

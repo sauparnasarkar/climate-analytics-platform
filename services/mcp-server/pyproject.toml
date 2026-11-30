@@ -16,7 +16,9 @@ dependencies = [
     # pip-audit, 2026-10-23: mcp < 2.2.0 never reclaims the state of a Streamable HTTP session (CVE-2026-59951); opentelemetry-api < 1.45.1
     # spends quadratic time on a long tracestate header (CVE-2026-114603); certifi < 2026.10.19 still trusts a revoked root (PYSEC-2026-4320).
     "certifi>=2026.10.19",
-    "opentelemetry-api>=1.45.1",
+    # Dependabot, 2026-11-30: opentelemetry-api < 1.45.2 spends quadratic time on a malformed traceparent value (CVE-2026-126360). The MCP SDK
+    # reads that value from a request's `_meta`, which, unlike a header, can carry the newline that triggers it.
+    "opentelemetry-api>=1.45.2",
 ]
 
 [project.optional-dependencies]
