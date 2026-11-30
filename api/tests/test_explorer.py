@@ -47,6 +47,29 @@ def test_explorer_data_unknown_column_is_silently_dropped(client):
     assert all(list(row.keys()) == ["country"] for row in body["rows"])
 
 
+def test_explorer_data_page_size_is_capped_just_above_the_largest_data_set(client):
+    resp = client.get("/api/explorer/data", params={"page_size": 60_000})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["page_size"] == 60_000
+    assert len(body["rows"]) == body["total_rows"] == 12
+
+    # A fixed cap, not unlimited: one row more is refused, as is no limit at all.
+    assert client.get("/api/explorer/data", params={"page_size": 60_001}).status_code == 422
+    assert client.get("/api/explorer/data", params={"page_size": 0}).status_code == 422
+
+
+def test_explorer_data_returns_a_whole_selection_larger_than_the_old_limit_of_500(monkeypatch):
+    import pandas as pd
+
+    from api.routers import explorer
+
+    df = pd.DataFrame({"country": ["Kenya"] * 1_200, "year": range(1_200)})
+    monkeypatch.setattr(explorer, "_filter", lambda *args: (None, df))
+    body = TestClient(app).get("/api/explorer/data", params={"page_size": 60_000}).json()
+    assert body["total_rows"] == len(body["rows"]) == 1_200
+
+
 def test_explorer_data_pagination(client):
     resp = client.get("/api/explorer/data", params={"page": 1, "page_size": 5})
     body = resp.json()

@@ -23,6 +23,11 @@ from ..schemas import ExplorerDataResponse, ExplorerDatasetsResponse, ExplorerMe
 
 router = APIRouter()
 
+# The most rows one request for data may ask for. It sits just above the largest data set (country emissions by gas, 56,358 rows on 2026-11-30), so the page can
+# load a whole selection and filter it in the browser (SPEC.md §5.38), and it is a fixed number: a request cannot ask for an unlimited answer. A selection that
+# outgrows it comes back as the first rows with the full `total_rows`, which the page says.
+MAX_PAGE_SIZE = 60_000
+
 
 def dataset_param(dataset: str = Query(default=DEFAULT_DATASET)) -> Dataset:
     """The `dataset` query parameter, validated against the registry: an unknown id is a 422 naming the valid ones, never an empty answer."""
@@ -111,7 +116,7 @@ def get_explorer_data(
     year_max: int | None = Query(default=None),
     columns: list[str] | None = Query(default=None),
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=50, ge=1, le=500),
+    page_size: int = Query(default=50, ge=1, le=MAX_PAGE_SIZE),
 ):
     _, df = _filter(ds, countries, year_min, year_max, columns)
     total_rows = len(df)
