@@ -2501,8 +2501,8 @@ Every table had column filters before the move to the design system, through the
 | While loading | The table on screen stays, under its own years, with the loading spinner, until the next one arrives; the column filters and the sort stay with it. A change of data set starts afresh |
 | One request per change | The selection is fetched once it has rested for 300 ms, so a drag of the year slider is one request, not one for each step |
 | Number formatting | `lib/explorerFigures.ts` keeps one `Intl.NumberFormat` for each number of decimals. A formatter made for every cell took most of the time to draw a large table |
-| No on-demand loading | Every selection loads when chosen. None of the data sets is over 2 MB compressed; the largest is country emissions with all 79 columns, 1.9 MB |
-| Times | Data request to table, 390×844, CPU four times slower, 1.6 Mbit/s, design system `401504b`: country emissions 2.2 s as opened and 15.3 s with every column; country emissions by gas 2.7 s as opened and 9.7 s with every year. About 9.8 s and 6.5 s of the large two is the download |
+| No on-demand loading | Every selection loads when chosen, with the normal loading state. Through the public preview (brotli), each data set as it opens is under 0.3 MB; the largest selections are country emissions with all 79 columns, 2.6 MB, and country emissions by gas with every year and column, 1.6 MB |
+| Times | Data request to table, 390×844, CPU four times slower, 1.6 Mbit/s, design system `401504b`: country emissions 2.2 s as opened and 15.3 s with every column; country emissions by gas 2.7 s as opened and 9.7 s with every year. About 9.8 s and 6.5 s of the large two is the download, measured from a local server sending 1.9 MB and 1.2 MB (gzip); the public preview sends more (above), so they take longer there |
 
 | Aspect | Detail |
 |---|---|
