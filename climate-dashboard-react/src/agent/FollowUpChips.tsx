@@ -1,4 +1,6 @@
 const CSS = `
+/* The prompt bar lays this group out in a flex row, where an item is by default no narrower than its content: the row of chips below would then widen the whole page. */
+.ask-chips-group { min-width: 0; }
 .ask-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ask-chip { font: inherit; font-size: 13px; line-height: 1.3; padding: 6px 12px; color: inherit; cursor: pointer; background: transparent; border: 1px solid var(--syn-color-border-emphasis); border-radius: 16px; text-align: left; }
 .ask-chip:hover { border-color: var(--syn-color-focus-ring); }
@@ -16,7 +18,7 @@ const CSS = `
 export function FollowUpChips({ prompts, onSelect }: { prompts: string[]; onSelect: (prompt: string) => void }) {
   if (prompts.length === 0) return null;
   return (
-    <div role="group" aria-label="Suggested follow-up questions">
+    <div role="group" aria-label="Suggested follow-up questions" className="ask-chips-group">
       <style>{CSS}</style>
       <ul className="ask-chips">
         {prompts.map((prompt) => (
