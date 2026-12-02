@@ -16,15 +16,12 @@ export function SourcesSection({ meta, metaFailed, splice, cumulativeFrom, anthr
   anthropogenicFrom: number | null;
 }) {
   const sources = buildSources(meta);
-  // position: relative makes the scrolling box the containing block of the design system's visually-hidden "(opens in a new tab)" spans (position: absolute, one per
-  // link). Without it they sit outside the box's clip, past the table's right edge, and stretch the whole page sideways (1,016 px in an 844 px window).
-  const scrollBox = { ...card, position: 'relative', overflowX: 'auto' } as const;
   return (
     <>
       {metaFailed && !meta && <InlineAlert variant="error">The sources, licences and data vintages could not be loaded right now.</InlineAlert>}
       {!meta && !metaFailed && <p className="syn-text-lg" style={{ margin: 0 }}>Loading…</p>}
       {sources.length > 0 && (
-        <div role="region" aria-labelledby="sources-caption" tabIndex={0} style={scrollBox}>
+        <div role="region" aria-labelledby="sources-caption" tabIndex={0} style={{ ...card, overflowX: 'auto' }}>
           <table style={{ ...table, minWidth: 960 }}>
             <caption id="sources-caption" className="syn-caption" style={{ textAlign: 'left', paddingBottom: 6 }}>
               Every source the platform uses. Coverage, vintage and licence come from the pipeline&apos;s metadata.

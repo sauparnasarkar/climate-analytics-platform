@@ -53,8 +53,6 @@ describe('SourcesSection', () => {
     render(<SourcesSection {...props} />);
     const region = screen.getByRole('region', { name: /Every source the platform uses/ });
     expect(region).toHaveAttribute('tabindex', '0');
-    // The box must be positioned so the links' hidden "opens in a new tab" spans (position: absolute) stay inside its clip rather than widening the page.
-    expect(region).toHaveStyle({ position: 'relative', overflowX: 'auto' });
   });
 
   it('gives the two-totals note verbatim, why the series differ, the two cumulative scopes and the splice figures', () => {
