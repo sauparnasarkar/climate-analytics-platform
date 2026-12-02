@@ -1,3 +1,3 @@
 # The design system commit this app is built and tested against: <commit> <repository>.
 # scripts/setup-design-system.sh clones the repository beside this one at that commit and generates its tokens.
-7d5ca6d8db3b0ae0acf4f91bd0c25d69f3aa46fe https://github.com/sauparnasarkar/syena-design-system.git
+599a812c9af57d71c3933e802404cd9f3cd51a49 https://github.com/sauparnasarkar/syena-design-system.git

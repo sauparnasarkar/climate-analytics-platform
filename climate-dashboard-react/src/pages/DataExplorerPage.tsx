@@ -242,7 +242,7 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
       ) : summary.data ? (
         <>
           {summaryLoading ? <Spinner label="Loading…" /> : null}
-          <DataTable filterable density="compact" maxVisibleRows={14} caption="Summary statistics" columns={SUMMARY_COLUMNS} rows={summary.data.rows} />
+          <DataTable filterable density="compact" overflow="wrap" maxVisibleRows={14} caption="Summary statistics" columns={SUMMARY_COLUMNS} rows={summary.data.rows} />
         </>
       ) : summaryLoading ? (
         <Spinner label="Loading…" />
