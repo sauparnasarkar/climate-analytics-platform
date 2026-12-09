@@ -5,6 +5,11 @@ admin panel); the Ollama models below are selectable trials. The latest results,
 "Mac Studio re-evaluation (2026-11-04)". The earlier sections describe the Mac Mini trial of `qwen2.5:14b-ctx8k` and
 are kept as history. See `LLM_PROVIDER=ollama` in [`src/agent/llm.py`](src/agent/llm.py) for the switch itself.
 
+**Models removed from the Mac Studio (2026-12-09):** every `qwen2.5` model (`qwen2.5:14b` and its `-ctx8k`, `-ctx12k` and `-ctx32k`
+variants, and `qwen2.5-coder:7b`), `gpt-oss:120b` (and `-ctx32k`), `inkling-2-mini` (and `-ctx32k`) and `llama3.1:8b`. The results
+for them below are a record of what was measured and are not re-runnable without pulling the models again. The models still
+installed are the `qwen4`, `qwen3.6`, `qwen3.8` and `gpt-oss:20b` families.
+
 ## Why
 
 The deployed agent's public endpoint runs on a Mac Mini with 16GB RAM. Running a local Ollama

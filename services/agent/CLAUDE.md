@@ -44,8 +44,9 @@ design changes here, not just this file.
 - **Model: Claude Sonnet 5 (`claude-sonnet-5`) via `langchain-anthropic`**, for every LLM node.
   This is a public-dashboard-facing feature with potentially high query volume; Sonnet is this
   project's own "production traffic" default. An opt-in `LLM_PROVIDER=ollama` seam (`llm.py`)
-  exists for local-model experimentation and is currently running as an active trial on the
-  deployed instance (`qwen2.5:14b-ctx8k`) — see [`OLLAMA_EVALUATION.md`](OLLAMA_EVALUATION.md)
+  exists for local-model experimentation: the admin panel can switch to a local model on the
+  allow-list (`qwen4-35b-a3b-ctx32k`, `gpt-oss:20b-ctx32k`), and an env-set model that is not on
+  the allow-list is ignored (the agent resolves to Sonnet) — see [`OLLAMA_EVALUATION.md`](OLLAMA_EVALUATION.md)
   for the model comparison, correctness/latency findings, and why this doesn't yet supersede the
   Sonnet default documented here.
 - **Admin LLM switch (`SPEC.md` §14).** Which of the allow-listed provider/model combos is live
