@@ -8,14 +8,14 @@ import AdminPage from './AdminPage';
 vi.mock('../admin/adminClient', () => ({ adminApi: { getLlmChoice: vi.fn(), setLlmChoice: vi.fn() } }));
 
 const SONNET_CHOICE: LlmChoice = { provider: 'anthropic', model: 'claude-sonnet-5', label: 'Claude Sonnet 5 (Anthropic)', updated_at: '2026-01-01T00:00:00+00:00' };
-const OLLAMA_CHOICE: LlmChoice = { provider: 'ollama', model: 'qwen3.8-27b-ctx32k', label: 'Qwen 3.8 27B (local, 32k ctx)', updated_at: '2026-01-02T00:00:00+00:00' };
+const OLLAMA_CHOICE: LlmChoice = { provider: 'ollama', model: 'qwen4-35b-a3b-ctx32k', label: 'Qwen 4 35B-A3B (local, 32k ctx)', updated_at: '2026-01-02T00:00:00+00:00' };
 
 afterEach(() => {
   vi.clearAllMocks();
 });
 
 const SONNET = 'Claude Sonnet 5 (Anthropic)';
-const QWEN = 'Qwen 3.8 27B (local, 32k ctx)';
+const QWEN = 'Qwen 4 35B-A3B (local, 32k ctx)';
 const picker = () => screen.findByRole('combobox', { name: 'Model' });
 async function pick(user: ReturnType<typeof userEvent.setup>, label: string) {
   await user.click(await picker());
@@ -65,8 +65,8 @@ describe('AdminPage', () => {
     await pick(user, QWEN);
     await user.click(screen.getByRole('button', { name: 'Apply' }));
 
-    await waitFor(() => expect(adminApi.setLlmChoice).toHaveBeenCalledWith('ollama-qwen3.8-27b-ctx32k'));
-    expect(await screen.findByText('Switched to Qwen 3.8 27B (local, 32k ctx).')).toBeInTheDocument();
+    await waitFor(() => expect(adminApi.setLlmChoice).toHaveBeenCalledWith('ollama-qwen4-35b-a3b-ctx32k'));
+    expect(await screen.findByText('Switched to Qwen 4 35B-A3B (local, 32k ctx).')).toBeInTheDocument();
   });
 
   it('after a successful apply, the newly-applied option is treated as current -- Apply goes disabled again, not stuck enabled against the stale initial choice', async () => {
@@ -77,7 +77,7 @@ describe('AdminPage', () => {
 
     await pick(user, QWEN);
     await user.click(screen.getByRole('button', { name: 'Apply' }));
-    await screen.findByText('Switched to Qwen 3.8 27B (local, 32k ctx).');
+    await screen.findByText('Switched to Qwen 4 35B-A3B (local, 32k ctx).');
 
     expect(await picker()).toHaveTextContent(QWEN);
     expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();

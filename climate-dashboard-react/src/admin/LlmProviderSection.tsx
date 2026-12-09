@@ -11,7 +11,7 @@ import { useAsync } from '../hooks/useAsync';
 // SegmentedControl ran off a phone screen, and one control is simpler than switching by width.
 const OPTIONS = [
   { id: 'anthropic-sonnet', provider: 'anthropic', model: 'claude-sonnet-5', label: 'Claude Sonnet 5 (Anthropic)' },
-  { id: 'ollama-qwen3.8-27b-ctx32k', provider: 'ollama', model: 'qwen3.8-27b-ctx32k', label: 'Qwen 3.8 27B (local, 32k ctx)' },
+  { id: 'ollama-qwen4-35b-a3b-ctx32k', provider: 'ollama', model: 'qwen4-35b-a3b-ctx32k', label: 'Qwen 4 35B-A3B (local, 32k ctx)' },
   { id: 'ollama-gpt-oss-20b-ctx32k', provider: 'ollama', model: 'gpt-oss:20b-ctx32k', label: 'gpt-oss 20B (local, 32k ctx)' },
 ];
 
