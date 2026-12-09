@@ -35,9 +35,9 @@ def test_ollama_provider_defaults_to_llama3(monkeypatch):
 
 def test_ollama_provider_respects_local_llm_model_override(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "ollama")
-    monkeypatch.setenv("LOCAL_LLM_MODEL", "qwen2.5:14b-ctx8k")
+    monkeypatch.setenv("LOCAL_LLM_MODEL", "qwen4-35b-a3b-ctx32k")
     llm = get_llm()
-    assert llm.model_name == "qwen2.5:14b-ctx8k"
+    assert llm.model_name == "qwen4-35b-a3b-ctx32k"
 
 
 def test_unknown_provider_raises(monkeypatch):
@@ -50,6 +50,6 @@ def test_explicit_provider_kwarg_works_with_no_env_at_all(monkeypatch):
     # The admin-panel settings path (SPEC.md §14) calls get_llm() this way -- proves the
     # explicit kwarg is sufficient on its own, independent of LLM_PROVIDER being set.
     monkeypatch.delenv("LLM_PROVIDER", raising=False)
-    llm = get_llm("qwen2.5:14b-ctx8k", provider="ollama")
-    assert llm.model_name == "qwen2.5:14b-ctx8k"
+    llm = get_llm("qwen4-35b-a3b-ctx32k", provider="ollama")
+    assert llm.model_name == "qwen4-35b-a3b-ctx32k"
     assert llm.request_timeout == OLLAMA_REQUEST_TIMEOUT_SECONDS

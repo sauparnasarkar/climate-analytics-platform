@@ -10,7 +10,7 @@ Runs in-process through the real graph (like `run_area2.py`), so it bypasses `/q
 ignores the admin panel's stored choice: the model comes from the environment alone.
 
     cd services/agent
-    MCP_SERVER_URL=http://127.0.0.1:8765/mcp LLM_PROVIDER=ollama LOCAL_LLM_MODEL=qwen2.5:14b-ctx32k \
+    MCP_SERVER_URL=http://127.0.0.1:8765/mcp LLM_PROVIDER=ollama LOCAL_LLM_MODEL=qwen4-35b-a3b-ctx32k \
         .venv/bin/python evals/run_battery.py results-qwen.json
     MCP_SERVER_URL=http://127.0.0.1:8765/mcp ANTHROPIC_API_KEY=... LLM_PROVIDER=anthropic \
         .venv/bin/python evals/run_battery.py results-sonnet.json

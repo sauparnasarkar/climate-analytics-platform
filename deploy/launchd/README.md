@@ -24,7 +24,7 @@ from its own location. The agent wrapper does the same.
 | `__REPO_DIR__` | absolute path of this repository's checkout | where you cloned it |
 | `__HOME__` | the home directory of the user the jobs run as | `$HOME` |
 | `__CF_ACCESS_TEAM_DOMAIN__`, `__CF_ACCESS_AUD__` | the Cloudflare Access team domain and the application audience tag that protect the admin routes. **Both are required**: without either, every admin request is refused with 403 | the Cloudflare Access application |
-| `__LLM_PROVIDER__`, `__LOCAL_LLM_MODEL__` | the agent's startup provider and local model (for example `anthropic`, or `ollama` with a model name); a live admin choice, when one is stored, overrides them at runtime | you choose |
+| `__LLM_PROVIDER__`, `__LOCAL_LLM_MODEL__` | the agent's startup provider and local model (for example `anthropic`, or `ollama` with a model name); a live admin choice, when one is stored, overrides them at runtime. The pair must be one of the agent's allow-listed choices (`services/agent/src/agent/settings.py`); any other pair is ignored and the agent resolves to Sonnet. `render.sh` requires both to be non-empty, so with `anthropic` still give `LOCAL_LLM_MODEL` an allow-listed local model (for example `qwen4-35b-a3b-ctx32k`) | you choose |
 | `__ANTHROPIC_KEY_FILE__` | path of a `chmod 600` file holding only the Anthropic API key | you create it |
 | `__NTFY_TOPIC_FILE__` | path of a `chmod 600` file holding only the ntfy topic the refresh job notifies | you create it |
 | `__TUNNEL_TOKEN_FILE__` | path of a `chmod 600` file holding the Cloudflare tunnel token | the Cloudflare dashboard |
