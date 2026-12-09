@@ -205,7 +205,30 @@ contract](../06-conversational-agent/02-tool-calling-and-guardrails.md#6-generat
   absent from the navigation, gated at the edge, and excluded from the service worker's
   navigation fallback (see [Deployment, §7](04-deployment.md#7-progressive-web-apps-and-edge-gated-routes)).
 
-## 9. Core libraries summary
+## 9. Browsing a whole data set: one table, many sources
+
+A data explorer lets a reader pick a data set, columns, countries and years, then filter,
+summarise and download. Patterns from this project's Data Explorer:
+
+- **One page, a switcher for the data set.** Each data set has its own grain (country × year,
+  world × year, world × month), columns and licence; keep them as separate tables and never
+  join them, so a global value is not repeated on country rows.
+- **The preview holds every row of the selection**, up to the server's cap (see [API
+  design, §3.3](../02-python-api-backend/02-api-design-best-practices.md#33-pagination)),
+  and states how many it holds, so column filters and the summary agree with the table.
+- **Fetch nothing for an empty column selection**, and keep a column's filter kind (a
+  checklist of values for word columns, a number or text filter for the rest) when the
+  selection empties and refills. A filter on a column the reader removes is cleared and does
+  not return with the column.
+- **Say what a filter does not reach.** Column filters narrow the table, not the download or
+  the summary; the page says so beside them.
+- **Keep one number formatter per number of decimals.** Building a formatter per cell is slow
+  at tens of thousands of rows.
+- **Cache whole selections sparingly.** The service worker keeps only a few of them, since
+  each is a whole selection and can be megabytes; see
+  [Deployment, §7](04-deployment.md#7-progressive-web-apps-and-edge-gated-routes).
+
+## 10. Core libraries summary
 
 | Library | Used for |
 |---|---|

@@ -142,6 +142,19 @@ repeat visits, and introduces a cache you must now reason about on every release
   unless that domain is allowed in the content-security `connect-src`, the redirect fails
   silently and the call looks like a network error.
 
+### 7.1 A preview with its own back end
+
+A preview environment is only a real rehearsal if it can run **ahead of production**. If it
+shares production's API, a front end that needs a new endpoint cannot be previewed until the
+API ships. Give the preview its own API instance (its own port and process, same data), and
+have the front end proxy to the instance of its own environment. Then guard the seams:
+
+- The deploy script checks the API's **loaded** definition, not the file on disk, and
+  compares versions properly (including pre-release tags and `>=` minimums).
+- A preview never silently falls back to production's API; a mismatch fails the deploy.
+- If the service manager restarts the preview job, count the restart only when that job's own
+  process holds the port.
+
 ## 8. When the build *is* the release
 
 If the production server simply serves the build directory from disk (a static preview server,

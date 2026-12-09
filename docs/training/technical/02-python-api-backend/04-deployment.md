@@ -105,6 +105,24 @@ location /api/ {
 }
 ```
 
+### 4.0 Compress large responses
+
+Large JSON compresses very well, and a tunnel or proxy to the edge otherwise carries it
+uncompressed. FastAPI ships `GZipMiddleware`; set a **minimum size** (answers under about
+1,000 bytes gain nothing worth the work) and a **middle compression level**:
+
+```python
+from fastapi.middleware.gzip import GZipMiddleware
+
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
+```
+
+This project's Data Explorer can return a selection of up to about 18 MB of JSON, which is
+what motivated it. The highest level costs several times the CPU for a few per cent more
+reduction, and compression runs on the server's own event loop, so a middle level keeps other
+requests from waiting. Only callers that send `Accept-Encoding: gzip` get a compressed body.
+If the reverse proxy or edge already compresses, decide in one place which layer does it.
+
 ### 4.1 Data refreshes and process-level caches
 
 An API that caches its loaded data in-process (`@lru_cache`) only sees a new file after the

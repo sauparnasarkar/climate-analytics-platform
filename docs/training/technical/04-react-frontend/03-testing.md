@@ -156,6 +156,28 @@ replacement for component-level tests, but a complement covering what component 
 fundamentally can't: whether the frontend and a real backend actually work together
 correctly end to end.
 
+### 5.1 Layout checks as scripts
+
+Some defects jsdom cannot see because it does no layout: text clipped by a neighbour, a
+header running under a button, a page that scrolls sideways at 320 px, a line height that
+changes at one breakpoint. This project keeps small **browser-driven check scripts**
+(`scripts/check-*.mjs`, Playwright) beside the unit tests. Each opens the real pages at
+named viewports (desktop and phone by default), measures the DOM (`getBoundingClientRect`,
+`scrollWidth`) and exits non-zero on a failure. For example, one opens every page with a
+table and checks that each column has a filter button, that the filter opens as the expected
+kind, closes on Escape with focus returned, and that no header text runs under the button.
+
+Practices that kept them reliable:
+
+- **Feed canned data.** Answer the API (or the agent) from the script, so a check never
+  depends on live data or a model.
+- **Take the base URL and sizes as arguments**, and a timeout from an environment variable,
+  so the same check runs against a local build or a preview.
+- **Report what is missing instead of crashing** (a missing tile is a failure message, not a
+  stack trace), and fail on a hidden element only at widths where it should be shown.
+- **Run them before a release against the preview**, not in the unit-test run: they need a
+  built app and a browser.
+
 ## 6. Testing the patterns of a data-heavy dashboard
 
 [Patterns for Data-Heavy Dashboards](05-data-heavy-dashboard-patterns.md) moves most logic out
