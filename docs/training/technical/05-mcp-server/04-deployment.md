@@ -130,6 +130,15 @@ feel guilty about — it's the correct read of the actual trust boundary in that
 Revisit it only if a second, less-trusted consumer shows up later and needs to reach the same
 server from somewhere that boundary no longer covers.
 
+### 5.1 Bound what one request can make the server parse
+
+A server reachable over HTTP should refuse an oversized request body before reading it. The
+MCP SDK's own default is generous (4 MiB). Measure the largest legitimate call and set the
+limit well above that: in this project the biggest, a tool call naming every sovereign
+country, is about 3 KB, so the server caps bodies at 64 KiB and answers anything longer with
+`413`. Put the limit in a named constant with the reasoning beside it, and test that a body
+over the limit is refused.
+
 ## 6. Deployment checklist
 
 | Concern | Decide |
@@ -140,6 +149,7 @@ server from somewhere that boundary no longer covers.
 | Local verification | Connect a desktop/IDE LLM client directly before building anything downstream |
 | Versioning | Own manifest, deployed independently of whatever the server wraps |
 | Co-location | Fine to treat as network-isolated when the only consumer is co-located; revisit if that changes |
+| Request size | Cap the body just above the largest legitimate call; refuse the rest with 413 (§5.1) |
 | Per-boundary table | Write down every leg (browser, server→API, external clients, co-located agent) and decide each separately (§2.1) |
 | Edge route order & allowed hosts | MCP route above any catch-all; allowed hosts include the loopback a co-located consumer uses (§2.1) |
 | Desktop clients | Header-authenticated remote servers need a local bridge, not the OAuth-only connector UI (§3) |

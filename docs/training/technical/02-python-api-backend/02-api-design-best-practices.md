@@ -210,6 +210,26 @@ is often unnecessary — but the moment a collection's size is driven by externa
 project scope, revisit whether it should be paginated before it becomes a real problem for
 response size and client render time.
 
+**When a page needs a whole selection, cap it instead of paginating.** A table the reader
+filters, sorts and downloads is easier to use if the client holds every row of the selection
+than if it pages through them: counts, summaries and filters are then computed over what the
+reader sees. This project's Data Explorer does that: its data endpoint takes a whole
+selection (a data set, a country list, a year range, chosen columns) and returns it in one
+response, still shaped as a page so the cap is explicit. Two rules keep that safe:
+
+- **A hard row cap, enforced by the server.** Here it is a ceiling of 60,000 on `page_size`,
+  declared in the query validation (`Query(le=60_000)`), so a larger request gets a 422
+  instead of a silent truncation. The client asks for the selection's full row count as one
+  page. A capped response that looks complete is worse than an error.
+- **One endpoint per data set, chosen by a parameter** (`?dataset=`), with the columns and
+  units of each data set read from published metadata (a catalog, the source's own codebook)
+  rather than hard-coded. A new indicator then appears without an API change, and a data set
+  with unknown units says `null` instead of guessing.
+
+A download of the same selection is a different shape: a zip of the CSV plus an attribution
+file built from the same provenance records that fed the numbers, and refused (503) if that
+provenance is incomplete. See §3.5 for why licences travel with the data.
+
 ### 3.4 Rate limiting
 
 For a public-facing API, or one with meaningfully expensive endpoints, **rate limiting**
