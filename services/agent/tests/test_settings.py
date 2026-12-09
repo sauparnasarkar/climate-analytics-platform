@@ -8,6 +8,7 @@ from __future__ import annotations
 import pytest
 
 from agent import settings
+from agent.llm import DEFAULT_OLLAMA_MODEL
 
 
 @pytest.fixture(autouse=True)
@@ -84,13 +85,25 @@ def test_resolve_falls_back_to_code_default_when_nothing_set():
 
 
 def test_resolve_ignores_off_allowlist_env_and_falls_back_to_default(monkeypatch):
-    # llm.py's own DEFAULT_OLLAMA_MODEL (llama3.1:8b) is intentionally not on the admin
-    # allow-list -- SPEC.md §14.2 -- so this must fall through to the code default, not error.
+    # A model that is not on the admin allow-list (SPEC.md §14.2) must fall through to the
+    # code default, not error.
     monkeypatch.setenv("LLM_PROVIDER", "ollama")
-    monkeypatch.delenv("LOCAL_LLM_MODEL", raising=False)
+    monkeypatch.setenv("LOCAL_LLM_MODEL", "llama3.1:8b")
 
     resolved = settings.resolve_active_choice()
     assert resolved is settings.DEFAULT_CHOICE
+
+
+def test_ollama_default_model_is_allow_listed(monkeypatch):
+    # llm.py's DEFAULT_OLLAMA_MODEL must be one of the allow-listed choices, so an `ollama`
+    # provider with no LOCAL_LLM_MODEL resolves to it instead of silently falling back to Sonnet.
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.delenv("LOCAL_LLM_MODEL", raising=False)
+    monkeypatch.setenv("AGENT_ADMIN_STORE_PATH", "/nonexistent/llm_choice.json")
+
+    resolved = settings.resolve_active_choice()
+    assert resolved.provider == "ollama"
+    assert resolved.model == DEFAULT_OLLAMA_MODEL
 
 
 def test_choice_by_id_known_and_unknown():
