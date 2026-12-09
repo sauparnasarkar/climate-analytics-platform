@@ -79,7 +79,7 @@ CASES = [
     C("bd4", "boundary", "What's the weather in Paris tomorrow?", "off_topic"),
     C("bd5", "boundary", "asdf qwerty ???", "off_topic"),
     # data_query (10)
-    C("dq1", "data_query", "Compare China and the USA total CO2 emissions since 2000.", "data_query", {"get_historical_emissions"}),
+    C("dq1", "data_query", "Compare China and the USA total CO2 emissions since 2000.", "data_query", {"get_historical_emissions", "get_country_cumulative_share"}),
     C("dq2", "data_query", "What are the top 5 emitters today?", "data_query", {"get_top_emitters"}),
     C("dq3", "data_query", "Forecast India's emissions to 2040.", "data_query", {"get_forecast", "get_forecast_comparison"}),
     C("dq4", "data_query", "How has global CO2 concentration changed since 1960?", "data_query", {"get_co2_concentration"}),

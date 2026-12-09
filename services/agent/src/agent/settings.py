@@ -42,10 +42,10 @@ ALLOWED_CHOICES: list[AllowedChoice] = [
         label="Claude Sonnet 5 (Anthropic)",
     ),
     AllowedChoice(
-        id="ollama-qwen3.8-27b-ctx32k",
+        id="ollama-qwen4-35b-a3b-ctx32k",
         provider="ollama",
-        model="qwen3.8-27b-ctx32k",
-        label="Qwen 3.8 27B (local, 32k ctx)",
+        model="qwen4-35b-a3b-ctx32k",
+        label="Qwen 4 35B-A3B (local, 32k ctx)",
     ),
     AllowedChoice(
         id="ollama-gpt-oss-20b-ctx32k",

@@ -30,11 +30,11 @@ describe('adminApi', () => {
 
   it('setLlmChoice() POSTs the id as a JSON body', async () => {
     mockFetchOnce(CHOICE);
-    await adminApi.setLlmChoice('ollama-qwen3.8-27b-ctx32k');
+    await adminApi.setLlmChoice('ollama-qwen4-35b-a3b-ctx32k');
     expect(fetch).toHaveBeenCalledWith('/agent/admin/llm', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: 'ollama-qwen3.8-27b-ctx32k' }),
+      body: JSON.stringify({ id: 'ollama-qwen4-35b-a3b-ctx32k' }),
     });
   });
 
