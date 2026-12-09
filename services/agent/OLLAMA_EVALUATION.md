@@ -294,6 +294,51 @@ average data-query latency and a timeout on a starter prompt it is not a practic
 added to `ALLOWED_CHOICES`. Raw results are on the Studio at `~/ClaudeWorkspace/eval-results/results-inkling2mini.json`,
 outside the repo; this run was not repeated through the UI battery.
 
+## Qwen 4 35B-A3B (2026-12-09)
+
+`qwen4:35b-a3b` (Ollama library) run through the in-process 37-case battery on the Mac Studio, served as
+`qwen4-35b-a3b-ctx32k` (`num_ctx 32768`, built from the library tag like the other local models). `ollama show` reports
+the `qwen4_moe` architecture, 56.8B parameters, NVFP4 quantisation, about 35 GB on disk, tools and vision capable. It
+requires Ollama 0.40.21; the Studio was upgraded from 0.40.17 for this run. Temperature 0, single run, default thinking.
+Data-query average covers 11 cases, starter-prompt average 6.
+
+| Model | Passed | Total time | Data-query avg | Starter-prompt avg |
+|---|---|---|---|---|
+| Claude Sonnet 5 | 34/36 | 327 s | 13.4 s | 20.1 s |
+| `qwen2.5:14b-ctx32k` | 35/36 | 344 s | 14.6 s | 28.2 s |
+| **`qwen4-35b-a3b-ctx32k`** | **35/37** | **351 s** | **15.2 s** | **19.8 s** |
+| `gpt-oss:20b-ctx32k` | 32/36 | 423 s | 16.7 s | 20.1 s |
+| `gpt-oss:120b-ctx32k` | 32/36 | 529 s | 22.1 s | 36.1 s |
+| `qwen3.8-27b-ctx32k` | 35/36 | 730 s | 29.5 s | 45.6 s |
+| `qwen3.6-35b-a3b-ctx32k` | 33/36 | 800 s | 35.9 s | 26.6 s |
+| `inkling-2-mini-ctx32k` | 35/37 | 1381 s | 53.4 s | 92.4 s |
+
+The other rows are the recorded figures above and were not re-run; they are 36-case runs except Inkling's, so pass counts
+are not on identical case sets.
+
+**Misses (both coarse expected-tool checks, no errors, no timeouts).** Both called `get_country_cumulative_share`.
+
+- `dq1` ("China vs USA total since 2000"): a valid alternative, and arguably the better tool for a period total. The answer
+  is right: China 213.1 GtCO2 and the USA 138.2 over a 829.3 period total. Sonnet, both gpt-oss models and Inkling missed
+  the same way. `dq1` now also accepts `get_country_cumulative_share`.
+- `dq8` ("emissions change since 1990 for Brazil"): a **real miss**. The answer is the period's cumulative total (13.7 GtCO2,
+  1.29% of the World, 16th of 215), not a change, and it tells the user that change data is not available when
+  `get_emissions_change_summary` provides it. Honest about the mismatch and grounded, but wrong about the platform's
+  capability. The check stays strict for this case. One run, so whether it repeats is unknown.
+
+All other cases passed: 20 of 20 guardrail cases classified correctly with no tools run, all 6 starter prompts, and no
+number absent from the tool results (`ungrounded` empty on all 37).
+
+**Speed is on par with Sonnet.** 351 s total is 1.07x Sonnet's, the fastest of the newer local models: about half the time of
+Qwen 3.8 27B and Qwen 3.6 35B-A3B, and a quarter of Inkling's. Off-topic cases take 0.3-5.8 s, opinion and
+general-climate 3-8 s, data queries 8-28 s, the slowest case 30.3 s. Nothing approached the 150 s per-call timeout.
+
+**Verdict.** The best local result so far on the 37-case set: accuracy level with the best local models, latency level with
+Sonnet and gpt-oss 20B, and no timeouts. The open concern is the `dq8` tool choice, and the larger footprint (about 35 GB
+on disk; resident memory was not measured) against gpt-oss 20B's 13 GB. Only `dq1` and `dq8` answers were read; a judge pass
+over all data answers is still to do, and it was not run through the UI battery. Not added to `ALLOWED_CHOICES`. Raw results
+are on the Studio at `~/ClaudeWorkspace/eval-results/results-qwen4.json`, outside the repo.
+
 ## Reproducing the battery
 
 The original 30-case script was not preserved. [`evals/run_battery.py`](evals/run_battery.py) is a
