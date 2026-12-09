@@ -20,7 +20,11 @@ branch as defense-in-depth: a venv where `pyproject.toml` changed but `pip insta
 rerun yet shouldn't break the default anthropic path, or any anthropic-path test, just by this
 module being imported.
 
-`DEFAULT_OLLAMA_MODEL` is `llama3.1:8b`, not `qwen2.5-coder:7b` -- verified live against the
+`DEFAULT_OLLAMA_MODEL` is `qwen4-35b-a3b-ctx32k`, one of the admin panel's allow-listed local
+models (`settings.ALLOWED_CHOICES`), so an `ollama` provider with no `LOCAL_LLM_MODEL` set
+resolves to a model this graph's tool-calling path was evaluated on. It was `llama3.1:8b`
+until 2026-12-09, when that model was removed from the Mac Studio; the history of that earlier
+choice follows. It was `llama3.1:8b`, not `qwen2.5-coder:7b` -- verified live against the
 Mac Mini's real Ollama endpoint (2026-08-19): `qwen2.5-coder:7b`'s `bind_tools()` output doesn't
 land in `AIMessage.tool_calls` at all, it comes back as plain text content, and on an off-topic
 query it fabricated a call to a tool that was never in the bound tool list. `llama3.1:8b` produced
@@ -64,7 +68,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 
 DEFAULT_MODEL = "claude-sonnet-5"
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434/v1"
-DEFAULT_OLLAMA_MODEL = "llama3.1:8b"
+DEFAULT_OLLAMA_MODEL = "qwen4-35b-a3b-ctx32k"
 OLLAMA_REQUEST_TIMEOUT_SECONDS = 150
 
 

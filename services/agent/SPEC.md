@@ -951,8 +951,8 @@ Exactly three provider/model combos, each validated for this graph's tool-callin
 | `ollama-qwen4-35b-a3b-ctx32k` | `ollama` | `qwen4-35b-a3b-ctx32k` | Qwen 4 35B-A3B (local, 32k ctx) — replaced Qwen 3.8 27B (`qwen3.8-27b-ctx32k`, which replaced Qwen 2.5 14B on 2026-11-10) on 2026-12-09; 35/37 on the 37-case battery in `OLLAMA_EVALUATION.md`, 351 s vs 730 s for Qwen 3.8 27B. Requires Ollama 0.40.21 |
 | `ollama-gpt-oss-20b-ctx32k` | `ollama` | `gpt-oss:20b-ctx32k` | gpt-oss 20B (local, 32k ctx) — trial on the Mac Studio; evaluated in `OLLAMA_EVALUATION.md` (32/36 on the 36-case battery) |
 
-`qwen2.5-coder:7b` (tool_calls never populate in `AIMessage`) and `llama3.1:8b` — `llm.py`'s own
-`DEFAULT_OLLAMA_MODEL` — (list-typed tool args serialize as Python-repr strings, 0/4 on the
+`qwen2.5-coder:7b` (tool_calls never populate in `AIMessage`) and `llama3.1:8b` — `llm.py`'s
+`DEFAULT_OLLAMA_MODEL` until 2026-12-09, now `qwen4-35b-a3b-ctx32k`, an allow-listed model — (list-typed tool args serialize as Python-repr strings, 0/4 on the
 production starter prompts) are confirmed broken for this graph and are never exposed here — an
 open text field would let the admin panel silently break tool-calling with no diagnostic visible
 in the UI. `POST /admin/llm` (§14.4) validates the request's `id` against this list at the

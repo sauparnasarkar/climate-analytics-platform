@@ -9,7 +9,7 @@ via its `provider`/`model` kwargs, never by having `get_llm()` reach into this m
 `ALLOWED_CHOICES` is a curated allow-list, not a free-text field: `OLLAMA_EVALUATION.md`'s
 30-case battery only validated two provider/model combos for this graph's tool-calling path, and
 two other tried Ollama models are confirmed *broken* for it (`qwen2.5-coder:7b`'s `tool_calls`
-never populate; `llama3.1:8b` -- this repo's own `DEFAULT_OLLAMA_MODEL` -- serializes list-typed
+never populate; `llama3.1:8b` -- this repo's `DEFAULT_OLLAMA_MODEL` until 2026-12-09 -- serializes list-typed
 tool args as Python-repr strings). An open text field would let the admin panel silently break
 tool-calling with no diagnostic visible in the UI.
 """
@@ -23,6 +23,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import BaseModel
+
+from agent.llm import DEFAULT_OLLAMA_MODEL
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +142,7 @@ def write_stored_choice(choice: LlmChoice) -> None:
 def _from_env() -> AllowedChoice | None:
     provider = os.environ.get("LLM_PROVIDER", "anthropic").lower()
     if provider == "ollama":
-        model = os.environ.get("LOCAL_LLM_MODEL", "llama3.1:8b")
+        model = os.environ.get("LOCAL_LLM_MODEL", DEFAULT_OLLAMA_MODEL)
     else:
         model = os.environ.get("AGENT_LLM_MODEL", "claude-sonnet-5")
     return _find_allowed(provider, model)
