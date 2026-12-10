@@ -3,11 +3,11 @@
 A pathway that begins far from where the observations end carries a discontinuity at its start. This module applies the owner's thresholds -- **+/-2% for the
 aggregate** and **+/-5% per country** -- to a set of first projected-year values against the last observed values, and says what to alert on.
 
-- The aggregate step includes one year of normal growth (about 1% a year for the 40 covered countries), so a correctly anchored path still starts a little above the last
+- The aggregate step includes one year of normal growth (about 1% a year for the covered countries), so a correctly anchored path still starts a little above the last
   observation; 2% leaves room for that, and a stale fit does not fit inside it (the Week 4 fit, stuck at 2018, starts +3.7% above 2024).
-- Per country, a few idiosyncratic outliers are expected in a 40-country set (one data anomaly, one shock), so a breach by a few countries is **reported** (with the
+- Per country, a few idiosyncratic outliers are expected in a set of ~40 countries (one data anomaly, one shock), so a breach by a few countries is **reported** (with the
   country and its step) but is a deviation only when it is **systematic**: more than `MAX_FLAGGED_SHARE` of the countries (10%) outside the threshold. A stale fit puts
-  31 of 40 outside +/-5%; a current fit puts 3. The 10% share is a judgement call, stated here and in the output.
+  31 of 40 outside +/-5% (on the data to 2024); a current fit puts 2 of 39 (Dec 2026). The 10% share is a judgement call, stated here and in the output.
 """
 
 from __future__ import annotations
