@@ -13,7 +13,7 @@ MAX_SELECTED_COUNTRIES = 10
 # range start, the other is the "% change since" baseline year; they're conceptually distinct
 # and shouldn't be silently coupled by sharing a constant.
 WORLD_MAP_YEAR_START = 1990
-WORLD_MAP_YEAR_END = 2024
+WORLD_MAP_YEAR_END = 2025
 # The earliest `start_year` /overview/world-map-series accepts (the loader reads the OWID file once and slices it per request).
 WORLD_MAP_YEAR_EARLIEST = 1900
 

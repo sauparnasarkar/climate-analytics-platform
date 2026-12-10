@@ -81,7 +81,7 @@ class OverviewResponse(BaseModel):
 
 
 class WorldMapTimeSeries(BaseModel):
-    """SPEC.md §5.17.1 -- the animated choropleth's full 1990-2024 payload. Columnar (values
+    """SPEC.md §5.17.1 -- the animated choropleth's full 1990-2025 payload. Columnar (values
     indexed [yearIdx][countryIdx]), not a per-year list of WorldMapPoint objects: measured at
     8.3x smaller (50KB vs 414KB) for the full country x year grid, and it's the shape Plotly
     wants per animation frame, so the frontend does no reshaping. Selection-invariant --

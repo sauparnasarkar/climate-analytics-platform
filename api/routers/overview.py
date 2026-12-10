@@ -172,7 +172,7 @@ def get_world_map_series(start_year: int = Query(WORLD_MAP_YEAR_START, ge=WORLD_
     payload on every one of those re-fetches for no reason.
 
     `start_year` (default 1990, the existing contract) lets the Area 2 globe/map ask for the
-    1970-2024 range its requirements specify; the response shape is unchanged."""
+    1970-2025 range its requirements specify; the response shape is unchanged."""
     try:
         series = load_world_map_series(start_year)
     except DataNotFoundError as e:
