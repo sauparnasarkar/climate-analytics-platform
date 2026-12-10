@@ -20,7 +20,7 @@ import { READING_MEASURE } from '../lib/readingMeasure';
 import { FORCING_CONCEPT_ONLY, NOT_A_CLIMATE_MODEL, NO_COUNTRY_ATTRIBUTION, SCENARIO_LABEL } from '../lib/climateCopy';
 import { buildDerivation } from '../lib/derivation';
 import { METHODS_ANCHORS, owidCumulativeFrom } from '../lib/methodology';
-import { SCENARIO_END_YEAR, SCENARIO_START_YEAR } from '../constants';
+import { SCENARIO_END_YEAR } from '../constants';
 
 const JUMP_ROW_PX = 52;
 const JUMP_ROW_GAP_PX = 10;
@@ -142,7 +142,7 @@ export default function AboutPage() {
 
         <Section id={METHODS_ANCHORS.scenarios} n={6} title="Scenarios & implied temperature">
           <p className="syn-text-md" style={prose}>
-            Three pathways run from {SCENARIO_START_YEAR} to {SCENARIO_END_YEAR}: business as usual (each country&apos;s ETS trend, fitted on all observed years), Moderate (−2% a year) and Aggressive (−5% a year).
+            Three pathways run from the year after the last observed year to {SCENARIO_END_YEAR}: business as usual (each country&apos;s ETS trend, fitted on all observed years), Moderate (−2% a year) and Aggressive (−5% a year).
             Implied temperature = the observed 5-year-mean anchor + the long-run slope × the emissions still to come. The covered countries follow each pathway; the rest of the world is held at its latest share, and
             land-use emissions at their latest level. {SCENARIO_LABEL}.
           </p>
