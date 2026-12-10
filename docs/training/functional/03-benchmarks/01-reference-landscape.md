@@ -13,13 +13,13 @@ here. Where a secondary source disagreed with the publication, the publication w
 | Reference | Edition used | What it provides | Role in this series |
 |---|---|---|---|
 | **IPCC Sixth Assessment Report (AR6)**: Working Group I (physical science), Working Group III (mitigation), Synthesis Report | WGI 2021, WGIII 2022, Synthesis 2023 | Assessed warming to 2020, emissions in 2019, the TCRE range, remaining carbon budget from 2020, and emission-reduction pathways | The scientific baseline and the source of the pathway benchmarks |
-| **Global Carbon Budget 2025** (Global Carbon Project) | *Earth System Science Data* 18, 3211, 2026; first released November 2025 | Fossil and land-use CO₂, atmospheric growth, sinks, a 2025 projection, remaining carbon budget | The reference for CO₂ emissions and concentration. The platform's OWID data now carries 2025 observations, so it draws on a later release than this one |
-| **UNEP Emissions Gap Report 2025** ("Off target") | UNEP, 2025 | Total greenhouse gases in 2024 by gas, the gap between pledges and pathways, and warming projections | The reference for total GHG emissions and for the "gap" to Paris-aligned pathways |
+| **Global Carbon Budget 2026** (Global Carbon Project) | *Earth System Science Data* Discussions, essd-2026-895, preprint of 10 November 2026 (not yet peer-reviewed) | Fossil and land-use CO₂, atmospheric growth, sinks, a 2026 projection, remaining carbon budget | The reference for CO₂ emissions and concentration. Its 2025 values agree with the platform's (OWID) after the cement carbonation sink |
+| **UNEP Emissions Gap Report 2026** ("The point of return") | UNEP, October 2026; read from the copy in the IIASA institutional repository | Total greenhouse gases in 2025 by gas, new mitigation pathways, the gap between pledges and pathways, and warming projections | The reference for total GHG emissions and for the "gap" to Paris-aligned pathways |
 | **Indicators of Global Climate Change 2025** (Forster et al.) | *Earth System Science Data* 18, 3889, published 11 June 2026 | Human-induced warming, observed warming, remaining carbon budget, annual update of AR6 indicators | The most current assessment of human-induced warming and of the carbon budget |
-| **WMO consolidated global temperature** | WMO news release on 2025, eight datasets | A consolidated annual global temperature from eight independent datasets | The agency-level temperature reference |
+| **WMO consolidated global temperature** | *State of the Climate Update 2026* (November 2026), nine datasets; the January 2026 news release for rankings | A consolidated annual global temperature from independent datasets | The agency-level temperature reference |
 | **Copernicus (ERA5)**, **Berkeley Earth** | *Global Climate Highlights 2025* (January 2026); *Global Temperature Report for 2025* (data as of early January 2026) | Individual temperature datasets | Single-dataset comparisons; Berkeley Earth is also the platform's own source |
 | **NOAA Global Monitoring Laboratory** | Annual mean files, retrieved October 2026 | Global-mean and Mauna Loa CO₂ concentration | The like-for-like concentration comparison |
-| **Climate Action Tracker** | Global update, 13 November 2025 | Warming projections for current policies and national pledges | An independent warming-outlook comparison |
+| **Climate Action Tracker** | Global update, November 2026 | Warming projections for current policies and national pledges | An independent warming-outlook comparison |
 
 ## 2. Six scope questions to ask of any number
 
@@ -32,7 +32,7 @@ figures, check each of these:
 | **Which warming-potential set?** | AR5 and AR6 GWP-100 values differ slightly for CH₄ and N₂O | PRIMAP-hist uses AR5; UNEP and IPCC AR6 use AR6 |
 | **Land use in or out?** | Land-use CO₂ is large (about 4–5 GtCO₂ a year) and very uncertain | PRIMAP-hist excludes it; UNEP and IPCC include it |
 | **International aviation and shipping in or out?** | About 1.2 GtCO₂ a year | PRIMAP-hist and the sum of countries exclude it; OWID's World row and UNEP include it |
-| **Netted or gross?** | The Global Carbon Budget subtracts a cement carbonation sink of about 0.2 GtC (0.7 GtCO₂) from fossil emissions | See [Emissions](02-emissions-vs-benchmarks.md) |
+| **Netted or gross?** | The Global Carbon Budget subtracts a cement carbonation sink of about 0.16 GtC (0.6 GtCO₂ in 2025) from fossil emissions | See [Emissions](02-emissions-vs-benchmarks.md) |
 | **Station or global?** | Mauna Loa runs about 1.6–1.8 ppm above the global mean | See [Temperature and Concentration](03-temperature-and-concentration-vs-benchmarks.md) |
 
 For temperature the equivalent questions are **which baseline** (1850–1900 or a recent period),

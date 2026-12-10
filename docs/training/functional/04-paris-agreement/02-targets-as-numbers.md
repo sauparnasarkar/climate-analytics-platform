@@ -7,8 +7,9 @@
 > from the scenarios described in
 > [Scenarios and Temperature Mapping](../02-methodology/04-scenarios-and-temperature-mapping.md).
 >
-> **As of:** IPCC AR6 (2021–2023); Forster et al. (June 2026) and the Global Carbon Budget 2025
-> for budgets; UNEP *Emissions Gap Report 2025* for 2035 benchmarks; the platform's OWID data to 2025.
+> **As of:** IPCC AR6 (2021–2023); Forster et al. (June 2026) and the Global Carbon Budget 2026
+> (preprint) for budgets; UNEP *Emissions Gap Report 2026* for its newer pathways; the platform's
+> OWID data to 2025.
 
 ## 1. The goals in numbers
 
@@ -18,11 +19,11 @@
 | Where warming stands | About 1.4 °C long-term (observed 2023–2025 average about 1.5 °C) | Copernicus; Forster et al. 2026 (human-induced 1.37 °C in 2025) |
 | Emissions in 2030 | GHG −43% (range −34 to −60%) and CO₂ −48% from 2019 for 1.5 °C; GHG −21% and CO₂ −22% for 2 °C | IPCC AR6 Synthesis Report, Table SPM.1 |
 | Emissions in 2035 | GHG −60% and CO₂ −65% (1.5 °C); GHG −35% and CO₂ −37% (2 °C) | IPCC AR6 Synthesis Report, Table SPM.1 |
-| 2035 in UNEP's pathway set | −55% (1.5 °C) and −35% (2 °C) in total GHG | UNEP *Emissions Gap Report 2025* |
+| 2035 in UNEP's newer pathways (total GHG, from 2025) | −45% (lowest 1.5 °C overshoot) and −24% (below 2 °C); −42% and −19% from 2019 | UNEP *Emissions Gap Report 2026* |
 | Net zero CO₂ | Early 2050s (1.5 °C); early 2070s (2 °C) | IPCC AR6 Synthesis Report B.6.1 |
 | Net zero GHG | Around the 2070s in 1.5 °C pathways that reach it | IPCC AR6 Synthesis Report B.6.1 |
-| Remaining carbon budget, 1.5 °C (50%) | 130 GtCO₂ (Forster et al.) or 170 GtCO₂ (Global Carbon Budget), from the start of 2026 | See [Benchmarks](../03-benchmarks/04-pathway-comparison.md) |
-| Remaining carbon budget, 2 °C (50%) | about 1,050 GtCO₂, from the start of 2026 | Forster et al.; Global Carbon Budget 1,055 |
+| Remaining carbon budget, 1.5 °C (50%) | 130 GtCO₂ from the start of 2026 (Forster et al.); 150 GtCO₂ from the start of 2027 (Global Carbon Budget) | See [Benchmarks](../03-benchmarks/04-pathway-comparison.md) |
+| Remaining carbon budget, 2 °C (50%) | 1,050 GtCO₂ from 2026 (Forster et al.); 1,035 GtCO₂ from 2027 (Global Carbon Budget) | Forster et al.; Global Carbon Budget 2026 |
 | Peak | GHG emissions peak between 2020 and "at the latest before 2025" in 1.5 °C pathways | IPCC AR6 Synthesis Report B.6.1 |
 
 The 43% and 60% figures are the numbers the first global stocktake reaffirmed in 2023.
@@ -64,7 +65,8 @@ The platform's scenarios (CO₂, 2026–2040) are shown in
 |---|---|---|---|---|---|
 | CO₂ change by 2035 | +12% | −7% | −30% | −37% | −65% |
 
-No platform scenario meets even the 2 °C median pathway. The platform's scenarios are
+No platform scenario meets even the IPCC's 2 °C median pathway (UNEP's newer, less steep
+below-2 °C benchmark is compared in [Pathways §2](../03-benchmarks/04-pathway-comparison.md)). The platform's scenarios are
 illustrative bounds, not forecasts of policy, but the arithmetic is informative. Because the
 cuts are applied to a business-as-usual path that is still growing, the Aggressive scenario's
 5% cut is a net fall of only about 4.1% a year between 2025 and 2040 (39.0 to 20.8 GtCO₂).
@@ -77,31 +79,31 @@ Cumulative CO₂ from the platform's scenarios (fossil and cement, plus land use
 about 4.4 GtCO₂ a year) can be run against the remaining budgets. Each cell is the first year the
 scenario's cumulative emissions since the start of 2026 reach the budget, at a 50% likelihood.
 
-| Budget from the start of 2026 (Forster et al. / Global Carbon Budget) | BAU | Moderate | Aggressive |
+| Budget | BAU | Moderate | Aggressive |
 |---|---|---|---|
-| 1.5 °C: 130 / 170 GtCO₂ | 2028 / 2029 | 2029 / 2029 | 2029 / 2030 |
-| 1.7 °C: 500 / 525 GtCO₂ | 2037 / 2037 | 2038 / 2038 | 2040 / not by 2040 (503 emitted by 2040) |
-| 2 °C: 1,050 / 1,055 GtCO₂ | not by 2040 | not by 2040 | not by 2040 |
+| 1.5 °C: 130 from 2026 / 150 from 2027 | 2028 / 2030 | 2029 / 2030 | 2029 / 2030 |
+| 1.7 °C: 500 from 2026 / 510 from 2027 | 2037 / 2038 | 2038 / 2039 | 2040 / not by 2040 (459 emitted 2027–2040) |
+| 2 °C: 1,050 from 2026 / 1,035 from 2027 | not by 2040 | not by 2040 | not by 2040 |
 
-(Each year pair reads the result under Forster et al.'s budget / the Global Carbon Budget's.) Cumulative emissions from 2026
+(Budgets in GtCO₂. Each year pair reads Forster et al.'s budget / the Global Carbon Budget's, with
+cumulative emissions counted from that budget's own start year.) Cumulative emissions from 2026
 to 2040 are 680 GtCO₂ for BAU, 600 for Moderate and 503 for Aggressive.
 
 How to read this:
 
-- **The 1.5 °C budget is used up around 2028–2030 in every scenario**, whichever of the two
-  budget estimates is used. The difference between the 130 and 170 figures moves the date by at
-  most a year, and the scenarios themselves differ by at most about two years (2028 for BAU,
-  2030 for Aggressive): the budget is consumed faster than any of these pathways can bend.
+- **The 1.5 °C budget is used up between 2028 and 2030 in every scenario.** Which of the two
+  estimates is used moves the date by up to two years; the choice of scenario moves it by at most
+  one. The budget is consumed faster than any of these pathways can bend.
 - **The 1.7 °C budget is passed in the late 2030s by BAU and Moderate.** Aggressive reaches
-  Forster et al.'s 500 only in 2040 and does not reach the Global Carbon Budget's 525.
+  Forster et al.'s 500 only in 2040 and does not reach the Global Carbon Budget's 510.
 - **The 2 °C budget lasts beyond 2040 in all three.**
-- **Accounting basis.** The platform's annual CO₂ is gross of the roughly 0.7 GtCO₂ cement
-  carbonation sink that the Global Carbon Budget nets out, and its land-use assumption (4.4 GtCO₂
-  a year, flat) is above the Global Carbon Budget's 4.1 GtCO₂ for 2025. Together that puts the
-  platform's cumulative emissions about 1 GtCO₂ a year above the basis the budgets use, so each
-  crossing year comes out slightly early.
+- **Accounting basis.** The platform's annual CO₂ is gross of the roughly 0.6 GtCO₂ cement
+  carbonation sink that the Global Carbon Budget nets out. Its land-use assumption (4.4 GtCO₂
+  a year, flat) equals the Global Carbon Budget's 2025 value but is below its 5.1 GtCO₂ projection
+  for 2026. For 2026 the platform's total is 43.5 GtCO₂ against the Global Carbon Budget's
+  projected 43.3, so the crossing years are close to, but not exactly on, the budgets' own basis.
 - **Using up the budget is not the same as reaching 1.5 °C.** The published budgets include
-  uncertainty in how warming responds to CO₂ only, assume a further 0.10 °C of future non-CO₂
+  uncertainty in how warming responds to CO₂ only, make an allowance for future non-CO₂
   warming, and are for a 50% chance. The overshoot the COP30 decision acknowledged is related:
   the budget is spent before emissions reach zero.
 

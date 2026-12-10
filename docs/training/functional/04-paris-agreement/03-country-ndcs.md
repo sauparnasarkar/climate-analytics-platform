@@ -6,26 +6,27 @@
 > them. **The comparisons are indicative**: NDC targets and the platform's series differ in scope,
 > and the differences are large for several countries (§3).
 >
-> **As of:** UNEP *Emissions Gap Report 2025* (NDCs and announcements to 30 September 2025;
-> published November 2025); platform OWID data to 2025 and PRIMAP-hist to 2024. Later submissions
-> are not reflected.
+> **As of:** UNEP *Emissions Gap Report 2026* (new NDCs to 1 September 2026; published October
+> 2026); platform OWID data to 2025 and PRIMAP-hist to 2024. Later submissions are not reflected.
 
 ## 1. What each country has pledged
 
-From UNEP's *Emissions Gap Report 2025*, Table 3.1 (NDCs and announced 2035 pledges as of
-30 September 2025). Germany is covered by the European Union's collective NDC.
+The 2035 column is from UNEP's *Emissions Gap Report 2026*, Table 3.3. The 2030 column is from
+its 2025 report (Table 3.1); among G20 members only Mexico, which is not featured here, has since
+changed its 2030 target. The US 2030 NDC no longer applies. Germany is covered by the European
+Union's collective NDC.
 
-| Country | 2030 NDC | 2035 NDC or announced pledge |
+| Country | 2030 NDC | 2035 NDC |
 |---|---|---|
 | **China** | Peak CO₂ before 2030; cut CO₂ per unit of GDP 65% from 2005; non-fossil fuels about 25% of primary energy; 1,200 GW wind and solar | Cut net GHG emissions **7–10% from peak levels** by 2035, "striving to do better"; non-fossil share over 30%; wind and solar to 3,600 GW |
-| **United States** | −50–52% from 2005 | −61–66% from 2005 (UNEP states that the US NDC would no longer be in effect from 27 January 2026, as the US is withdrawing) |
-| **India** | Cut GHG per unit of GDP 45% from 2005; about 40% non-fossil power capacity (conditional on finance); additional 2.5–3 GtCO₂e carbon sink | No new NDC submitted or announced by 30 September 2025 |
+| **United States** | No NDC: the US has withdrawn from the Paris Agreement (the former target was −50–52% from 2005) | No NDC (a −61–66% target from 2005 had been announced) |
+| **India** | Cut GHG per unit of GDP 45% from 2005; about 40% non-fossil power capacity (conditional on finance); additional 2.5–3 GtCO₂e carbon sink | Cut GHG per unit of GDP **47%** from 2005; about 60% non-fossil power capacity (conditional); carbon sink of 3.5–4 GtCO₂e (cumulative, from 2005) |
 | **Russia** | GHG up to 70% of the 1990 level | 65–67% of the 1990 level |
 | **Japan** | −46% from 2013 | −60% from 2013 (and −73% by 2040) |
-| **European Union (Germany)** | At least −55% net from 1990 | Announced: −66–72% net from 1990 |
+| **European Union (Germany)** | At least −55% net from 1990 | −66.25–72.5% net from 1990 |
 | **Brazil** | −53% net from 2005 | −59–67% net from 2005 |
 | **United Kingdom** | At least −68% from 1990 | At least −81% from 1990 |
-| **South Africa** | Limit 2030 emissions to 350–420 MtCO₂e | No new NDC submitted or announced by 30 September 2025 |
+| **South Africa** | Limit 2030 emissions to 350–420 MtCO₂e | Limit net emissions to 320–380 MtCO₂e |
 | **Australia** | −43% from 2005 | −62–70% from 2005 |
 
 Three features of these pledges matter for comparison:
@@ -41,37 +42,37 @@ Three features of these pledges matter for comparison:
 ## 2. Are current policies enough to reach the 2030 targets?
 
 UNEP assesses, from several independent modelling studies, whether current policies reach each
-country's **unconditional 2030** target. The bracket gives the number of studies projecting that
-it will be met out of those considered.
+country's **unconditional 2030** target. "Likely" means that half or more of the studies reviewed
+find the target will be met. The study counts are in an appendix to the 2026 report that was not
+read for this series.
 
-| Country | Assessment | Studies |
-|---|---|---|
-| China | Likely to meet | 6 of 7 |
-| European Union | Likely to meet (but see below) | 2 of 3 |
-| India | Likely to meet | 4 of 5 |
-| Russia | Likely to meet; projected about 25% below its target level | 3 of 3 |
-| South Africa | Likely to meet its (conditional) range | 2 of 4 |
-| Japan | Less likely; "very close" | 1 of 4 |
-| Australia | Less likely; "very close" (its own projection agrees) | 1 of 3 |
-| Brazil | Less likely | 0 of 3 |
-| United Kingdom | Less likely (official UK projections also do not expect to meet the target) | 0 of 2 |
-| United States | Less likely | 0 of 2 |
+| Country | Assessment (2026) |
+|---|---|
+| China | Likely to meet |
+| India | Likely to meet |
+| Russia | Likely to meet; current policies are projected more than 20% below the target level |
+| South Africa | Likely to meet |
+| European Union | Inconclusive: two of three studies find it may narrowly miss; central estimates suggest it could just meet |
+| Japan | Less likely |
+| Australia | Less likely |
+| Brazil | Less likely |
+| United Kingdom | Less likely |
 
-UNEP counts seven G20 members as likely to meet their 2030 targets and nine as not; the grouping
-above follows its table and text. Official projections for the EU (the European Environment
-Agency), the UK and Canada show those governments do **not** expect to meet their point-in-time
-2030 targets under current policies, so the EU's "likely" rests on independent studies.
+Across the G20, six members are assessed as likely to meet (these four featured countries,
+Indonesia and Türkiye), the EU is inconclusive and the other nine with 2030 targets are less
+likely. The United States has no target to assess. In its 2025 report UNEP noted that official
+projections for the EU, the UK and Canada showed those governments did not expect to meet their
+point-in-time 2030 targets under current policies.
 
-**In aggregate**: G20 emissions under current policies are projected at about 35 GtCO₂e in 2030
-and 33 GtCO₂e in 2035. The *implementation gap* (between the unconditional NDCs and current
-policies) is about 2 GtCO₂e, rising to 3–4 if adjusted for overachievement by some countries.
+**In aggregate**: the global *implementation gap* between the unconditional NDCs and current
+policies is about 2 GtCO₂e in 2030 and 3 GtCO₂e in 2035 (4 and 6 for the conditional NDCs).
 
-Two changes since last year are material for the featured countries:
+Two points are material for the featured countries:
 
-- **China's current-policy projections now show emissions peaking around 2025** and falling by
-  0.3–1.4 GtCO₂e by 2030, because renewable generation is growing faster than power demand.
-  Earlier projections showed growth to 2030.
-- **The United States' 2030 projection rose by about 1 GtCO₂e** after policy reversals.
+- **China's current-policy projections show emissions peaking around 2025** and gradually
+  declining afterwards.
+- **The United States' 2030 projection is almost 0.9 GtCO₂e higher** than under the previous
+  administration's policies.
 
 ## 3. Where the platform's data sit
 
@@ -85,10 +86,10 @@ distance, not as a target assessment.
 | Country | NDC base | Observed 2024 vs base (platform GHG) | Platform BAU CO₂ vs base, 2030 / 2035 | Reading |
 |---|---|---|---|---|
 | China | peak | At a record high (CO₂ 12.4 Gt in 2025; GHG 15.5 Gt) | CO₂ 12.7 Gt (+2% on 2025) / 13.0 Gt | **BAU keeps rising slowly; UNEP's policy studies show a peak around 2025.** The platform's trend model cannot see policy-driven change |
-| United States | 2005 | about −17% | CO₂ −20% / −21% | Far from −50–52%; the pledge is withdrawn in any case |
+| United States | 2005 | about −17% | CO₂ −20% / −21% | Far from the former −50–52%; the US has no NDC now |
 | India | 2005 (intensity) | about +109% in absolute terms; at a record high | CO₂ +210% / +246% | Target is intensity, not absolute; not comparable |
 | Russia | 1990 | about −33% | CO₂ −27% / −24% | Already past −30% on a gross basis |
-| Japan | 2013 | about −25% | CO₂ −30% / −31% | Short of −46% (2030) on gross figures; UNEP says "very close" on net |
+| Japan | 2013 | about −25% | CO₂ −30% / −31% | Short of −46% (2030) on gross figures; the pledge is net |
 | Germany (EU) | 1990 | about −48% | CO₂ −51% / −56% | −51% by 2030 on BAU, short of the EU-wide −55% (net); Germany has no separate NDC |
 | Brazil | 2005 (net) | about +27% gross | CO₂ +41% / +46% | **Not comparable:** Brazil's net target counts land-use emissions and removals that the platform excludes |
 | United Kingdom | 1990 | about −52% | CO₂ −49% / −49% | Short of −68% (2030) |
@@ -113,16 +114,15 @@ Observations:
 
 ## 4. What the new NDCs add up to
 
-- **Only 64 Parties, covering 63% of global emissions, had submitted or announced new NDCs** by
-  UNEP's cut-off of 30 September 2025, against a February 2025 deadline.
-- UNEP estimates full implementation of the 2035 NDCs would cut emissions about **12% (unconditional)
-  to 15% (conditional) below 2019** by 2035, or 9% and 11% without the US NDC. The secretariat's
-  update presented at COP30 reportedly put it at about 12% below 2019 across a larger set of
-  NDCs.
-- The pathway benchmarks for 2035 are **−35% (2 °C) and −55% (1.5 °C)** in UNEP's pathway set.
-- The resulting warming projections span **2.3–2.5 °C** if all NDCs are fully implemented,
-  against up to 2.8 °C under current policies (UNEP), with the Climate Action Tracker at 2.6 °C
-  for both.
+- **124 Parties, accounting for about 76% of global emissions, had submitted new NDCs** by
+  1 September 2026, against a February 2025 deadline.
+- UNEP estimates that the new NDCs, if fully implemented, cut global emissions **5–8% below 2025
+  levels by 2030 and 11–15% by 2035** (unconditional to conditional).
+- Its benchmarks, **from the same 2025 base**, are −18% (2030) and −45% (2035) for the lowest
+  1.5 °C overshoot, and −11% and −24% for below 2 °C.
+- UNEP projects warming of **2.8 °C by 2100 under current policies and 2.6 °C with all NDCs
+  delivered** (66% chance). The Climate Action Tracker puts current policies at 2.7 °C and the
+  NDC targets at 2.6 °C.
 
 Conclusions for the platform follow in the [Findings](../05-findings/02-trajectory-vs-paris.md) section.
 
