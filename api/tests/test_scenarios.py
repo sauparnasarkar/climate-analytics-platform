@@ -248,3 +248,22 @@ def test_compare_gives_one_line_per_country_however_often_it_is_repeated(client)
 def test_compare_refuses_an_absurd_number_of_values(client):
     resp = client.get("/api/scenarios/compare", params={"countries": ["China"] * 400})
     assert resp.status_code == 422 and "at most" in resp.json()["detail"]
+
+
+def test_scenario_timeseries_history_meets_scenarios_when_data_runs_to_2025(data_dir):
+    """A refresh that brings in 2025 moves the scenarios to start in 2026: the grey history must run to 2025 (no gap), under a name that says so."""
+    import pandas as pd
+
+    pd.DataFrame(
+        [("China", 1990, 2400, 2.1, None, 1.5), ("China", 2024, 11500, 8.0, 1.0, 0.7), ("China", 2025, 11700, 8.1, 1.7, 0.7)],
+        columns=["country", "year", "co2", "co2_per_capita", "co2_yoy_pct_change", "ghg_intensity"],
+    ).to_csv(data_dir / "ghg_features.csv", index=False)
+    pd.DataFrame(
+        [("China", y, s, v) for s, (a, b) in {"BAU": (11800, 12500), "Moderate": (11600, 9000), "Aggressive": (11400, 7000)}.items() for y, v in ((2026, a), (2040, b))],
+        columns=["country", "year", "scenario", "co2_projected"],
+    ).to_csv(data_dir / "scenario_projections.csv", index=False)
+
+    body = TestClient(app).get("/api/scenarios/timeseries", params={"view": "single", "country": "China"}).json()
+    assert body["historical"]["name"] == "Historical (1990–2025)"
+    assert body["historical"]["years"] == [1990, 2024, 2025]
+    assert {s["name"]: s["years"] for s in body["scenarios"]}["BAU"] == [2026, 2040]

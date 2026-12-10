@@ -52,7 +52,7 @@ export const NEGATIVE_COLOR = 'var(--syn-color-signal-negative-text, #7D5B12)';
 // ETS/RF forecasts; the last year in data/scenario_projections.csv for scenarios). Stated in user-facing copy (landing
 // page) -- keep in sync if the notebooks' horizons ever move.
 export const FORECAST_END_YEAR = 2043;
-export const SCENARIO_START_YEAR = 2025;
+export const SCENARIO_START_YEAR = 2026;
 export const SCENARIO_END_YEAR = 2040;
 
 /** The one vertical gap between the page sections of a dashboard page (px). */

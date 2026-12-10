@@ -294,7 +294,7 @@ describe('LandingPage', () => {
     mount(overview({}, 7));
     expect(await screen.findByText(/for all 7 Expanded countries/)).toBeInTheDocument();
     expect(screen.getByText(/any of the 7 Expanded countries/)).toBeInTheDocument();
-    expect(screen.getByText(/cumulative 2025–2040 totals/)).toBeInTheDocument();
+    expect(screen.getByText(/cumulative 2026–2040 totals/)).toBeInTheDocument();
   });
 
   it('links every dashboard page from the feature cards, About excluded, plus the agent', async () => {

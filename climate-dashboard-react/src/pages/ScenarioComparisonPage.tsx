@@ -10,7 +10,7 @@ import { useSelectedCountries } from '../hooks/useCountrySelection';
 import { useEffectiveDefaults } from '../lib/DefaultCountriesProvider';
 import { useJumpToHashOnLoad } from '../hooks/useJumpToHashOnLoad';
 import { useLayoutSettled } from '../hooks/useLayoutSettled';
-import { MAX_SELECTED_COUNTRIES, SCENARIO_PANELS } from '../constants';
+import { MAX_SELECTED_COUNTRIES, SCENARIO_END_YEAR, SCENARIO_PANELS, SCENARIO_START_YEAR } from '../constants';
 import { PageChrome } from '../layouts/PageChrome';
 import { StickyJumpLinks, useStickyRowReady } from '../components/StickyJumpLinks';
 import { SCENARIOS } from '../lib/sources';
@@ -149,8 +149,8 @@ function ScenarioComparisonContent({ featured, expanded }: { featured: string[];
   return (
     <div>
       <PageChrome
-        title="Scenario Comparison (2025–2040)"
-        purpose="Compare Business as Usual (BAU), Moderate Mitigation (−2%/yr) and Aggressive Mitigation (−5%/yr), starting from 2025."
+        title={`Scenario Comparison (${SCENARIO_START_YEAR}–${SCENARIO_END_YEAR})`}
+        purpose={`Compare Business as Usual (BAU), Moderate Mitigation (−2%/yr) and Aggressive Mitigation (−5%/yr), starting from ${SCENARIO_START_YEAR}.`}
       />
       <StickyJumpLinks onReady={onRowReady} items={implied.view ? [IMPLIED_JUMP, ...JUMP_ITEMS] : JUMP_ITEMS} />
 
@@ -159,7 +159,7 @@ function ScenarioComparisonContent({ featured, expanded }: { featured: string[];
 
       <h2 id="reduction-map" className="syn-title-sm">Reduction Scenarios by Country</h2>
       <p className="syn-text-lg" style={{ marginBottom: 8, color: 'var(--syn-color-text-muted)' }}>
-        Tile size is each country&apos;s cumulative BAU emissions, 2025–2040 (the smallest
+        Tile size is each country&apos;s cumulative BAU emissions, {SCENARIO_START_YEAR}–{SCENARIO_END_YEAR} (the smallest
         emitters grouped into a single &quot;Other&quot; tile); color{isMobile ? '' : ' (see the colorbar)'} shows
         whether the selected scenario&apos;s 2040 level is above or below the country&apos;s
         current level.
@@ -190,7 +190,7 @@ function ScenarioComparisonContent({ featured, expanded }: { featured: string[];
               <Treemap
                 compact
                 height={isExpanded ? 640 : 360}
-                ariaLabel={`Treemap of ${cumulative.data!.rows.length} countries (the smallest grouped into one "Other" tile), sized by cumulative BAU emissions 2025 to 2040 and coloured by the change to 2040 under ${treemapScenario}: below zero is still falling, above zero is still rising`}
+                ariaLabel={`Treemap of ${cumulative.data!.rows.length} countries (the smallest grouped into one "Other" tile), sized by cumulative BAU emissions ${SCENARIO_START_YEAR} to ${SCENARIO_END_YEAR} and coloured by the change to 2040 under ${treemapScenario}: below zero is still falling, above zero is still rising`}
                 valueLabel="Cumulative BAU, MtCO₂"
                 colorBy="value"
                 diverging
@@ -294,7 +294,7 @@ function ScenarioComparisonContent({ featured, expanded }: { featured: string[];
       </div>
 
       <div style={{ marginTop: 24 }}>
-        <h2 id="cumulative-impact" className="syn-title-sm">Cumulative Emissions Impact, 2025–2040</h2>
+        <h2 id="cumulative-impact" className="syn-title-sm">Cumulative Emissions Impact, {SCENARIO_START_YEAR}–{SCENARIO_END_YEAR}</h2>
         <p className="syn-caption" style={{ marginBottom: 8, color: 'var(--syn-color-text-muted)' }}>
           Precise cumulative CO₂ totals per country and scenario — click a column header to sort.
         </p>
@@ -304,11 +304,11 @@ function ScenarioComparisonContent({ featured, expanded }: { featured: string[];
         ) : cumulative.error ? (
           <InlineAlert variant="error">{cumulative.error}</InlineAlert>
         ) : cumulative.data ? (
-          <DataTable filterable caption="Cumulative emissions by country under each scenario, 2025–2040" columns={cumulativeColumns} rows={cumulativeRows} />
+          <DataTable filterable caption={`Cumulative emissions by country under each scenario, ${SCENARIO_START_YEAR}–${SCENARIO_END_YEAR}`} columns={cumulativeColumns} rows={cumulativeRows} />
         ) : null}
       </div>
       <MethodNote anchor={METHODS_ANCHORS.scenarios}>
-        Business as usual is a second ETS fit on all observed years; Moderate and Aggressive cut emissions by 2% and 5% a year from 2025. Illustrative pathways, not projections. How the implied temperature is derived is on Methods &amp; data.
+        Business as usual is a second ETS fit on all observed years; Moderate and Aggressive cut emissions by 2% and 5% a year from {SCENARIO_START_YEAR}. Illustrative pathways, not projections. How the implied temperature is derived is on Methods &amp; data.
       </MethodNote>
     </div>
   );

@@ -16,7 +16,7 @@ async def get_scenario_projection(
     country: str | None = None,
     scope: str = "featured",
 ) -> dict:
-    """BAU/Moderate/Aggressive emissions trajectories, 2025-2040. `view` is 'single' (one
+    """BAU/Moderate/Aggressive emissions trajectories, from the year after the last observed year to 2040. `view` is 'single' (one
     country -- `country` is required) or 'global' (aggregated across `scope`'s pool).
     `scope` is 'featured' or 'expanded' -- no 'sovereign' option on this endpoint, unlike
     the historical tools -- and only has an effect when `view='global'`; it's ignored for
@@ -52,7 +52,7 @@ async def get_scenario_projection(
 
 @mcp.tool()
 async def get_scenario_cumulative_impact(sort_by: str = "BAU") -> dict:
-    """2025-2040 cumulative emissions by scenario, ranked. `sort_by` is one of BAU,
+    """Cumulative emissions by scenario over the scenario window (last observed year + 1 to 2040), ranked. `sort_by` is one of BAU,
     Moderate, Aggressive. This tool has no country-list argument, so trimming (SPEC.md
     §3.2) always applies when there are more than 10 rows: capped to the top 10 (the
     wrapped API already returns `rows` pre-sorted by `sort_by`'s cumulative value

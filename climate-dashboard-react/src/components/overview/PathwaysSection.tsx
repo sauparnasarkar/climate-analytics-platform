@@ -5,7 +5,7 @@ import { PATHWAYS_ANCHOR, type Pathways } from '../../lib/pathways';
 /**
  * "Where today's patterns lead": the Overview's closing line (requirements §2.2 block 5). The three scenario pathways own their emissions and *implied*
  * temperature on Scenario Comparison; here it is one illustrative range for the horizon year and the links on to the full views. It does not follow
- * the page year -- the pathways run 2025 onward.
+ * the page year -- the pathways start the year after the last observation.
  */
 export function PathwaysSection({ pathways }: { pathways: Pathways }) {
   const { year, cards } = pathways;
