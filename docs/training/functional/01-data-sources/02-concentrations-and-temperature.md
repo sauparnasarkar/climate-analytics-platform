@@ -55,10 +55,10 @@ undersampling and ocean biases. The platform holds 1850–2025.
 | Reference | Why it matters |
 |---|---|
 | **1951–1980** (the file's native baseline) | Berkeley Earth's own convention |
-| **1850–1900** ("pre-industrial") | The reference used by the Paris Agreement and the IPCC. The platform *computes* the offset from the same dataset: the 1850–1900 mean is **−0.265 °C** relative to 1951–1980 (standard deviation 0.117 °C over 51 years), and subtracting it converts any anomaly to the Paris-relevant scale |
+| **1850–1900** ("pre-industrial") | The reference used by the Paris Agreement and the IPCC. The platform *computes* the offset from the same dataset: the 1850–1900 mean is **−0.266 °C** relative to 1951–1980 (standard deviation 0.114 °C over 51 years), and subtracting it converts any anomaly to the Paris-relevant scale |
 
-Subtracting that offset gives the headline numbers: **2025 is 1.45 °C and 2024 is 1.55 °C above
-1850–1900**, with a 95% statistical uncertainty of about ±0.04 °C. As a cross-check, the 2025
+Subtracting that offset gives the headline numbers: **2025 is 1.46 °C and 2024 is 1.56 °C above
+1850–1900**, with a 95% statistical uncertainty of about ±0.04–0.06 °C. As a cross-check, the 2025
 value agrees with Berkeley Earth's own published 1.44 ± 0.09 °C.
 
 **What to remember.**
@@ -85,7 +85,8 @@ value agrees with Berkeley Earth's own published 1.44 ± 0.09 °C.
 | Concentration | NOAA Mauna Loa + Law Dome | ppm | Stock, measured |
 | Temperature | Berkeley Earth | °C above 1850–1900 | Response, observed |
 
-The platform pairs them by calendar year and relates *cumulative* emissions to temperature,
+The platform pairs them by calendar year (the Home page's chain reads all of them for the latest
+shared year, now 2025) and relates *cumulative* emissions to temperature,
 because warming tracks the total CO₂ added to the atmosphere over time, not a single year's
 emissions. [Methodology](../02-methodology/03-emissions-temperature-relationship.md) covers how, and how much
 weight that relationship can bear.

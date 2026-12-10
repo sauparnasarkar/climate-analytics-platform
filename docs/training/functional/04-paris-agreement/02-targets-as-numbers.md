@@ -8,7 +8,7 @@
 > [Scenarios and Temperature Mapping](../02-methodology/04-scenarios-and-temperature-mapping.md).
 >
 > **As of:** IPCC AR6 (2021–2023); Forster et al. (June 2026) and the Global Carbon Budget 2025
-> for budgets; UNEP *Emissions Gap Report 2025* for 2035 benchmarks; the platform's data to 2024.
+> for budgets; UNEP *Emissions Gap Report 2025* for 2035 benchmarks; the platform's OWID data to 2025.
 
 ## 1. The goals in numbers
 
@@ -30,61 +30,61 @@ The 43% and 60% figures are the numbers the first global stocktake reaffirmed in
 ## 2. How fast would emissions have to fall?
 
 The pathway figures are reductions from 2019. Observed emissions have since risen (fossil CO₂
-was 4.1% above 2019 in 2024), so the required rate from today is steeper than the headline
+was 5.2% above 2019 in 2025), so the required rate from today is steeper than the headline
 percentage suggests. The table converts each CO₂ pathway into the **constant annual percentage
-cut from the 2024 level** that would reach it:
+cut from the 2025 level** that would reach it:
 
 | Pathway (CO₂, from 2019) | By 2030 | By 2035 | By 2040 |
 |---|---|---|---|
 | **1.5 °C** median reduction | −48% | −65% | −80% |
-| Constant cut needed each year from 2024 | **10.9% a year** | 9.4% a year | 9.8% a year |
+| Constant cut needed each year from 2025 | **13.2% a year** | 10.4% a year | 10.5% a year |
 | **2 °C** median reduction | −22% | −37% | −51% |
-| Constant cut needed each year from 2024 | **4.7% a year** | 4.5% a year | 4.6% a year |
+| Constant cut needed each year from 2025 | **5.8% a year** | 5.0% a year | 5.0% a year |
 
-(Calculated on fossil CO₂ including bunkers, 38.6 GtCO₂ in 2024 and 37.1 in 2019. Including land
-use changes the rates by under 0.3 percentage points.)
+(Calculated on fossil CO₂ including bunkers, 39.0 GtCO₂ in 2025 and 37.1 in 2019. Including land
+use lowers the rates by up to 0.6 percentage points.)
 
 For scale:
 
-- **The largest annual fall since 1960 was in 2020, the pandemic year: −5.2%** in the platform's
+- **The largest annual fall since 1960 was in 2020, the pandemic year: −5.3%** in the platform's
   fossil CO₂ series (the IPCC gives −5.8% for CO₂ from fossil fuels and industry). The next
-  largest falls were about −3.0% (1992) and −2.7% (1981).
-- A **sustained** 4.5–4.7% a year, the 2 °C requirement, is roughly the 2020 pandemic fall
-  repeated every year for 15 years. The 1.5 °C requirement of about 10% a year is roughly twice
-  that.
+  largest falls were about −3.0% (1992) and −2.6% (1981).
+- A **sustained** 5.0–5.8% a year, the 2 °C requirement, is roughly the 2020 pandemic fall
+  repeated every year for up to 15 years. The 1.5 °C requirement of 10–13% a year is two to two
+  and a half times that.
 - These are **median pathway** requirements. The ranges in the IPCC's table are wide (for the
   1.5 °C 2030 CO₂ reduction, −36% to −69%).
 
 ## 3. The platform's pathways against the targets
 
-The platform's scenarios (CO₂, 2025–2040) are shown in
+The platform's scenarios (CO₂, 2026–2040) are shown in
 [Pathways](../03-benchmarks/04-pathway-comparison.md). In summary, by 2035 relative to 2019:
 
 | | BAU | Moderate (−2%/yr) | Aggressive (−5%/yr) | IPCC 2 °C median | IPCC 1.5 °C median |
 |---|---|---|---|---|---|
-| CO₂ change by 2035 | +16% | −5% | −31% | −37% | −65% |
+| CO₂ change by 2035 | +12% | −7% | −30% | −37% | −65% |
 
 No platform scenario meets even the 2 °C median pathway. The platform's scenarios are
 illustrative bounds, not forecasts of policy, but the arithmetic is informative. Because the
 cuts are applied to a business-as-usual path that is still growing, the Aggressive scenario's
-5% cut is a net fall of only about 3.8% a year between 2024 and 2040 (38.6 to 20.8 GtCO₂).
-Sustained for 16 years, that is faster than every single year in the past 60 except the 2020
-pandemic, and it is still short of the roughly 4.6% a year the 2 °C median requires.
+5% cut is a net fall of only about 4.1% a year between 2025 and 2040 (39.0 to 20.8 GtCO₂).
+Sustained for 15 years, that is faster than every single year in the past 60 except the 2020
+pandemic, and it is still short of the roughly 5% a year the 2 °C median requires.
 
 ## 4. When would the carbon budgets run out?
 
 Cumulative CO₂ from the platform's scenarios (fossil and cement, plus land use held flat at
-about 4.7 GtCO₂ a year) can be run against the remaining budgets. Each cell is the first year the
+about 4.4 GtCO₂ a year) can be run against the remaining budgets. Each cell is the first year the
 scenario's cumulative emissions since the start of 2026 reach the budget, at a 50% likelihood.
 
 | Budget from the start of 2026 (Forster et al. / Global Carbon Budget) | BAU | Moderate | Aggressive |
 |---|---|---|---|
 | 1.5 °C: 130 / 170 GtCO₂ | 2028 / 2029 | 2029 / 2029 | 2029 / 2030 |
-| 1.7 °C: 500 / 525 GtCO₂ | 2036 / 2037 | 2038 / 2038 | not by 2040 (496 emitted by 2040) |
+| 1.7 °C: 500 / 525 GtCO₂ | 2037 / 2037 | 2038 / 2038 | 2040 / not by 2040 (503 emitted by 2040) |
 | 2 °C: 1,050 / 1,055 GtCO₂ | not by 2040 | not by 2040 | not by 2040 |
 
 (Each year pair reads the result under Forster et al.'s budget / the Global Carbon Budget's.) Cumulative emissions from 2026
-to 2040 are 702 GtCO₂ for BAU, 608 for Moderate and 496 for Aggressive.
+to 2040 are 680 GtCO₂ for BAU, 600 for Moderate and 503 for Aggressive.
 
 How to read this:
 
@@ -92,13 +92,13 @@ How to read this:
   budget estimates is used. The difference between the 130 and 170 figures moves the date by at
   most a year, and the scenarios themselves differ by at most about two years (2028 for BAU,
   2030 for Aggressive): the budget is consumed faster than any of these pathways can bend.
-- **The 1.7 °C budget is passed in the late 2030s except under the Aggressive scenario**, which
-  reaches it only at the end of 2040.
+- **The 1.7 °C budget is passed in the late 2030s by BAU and Moderate.** Aggressive reaches
+  Forster et al.'s 500 only in 2040 and does not reach the Global Carbon Budget's 525.
 - **The 2 °C budget lasts beyond 2040 in all three.**
 - **Accounting basis.** The platform's annual CO₂ is gross of the roughly 0.7 GtCO₂ cement
-  carbonation sink that the Global Carbon Budget nets out, and its land-use assumption (4.66 GtCO₂
+  carbonation sink that the Global Carbon Budget nets out, and its land-use assumption (4.4 GtCO₂
   a year, flat) is above the Global Carbon Budget's 4.1 GtCO₂ for 2025. Together that puts the
-  platform's cumulative emissions about 1.3 GtCO₂ a year above the basis the budgets use, so each
+  platform's cumulative emissions about 1 GtCO₂ a year above the basis the budgets use, so each
   crossing year comes out slightly early.
 - **Using up the budget is not the same as reaching 1.5 °C.** The published budgets include
   uncertainty in how warming responds to CO₂ only, assume a further 0.10 °C of future non-CO₂
@@ -107,15 +107,15 @@ How to read this:
 
 ## 5. What the targets imply for the platform's own temperature path
 
-The platform's BAU temperature path reaches a level of 1.5 °C in 2033 and Aggressive in 2034
+The platform's BAU temperature path reaches a level of 1.5 °C in 2032 and Aggressive in 2033
 (see [Pathways §5](../03-benchmarks/04-pathway-comparison.md)). That is later than the budgets
-run out in §4 (2028–2030), and the reason is specific. The two start from almost the same level:
-the platform's implied level at the start of 2026 is 1.34 °C, and Forster et al.'s 130 GtCO₂
-budget implies about 1.34 °C too (1.5 − 0.10 − 130 × 0.45 per 1,000 GtCO₂). The difference is
-Forster et al.'s allowance of 0.10 °C for future warming from non-CO₂ gases, worth about
-220 GtCO₂ at that slope, which the platform's CO₂-only slope does not include. Without it the
-platform's room to 1.5 °C from the start of 2026 is about 330 GtCO₂ (0.16 °C ÷ 0.485), against
-Forster et al.'s 130. That is consistent with the
+run out in §4 (2028–2030), and the reason is specific. The two start from similar levels:
+the platform's level at the start of 2026 (anchor, mean of 2021–2025) is 1.36 °C, and Forster et al.'s 130 GtCO₂
+budget implies about 1.34 °C (1.5 − 0.10 − 130 × 0.45 per 1,000 GtCO₂). The platform's room to
+1.5 °C from the start of 2026 is about 280 GtCO₂ (0.14 °C ÷ 0.494), against Forster et al.'s 130.
+The main reason is Forster et al.'s allowance of 0.10 °C for future warming from non-CO₂ gases,
+worth about 220 GtCO₂ at the IPCC slope, which the platform's CO₂-only slope does not include. The
+platform's slightly higher starting level and slope offset part of it. That is consistent with the
 IPCC's finding that the first 20-year average to reach 1.5 °C is centred in the first half of the
 2030s in all but its highest-emissions scenario, and with Forster et al.'s estimate of around
 2030 for human-induced warming. The Paris goal concerns the long-term level, so a single warm

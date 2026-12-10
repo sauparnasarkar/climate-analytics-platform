@@ -31,36 +31,36 @@ points apply:
 - IPCC CO₂ figures are **net of land use**; the platform's scenarios model fossil and cement CO₂
   and **hold land use flat**. Both variants are shown; the "including flat land use" row is
   closer to the IPCC's definition, but the IPCC pathways also reduce land-use emissions.
-- The platform's global figure is its 40 covered countries scaled up by holding the rest of the
-  world at its 2024 share (10.7%).
+- The platform's global figure is its 39 covered countries scaled up by holding the rest of the
+  world at its 2025 share (11.1%).
 
-Change in CO₂ from 2019 (2019 fossil CO₂ is 37.1 GtCO₂ and total including land use 42.0).
-For reference, **observed 2024 emissions were already +4.1% above 2019 (fossil) and +2.9% above
+Change in CO₂ from 2019 (2019 fossil CO₂ is 37.1 GtCO₂ and total including land use 42.6).
+For reference, **observed 2025 emissions were already +5.2% above 2019 (fossil) and +1.8% above
 (including land use)**, before any of the scenario years below.
 
 | | 2030 | 2035 | 2040 |
 |---|---|---|---|
-| **Platform BAU**, fossil | +10.6% | +15.9% | +21.0% |
-| BAU, incl. flat land use | +8.8% | +13.5% | +18.0% |
-| **Platform Moderate (−2%/yr)**, fossil | −0.1% | −5.3% | −10.6% |
-| Moderate, incl. flat land use | −0.6% | −5.2% | −9.9% |
-| **Platform Aggressive (−5%/yr)**, fossil | −14.4% | −30.6% | −43.9% |
-| Aggressive, incl. flat land use | −13.3% | −27.6% | −39.4% |
+| **Platform BAU**, fossil | +8.3% | +11.8% | +15.1% |
+| BAU, incl. flat land use | +4.7% | +7.7% | +10.5% |
+| **Platform Moderate (−2%/yr)**, fossil | −0.1% | −6.8% | −13.3% |
+| Moderate, incl. flat land use | −2.7% | −8.5% | −14.2% |
+| **Platform Aggressive (−5%/yr)**, fossil | −11.8% | −29.6% | −43.9% |
+| Aggressive, incl. flat land use | −12.8% | −28.3% | −40.8% |
 | *IPCC 2 °C (>67%), CO₂* | *−22%* | *−37%* | *−51%* |
 | *IPCC 1.5 °C (>50%), CO₂* | *−48%* | *−65%* | *−80%* |
 
 How to read this:
 
-- **Observed emissions rose between 2019 and 2024**, while both IPCC pathways need falls. The
+- **Observed emissions rose between 2019 and 2025**, while both IPCC pathways need falls. The
   pathways assume immediate action, which the IPCC defines as starting between 2020 and 2025.
 - **Even the Aggressive scenario sits above the 2 °C median** in every year shown (for example
-  −27.6% against −37% in 2035, and −39.4% against −51% in 2040), and far above the 1.5 °C median.
+  −28.3% against −37% in 2035, and −40.8% against −51% in 2040), and far above the 1.5 °C median.
   This is a statement about the platform's *illustrative* scenario, not about what is achievable.
 - **Moderate is roughly flat against 2019 in 2030** because its 2% a year is taken off a
-  business-as-usual path that is still rising (+10.6% by 2030). A constant percentage cut
+  business-as-usual path that is still rising (+8.3% by 2030). A constant percentage cut
   compounds from the starting point of a growing pathway.
 - **The IPCC range is wide.** For the 2 °C pathway in 2040 it runs from −36% to −70%; the
-  platform's Aggressive scenario (−39% to −44%) is inside the 2 °C range but near its weak end (the smaller reductions).
+  platform's Aggressive scenario (−41% to −44%) is inside the 2 °C range but near its weak end (the smaller reductions).
 
 ## 3. Carbon budgets: where the references disagree
 
@@ -117,15 +117,15 @@ updates accounted for 0.1 °C of its own improvement from last year's 2.6–2.8 
 
 | | Platform (BAU, to 2040) | Forster et al. 2026 |
 |---|---|---|
-| Level in 2025 | 1.34 °C | 1.37 °C (human-induced) |
-| Rate | about 0.23 °C a decade | 0.27 °C a decade (2016–2025) |
-| Year the level reaches 1.5 °C | 2033 (BAU), 2033 (Moderate), 2034 (Aggressive) | around 2030 (at current emissions) |
+| Level at the start of 2026 | 1.36 °C (anchor, mean of 2021–2025) | 1.37 °C (human-induced, 2025) |
+| Rate | about 0.22 °C a decade (2026–2040) | 0.27 °C a decade (2016–2025) |
+| Year the level reaches 1.5 °C | 2032 (BAU), 2032 (Moderate), 2033 (Aggressive) | around 2030 (at current emissions) |
 
-The platform's rate is lower and its crossing about three years later than Forster et al.'s.
+The platform's rate is lower and its crossing two to three years later than Forster et al.'s.
 For context, the IPCC reports that the midpoint of the first 20-year average to reach 1.5 °C lies
 in the first half of the 2030s in all but its highest-emissions scenario, and gives 2030–2035 as
 the median five-year interval across the Working Group III pathway categories; the platform's
-2033–2034 falls inside that window. Note that the IPCC's definition is a 20-year average, while
+2032–2033 falls inside that window. Note that the IPCC's definition is a 20-year average, while
 the platform's "level" is a five-year-anchored annual value, so the match is indicative. This is the direction
 expected of a simplified model that uses only a CO₂ slope: it omits the additional warming from
 non-CO₂ gases and from falling aerosol cooling that the published rates include. The platform's

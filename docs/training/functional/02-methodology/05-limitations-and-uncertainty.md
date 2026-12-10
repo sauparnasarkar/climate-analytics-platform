@@ -10,7 +10,7 @@
 | Kind | What it is | Example here |
 |---|---|---|
 | **Measurement and data** | The inputs are estimates or reconstructions | PRIMAP-hist before about 1970; land-use CO₂ (about ±2.6 GtCO₂ per year); the preliminary temperature dataset |
-| **Statistical** | Noise in a fitted model | The 95% intervals on ETS forecasts and on the 0.485 slope |
+| **Statistical** | Noise in a fitted model | The 95% intervals on ETS forecasts and on the 0.494 slope |
 | **Structural** | The model form may be wrong | A straight line through cumulative emissions; one fixed damping pattern per country |
 | **Scenario** | The future depends on choices nobody has made | The 2% and 5% reductions; the held-flat land use; the rest-of-world share |
 
@@ -25,7 +25,7 @@ appear as bands, which is why a narrow interval is not the same as a confident p
 | Global temperature anomaly | Preliminary dataset; baseline convention (a few hundredths of a degree) | High for the multi-decade trend; lower for the latest single year |
 | Atmospheric CO₂ since 1959 | Direct measurement | Very high |
 | Emissions–temperature slope | Autocorrelation, non-CO₂ forcing, land-use estimates, non-constant relationship | Moderate: inside the IPCC range, but an analogue |
-| ETS forecasts to 2043 | Everything outside the past trend; five-year holdout is the only test | Low for levels beyond about a decade; better as a statement of "if trends continue" |
+| ETS forecasts to 2043 | Everything outside the past trend; the seven-year holdout is the only test | Low for levels beyond about a decade; better as a statement of "if trends continue" |
 | Scenario pathways to 2040 | The scenarios are assumptions, not forecasts | Comparative only |
 | Implied temperature, 2040 | All of the above, compounded, with only slope uncertainty shown | Comparative only |
 
@@ -36,14 +36,14 @@ appear as bands, which is why a narrow interval is not the same as a confident p
   consuming country.
 - International aviation and shipping are included in the OWID World total but not in
   PRIMAP-hist or in country sums.
-- The 40-country expanded set holds 92.2% of 2024 emissions; the other ~175 countries are in the
+- The 39-country expanded set holds 91.9% of 2025 national emissions; the other ~180 countries are in the
   rankings but not in the models.
 - The latest year is the most likely to be revised.
 
 **Forecasting**
 - Univariate: each ETS forecast uses only that country's own CO₂ history. It does not know about
   policies, prices, energy transitions, wars or recessions.
-- The test is five years long and contains the pandemic. Success there is not evidence of skill
+- The test is seven years long and contains the pandemic. Success there is not evidence of skill
   over twenty years.
 - One model family (damped trend) is used for the long view; no model selection among others.
 - Single-year data anomalies are flagged but not altered (Kuwait's 1991 oil fires distort its fit).
@@ -53,7 +53,7 @@ appear as bands, which is why a narrow interval is not the same as a confident p
   aerosols all rose together.
 - Scenarios apply one percentage reduction to every country alike.
 - Land use is held flat; rest-of-world follows the covered countries.
-- Level figures in 2040 start from a five-year average anchor (1.32 °C), so they are only as good
+- Level figures in 2040 start from a five-year average anchor (1.36 °C), so they are only as good
   as that choice.
 
 ## 4. What the platform does to keep itself honest
