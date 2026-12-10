@@ -133,12 +133,12 @@ Produce a clean modelling DataFrame for the 10 project countries. Required colum
 **3.1 Problem Framing**
 - Write a markdown cell clearly stating the prediction task: *Given features X for country C in year Y, predict CO₂ emissions for year Y+1*
 - Identify the target variable — `target_co2_next` (`co2` shifted forward one year per country, per §6.1) — and input features from the Week 2 feature set. The target is deliberately *not* same-year `co2`: one of the Week 2 features (`co2_yoy_pct_change`) is a same-row function of `co2` itself, so pairing it with a same-year target would leak the answer into a feature
-- Note on training strategy: three models are trained this week using two approaches — Linear Regression is trained per country (~25 rows each, adequate for a 6-feature linear model); two Random Forest variants are trained: one per country (~25 rows, §3.5, intentionally included to demonstrate overfitting on small data) and one pooled across all 10 countries (~250 rows, §3.6, the production approach); all models are evaluated per country on the 2019–2023 test set for direct comparison
+- Note on training strategy: three models are trained this week using two approaches — Linear Regression is trained per country (~25 rows each, adequate for a 6-feature linear model); two Random Forest variants are trained: one per country (~25 rows, §3.5, intentionally included to demonstrate overfitting on small data) and one pooled across all 10 countries (~250 rows, §3.6, the production approach); all models are evaluated per country on the 2019-onward test set for direct comparison
 - Explain the choice of a supervised regression approach in a markdown cell
 
 **3.2 Train-Test Split**
 - For each of the 10 countries, use years **1990–2018** for training and **2019 onward** for testing
-- The 2019–2023 test window is deliberately chosen to include the COVID-19 pandemic emissions dip (2020) and subsequent recovery
+- The 2019-onward test window (2019–2023 when this was specified; 2019–2024 on the Dec 2026 data) is deliberately chosen to include the COVID-19 pandemic emissions dip (2020) and subsequent recovery
 - Do NOT use random splitting — explain in a markdown cell why temporal splitting is essential for time-series data
 - Report the number of training and test samples per country
 
@@ -156,7 +156,7 @@ Produce a clean modelling DataFrame for the 10 project countries. Required colum
 
 **3.5 Random Forest Regressor — Per Country**
 
-Train a separate `RandomForestRegressor(n_estimators=100, random_state=42)` for each of the 10 countries using only that country's ~25 training rows and `FEATURES` (no `country_encoded`). Evaluate per country on the 2019–2023 test set. Store results in `rf_pc_results` and `rf_pc_preds` dictionaries. Display the results table.
+Train a separate `RandomForestRegressor(n_estimators=100, random_state=42)` for each of the 10 countries using only that country's ~25 training rows and `FEATURES` (no `country_encoded`). Evaluate per country on the 2019-onward test set. Store results in `rf_pc_results` and `rf_pc_preds` dictionaries. Display the results table.
 
 > **Pedagogical intent:** This section is intentionally included to demonstrate the consequences of training a 100-tree ensemble on insufficient data. Compare these results against §3.6 (pooled RF) in the §3.7 comparison table to make the case for pooling.
 
@@ -184,7 +184,7 @@ Produce a results table with columns:
 
 **3.8 Regression Model Forecasts to 2043**
 
-Extend the trained **RF Pooled** model beyond the 2019–2023 test set using **recursive (iterative) forecasting**: predict one year at a time, feed each prediction back as the next step's lag feature, and repeat to 2043.
+Extend the trained **RF Pooled** model beyond the test set (2019 onward) using **recursive (iterative) forecasting**: predict one year at a time, feed each prediction back as the next step's lag feature, and repeat to 2043.
 
 Implementation notes:
 - Use the same `build_forecast_features(history, yr)` helper that assembles one `FEATURES` row from a running `history` dict `{year: co2}`
@@ -239,7 +239,7 @@ Print the fitted smoothing level (α), smoothing trend (β\*), and damping (φ) 
 **4.3 Forecasting to 2043**
 - Generate out-of-sample forecasts from **2024 to 2043** (20 years beyond the test period) for each of the 10 countries
 - Include 95% confidence intervals using `fit.forecast()` or `fit.get_forecast()`
-- Produce a forecast plot per country showing: historical actuals (1990–2018), fitted values, 2019–2023 holdout actuals overlaid, out-of-sample forecast to 2043 with CI shading
+- Produce a forecast plot per country showing: historical actuals (1990–2018), fitted values, holdout actuals (2019 onward) overlaid, out-of-sample forecast to 2043 with CI shading
 - Use distinct colours for actuals, fitted, holdout, and forecast
 
 **4.4 Trend Interpretation**
@@ -254,7 +254,7 @@ Produce a summary table with columns:
 `Country · 2030 Forecast (MtCO₂) · 2035 Forecast · 2040 Forecast · 2020 Actual · % Change 2020 → 2040`
 
 **4.6 Model Validation**
-- Compute MAE and RMSE of ETS forecasts against the 2019–2023 holdout values for each country
+- Compute MAE and RMSE of ETS forecasts against the 2019-onward holdout values for each country
 - Add ETS MAE and ETS RMSE to the model comparison table from Week 3, creating a consolidated five-model table:
 
 **Naive Baseline · Linear Regression · RF Per-Country · RF Pooled · ETS(A,Ad,N)**
@@ -273,7 +273,7 @@ Produce a summary table with columns:
 
 **5.1 Scenario Design**
 
-- **Scenario A – Business as Usual (BAU):** No policy change; use the ETS(A,Ad,N) model of Week 4 **refitted on all observed years (1990–2024)** as the baseline — a second fit, not Week 4's export (Week 4's fit stops at 2018 so that 2019–2023 can be held out; see §6.2)
+- **Scenario A – Business as Usual (BAU):** No policy change; use the ETS(A,Ad,N) model of Week 4 **refitted on all observed years (1990–2024)** as the baseline — a second fit, not Week 4's export (Week 4's fit stops at 2018 so that 2019 onward can be held out; see §6.2)
 - **Scenario B – Moderate Mitigation:** Apply a linear annual reduction rate of 2% per year to the BAU forecast starting from 2025
 - **Scenario C – Aggressive Mitigation:** Apply a linear annual reduction rate of 5% per year to the BAU forecast starting from 2025
 
@@ -2547,7 +2547,7 @@ cleanly in the exact environment the weekly job uses (no hard-fail or soft-flag 
 ### 6.2 Week 5 BAU Is a Second ETS Fit on All Observed Years (Backlog B2)
 
 **Status: PR open** (`feat/week5-bau-refit`; becomes *Shipped* when merged) —Backlog B2. Found while building the Area 2
-scenario translation (§5.26): Week 5's BAU pathway was Week 4's ETS forecast, fitted through 2018 (`TRAIN_CUTOFF`) so that 2019–2023 can be held out for the
+scenario translation (§5.26): Week 5's BAU pathway was Week 4's ETS forecast, fitted through 2018 (`TRAIN_CUTOFF`) so that 2019 onward can be held out for the
 forecast-vs-actual chart. That is the right choice for *evaluation* and the wrong input for a *scenario baseline*: the scenarios started in 2025 at a level that
 never saw 2019–2024 — **+3.7% above the observed 2024 total** for the expanded set, with per-country steps from −51% to +62% — a discontinuity unrelated to mitigation.
 

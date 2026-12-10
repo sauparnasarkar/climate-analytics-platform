@@ -512,7 +512,7 @@ elif page == "Forecasts":
             name="Historical (1990–2018)", line=dict(color="steelblue", width=2)))
         fig.add_trace(go.Scatter(
             x=hold_c["year"], y=hold_c["co2"],
-            name="Holdout actuals (2019–2023)", line=dict(color="darkorange", width=2)))
+            name=f"Holdout actuals ({int(hold_c['year'].min())}–{int(hold_c['year'].max())})" if not hold_c.empty else "Holdout actuals", line=dict(color="darkorange", width=2)))
         fig.add_trace(go.Scatter(
             x=fc_c["year"], y=fc_c["mean"],
             name="ETS Forecast", line=dict(color="green", width=2)))
@@ -756,7 +756,7 @@ This dashboard is a reference implementation for a 7-week data science project.
 | Dataset | OWID CO₂ dataset, filtered to sovereign nations from 1990 onwards |
 | Countries | {countries_row} |
 | Feature Engineering | Lag features (1–3 yrs), 5-yr rolling mean, YoY % change, GHG intensity |
-| Train / Test Split | Temporal — train 1990–2018, test 2019–2023 |
+| Train / Test Split | Temporal — train 1990–2018, test 2019 onward |
 | Models | Naive Baseline · Linear Regression · Random Forest · ETS(A,Ad,N) |
 | Forecasting | Holt's Damped Trend ETS(A,Ad,N) trained on 1990–2018, forecast to 2043 with 95% CI |
 | Scenarios | BAU · Moderate (−2%/yr) · Aggressive (−5%/yr) from 2025 |

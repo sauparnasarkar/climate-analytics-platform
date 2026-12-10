@@ -1,6 +1,6 @@
 """A current BAU baseline: a second ETS fit on the full data.
 
-Week 4's ETS is fitted on data through 2018 (`TRAIN_CUTOFF`) so that 2019-2023 can be held out for the forecast-vs-actual chart. That evaluation cutoff was then reused as a
+Week 4's ETS is fitted on data through 2018 (`TRAIN_CUTOFF`) so that 2019 onward can be held out for the forecast-vs-actual chart. That evaluation cutoff was then reused as a
 production input: Week 5's BAU pathway is that forecast, so the pathways start in 2025 at a level that never saw 2019-2024 (+3.7% above the observed 2024 total, with
 per-country steps from -51% to +62%). This stage is the second artifact: **the same model, ETS(A,Ad,N) with an optimised damped trend, fitted on every observed year (1990 to
 the last complete OWID year)**, for use only as the BAU input of Week 5 and the Area 2 temperature translation. Week 4's fit is untouched: it keeps its teaching job.
@@ -45,7 +45,7 @@ ANOMALY_WINDOW = 7
 
 METHODOLOGY = ("Exponential smoothing with an additive damped trend, ETS(A,Ad,N) (statsmodels `ExponentialSmoothing(trend='add', damped_trend=True, seasonal=None)`, parameters optimised), "
                "fitted separately for each covered country on every observed year of OWID fossil + cement CO2 from 1990 to the last complete year. Point forecasts only. Week 4's fit, "
-               "stopped at 2018 so that 2019-2023 can be held out, is unchanged and keeps its teaching role.")
+               "stopped at 2018 so that 2019 onward can be held out, is unchanged and keeps its teaching role.")
 SCOPE_LIMITS = [
     "Model: ETS(A,Ad,N) only. No model selection or comparison with other model families was done for this baseline.",
     "Coverage: the covered countries only (the Week 1 expanded set); aggregates mix large and small emitters, so a total can look better than the typical country.",

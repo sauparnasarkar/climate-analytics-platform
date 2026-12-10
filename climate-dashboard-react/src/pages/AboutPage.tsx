@@ -73,7 +73,7 @@ export default function AboutPage() {
     },
     { step: 'Data', detail: 'OWID annual CO₂ per country, 1990 onward (the machine-learning window)' },
     { step: 'Features', detail: 'Lag features (1–3 yrs), 5-yr rolling mean, YoY % change, GHG intensity' },
-    { step: 'Split', detail: 'Temporal: train 1990–2018, test 2019–2023' },
+    { step: 'Split', detail: 'Temporal: train 1990–2018, test 2019 onward' },
     { step: 'Models compared', detail: 'Naive Baseline · Linear Regression · Random Forest · ETS(A,Ad,N)' },
     { step: 'Forecast', detail: "Holt's Damped Trend ETS(A,Ad,N) trained on 1990–2018, forecast to 2043 with 95% CI" },
   ];
