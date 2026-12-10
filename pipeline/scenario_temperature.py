@@ -1,7 +1,7 @@
 """Scenario -> temperature translation (requirement §1.3.5).
 
 A derived stage writing `correlation_scenario_temperature.json`, which the API (Phase 1.4) only reads. It translates the Week-5 emissions pathways
-(`data/scenario_projections.csv`: 40 covered countries x BAU / Moderate / Aggressive) into *implied* temperature outcomes using the regression slopes of the
+(`data/scenario_projections.csv`: the covered countries (the expanded set, 39 on the Dec 2026 data) x BAU / Moderate / Aggressive) into *implied* temperature outcomes using the regression slopes of the
 headline stage. It is always labelled an illustrative, partial-coverage translation: not a climate-model projection.
 
 Method:
