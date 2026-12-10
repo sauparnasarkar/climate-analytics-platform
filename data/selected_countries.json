@@ -1,6 +1,6 @@
 {
-  "generated": "2026-10-10",
-  "source_year": 2024,
+  "generated": "2026-12-10",
+  "source_year": 2025,
   "coverage_threshold_pct": 90,
   "mt_floor": 100,
   "expanded": [
@@ -29,7 +29,6 @@
     "Pakistan",
     "Philippines",
     "Poland",
-    "Qatar",
     "Russia",
     "Saudi Arabia",
     "South Africa",
@@ -45,6 +44,6 @@
     "Venezuela",
     "Vietnam"
   ],
-  "expanded_count": 40,
-  "expanded_global_share_pct": 92.2
+  "expanded_count": 39,
+  "expanded_global_share_pct": 91.9
 }
