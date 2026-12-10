@@ -61,6 +61,9 @@ function ForecastsContent({ expanded, seedCountry }: { expanded: string[]; seedC
   const reduceMotion = useReducedMotion();
 
   const forecast = useAsync(() => api.forecast(country), [country]);
+  // The holdout is every year after the training cutoff, so it grows with the data: label it from the series, not from a typed range.
+  const holdoutYears = forecast.data?.holdout_years ?? [];
+  const holdoutRange = holdoutYears.length === 0 ? 'from 2019' : holdoutYears[0] === holdoutYears[holdoutYears.length - 1] ? `${holdoutYears[0]}` : `${holdoutYears[0]}–${holdoutYears[holdoutYears.length - 1]}`;
   const summary = useAsync(() => api.forecastSummary('expanded'), []);
   const modelComparison = useAsync(() => api.modelComparison(), []);
   const etsParams = useAsync(() => api.etsParameters(), []);
@@ -182,10 +185,10 @@ function ForecastsContent({ expanded, seedCountry }: { expanded: string[]; seedC
               height={340}
               xTitle="Year"
               yTitle="CO₂ (MtCO₂)"
-              ariaLabel={`Line chart for ${country}: historical CO₂ emissions 1990 to 2018, holdout actuals 2019 to 2023, and ETS forecast with 95% confidence interval extending to 2043`}
+              ariaLabel={`Line chart for ${country}: historical CO₂ emissions 1990 to 2018, holdout actuals ${holdoutRange.replace('–', ' to ')}, and ETS forecast with 95% confidence interval extending to 2043`}
               series={[
                 { name: 'Historical (1990–2018)', x: forecast.data.hist_years, y: forecast.data.hist_co2, kind: 'line' },
-                { name: 'Holdout actuals (2019–2023)', x: forecast.data.holdout_years, y: forecast.data.holdout_co2, kind: 'line' },
+                { name: `Holdout actuals (${holdoutRange})`, x: forecast.data.holdout_years, y: forecast.data.holdout_co2, kind: 'line' },
                 { name: 'ETS Forecast', x: forecast.data.forecast_years, y: forecast.data.forecast_mean, kind: 'line', projected: true, slot: 5, band: { low: forecast.data.ci_lower, high: forecast.data.ci_upper, label: '95% interval' } },
               ]}
             />
@@ -216,7 +219,7 @@ function ForecastsContent({ expanded, seedCountry }: { expanded: string[]; seedC
         </div>
       )}
       <MethodNote anchor={METHODS_ANCHORS.forecasting}>
-        Forecasts are Holt&apos;s damped-trend ETS(A,Ad,N) fitted on 1990–2018 and checked on 2019–2023, with 95% intervals; the comparison and fitted parameters on this page are the results. The features, split and model list are on Methods &amp; data.
+        Forecasts are Holt&apos;s damped-trend ETS(A,Ad,N) fitted on 1990–2018 and checked on the holdout from 2019, with 95% intervals; the comparison and fitted parameters on this page are the results. The features, split and model list are on Methods &amp; data.
       </MethodNote>
     </div>
   );

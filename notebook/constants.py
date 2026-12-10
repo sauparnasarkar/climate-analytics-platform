@@ -37,7 +37,7 @@ def get_expanded_countries():
         return json.load(f)["expanded"]
 
 
-TRAIN_CUTOFF = 2018   # train: 1990–2018  |  test: 2019–2023
+TRAIN_CUTOFF = 2018   # train: 1990–2018  |  test: 2019 onward (every later year with data; the window grows with each refresh)
 FORECAST_END = 2043   # 20 years beyond 2023
 
 # Forecast intervals (week4 §4.3) come from simulation. Each country's draw is seeded from this base and the

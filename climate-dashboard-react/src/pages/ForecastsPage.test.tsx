@@ -47,8 +47,8 @@ const FORECAST: ForecastCountryResponse = {
   country: 'China',
   hist_years: [2018],
   hist_co2: [10000],
-  holdout_years: [2019],
-  holdout_co2: [10500],
+  holdout_years: [2019, 2025],
+  holdout_co2: [10500, 11700],
   forecast_years: [2024],
   forecast_mean: [11000],
   ci_upper: [11500],
@@ -121,7 +121,7 @@ describe('ForecastsPage', () => {
 
     const forecastChart = screen.getAllByTestId('chart')[0];
     const series = JSON.parse(forecastChart.getAttribute('data-series')!) as Array<{ name: string; kind: string; projected?: boolean; slot?: number; band?: string }>;
-    expect(series.map((x) => x.name)).toEqual(['Historical (1990–2018)', 'Holdout actuals (2019–2023)', 'ETS Forecast']);
+    expect(series.map((x) => x.name)).toEqual(['Historical (1990–2018)', 'Holdout actuals (2019–2025)', 'ETS Forecast']);
     const [history, holdout, ets] = series;
     expect(history).toMatchObject({ kind: 'line' });
     expect(history.projected).toBeUndefined();

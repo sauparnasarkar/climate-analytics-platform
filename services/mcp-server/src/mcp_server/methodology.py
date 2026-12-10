@@ -18,7 +18,7 @@ FORECASTING_METHODOLOGY = (
 )
 
 MODEL_COMPARISON_SET = (
-    "Backtested against a 1990-2018 train / 2019-2023 test split (capturing the 2020 "
+    "Backtested against a 1990-2018 train / 2019-onward test split (capturing the 2020 "
     "COVID-19 emissions dip in the test set) across five models: Naive baseline, Linear "
     "Regression, Random Forest per-country, Random Forest pooled (trained on all countries "
     "at once with a country_encoded feature), and ETS(A,Ad,N)."

@@ -86,7 +86,7 @@ def source_line(record: ToolCallRecord) -> str | None:
     if name in ("get_forecast", "get_forecast_comparison", "get_forecast_summary"):
         return "Source: ETS(A,Ad,N) forecast fitted to OWID CO₂ · land-use change excluded"
     if name == "get_model_comparison":
-        return "Source: backtest on OWID CO₂, trained 1990–2018 and tested 2019–2023"
+        return "Source: backtest on OWID CO₂, trained 1990–2018 and tested from 2019"
     if name in ("get_scenario_projection", "get_scenario_cumulative_impact", "compare_scenarios_across_countries"):
         return "Source: BAU, Moderate and Aggressive pathways built on the ETS baseline of OWID CO₂"
     if name == "get_emissions_change_summary":
