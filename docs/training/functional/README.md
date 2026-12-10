@@ -6,8 +6,8 @@ targets. It complements the [Technical Series](../technical/README.md), which co
 platform is built. No programming is needed to follow it.
 
 > **Status: complete; platform figures updated December 2026** for the refresh that brought in 2025 emissions
-> (PRIMAP-hist still ends at 2024). External references are the editions named in each document and have not been
-> re-checked since October 2026. Facts about pledges and the COP process are dated; see the "as of" note at the top of each document.
+> (PRIMAP-hist still ends at 2024). External references were updated on 10 December 2026 to the editions named in
+> each document; IPCC AR6, Forster et al. (June 2026) and the 2025 annual temperature reports are the latest editions used. Facts about pledges and the COP process are dated; see the "as of" note at the top of each document.
 
 ## 1. The domain in one page
 

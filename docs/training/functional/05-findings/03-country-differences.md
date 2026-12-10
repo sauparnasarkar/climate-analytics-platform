@@ -7,7 +7,7 @@
 > [Country NDCs §3](../04-paris-agreement/03-country-ndcs.md).
 >
 > **As of:** platform data to 2025 (OWID CO₂) and 2024 (PRIMAP-hist total GHG, whose country values are rounded to
-> three significant figures); UNEP *Emissions Gap Report 2025* for pledges and
+> three significant figures); UNEP *Emissions Gap Report 2026* for pledges and
 > assessments.
 
 ## Finding 10. Emissions have peaked in some featured countries and are still rising in others
@@ -45,15 +45,16 @@ and per unit of GDP are separate questions the platform shows on other pages.
 about −52%, Russia about −33%, on gross figures), and they are in different positions against
 their targets:
 
-- **Russia** is already past its 2030 pledge on a gross basis, and UNEP projects it about 25%
+- **Russia** is already past its 2030 pledge on a gross basis, and UNEP projects it more than 20%
   below its target level.
 - **The UK** is at −52% against a pledge of at least −68% by 2030, and UNEP assesses it as less
-  likely to meet it on current policies (official UK projections agree).
+  likely to meet it on current policies.
 - **Germany** shares the EU's collective NDC (−55% by 2030); on the platform's BAU it reaches
-  about −51% by 2030.
+  about −51% by 2030, and UNEP's studies leave the EU's result inconclusive.
 - **Japan** (about −25% against 2013, a pledge of −46%) and **Australia** (a small gross change
-  against a pledge of −43%) are described by UNEP as "very close" to meeting their 2030 targets on current policies. Gross
-  figures can overstate the distance where the pledges are net of land removals.
+  against a pledge of −43%) are assessed by UNEP as less likely to meet their 2030 targets on
+  current policies. Gross figures can overstate the distance where the pledges are net of land
+  removals.
 
 **Evidence.** [Country NDCs §2–3](../04-paris-agreement/03-country-ndcs.md).
 
@@ -70,7 +71,7 @@ greenhouse gases; China's roughly 1.8 GtCO₂e is the largest in absolute terms)
 record highs (total greenhouse gases to 2024, CO₂ to 2025). China is also where the
 platform's statistical forecast most plausibly **overstates** future emissions: its BAU still
 rises, by about 2% from 2025 to 2030, whereas UNEP's policy-based studies show a peak around 2025 followed by a
-fall of 0.3–1.4 GtCO₂e by 2030, driven by renewable generation growing faster than power demand. This is a limit over long horizons:
+gradual decline. This is a limit over long horizons:
 on the 2019–2025 holdout, ETS is the best of the five models for China.
 
 **Evidence.** [Country NDCs §2–3](../04-paris-agreement/03-country-ndcs.md);

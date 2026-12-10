@@ -21,16 +21,16 @@
 ## Finding 1. Global emissions have not yet started to fall
 
 **Finding.** Fossil CO₂ was higher in 2025 than in 2019, the starting point of the IPCC
-pathways: **+5.2%** on fossil CO₂ and **+1.8%** including land use. It grew **0.9%** in 2025 (platform),
-after about **1% to 1.3%** in 2024 across the sources that exclude land use.
+pathways: **+5.2%** on fossil CO₂ and **+1.8%** including land use. It grew **0.9%** in 2025 (platform;
+**1.2%** in the Global Carbon Budget, which adjusts for the 2024 leap year).
 
 **Evidence.** [Pathways §2](../03-benchmarks/04-pathway-comparison.md) (observed 2025 against
-2019); [Emissions §3](../03-benchmarks/02-emissions-vs-benchmarks.md) (2024 growth across five
+2019); [Emissions §3](../03-benchmarks/02-emissions-vs-benchmarks.md) (2025 growth across
 sources).
 
 **Confidence.** High for direction. The sources agree on the sign and, once land use is set
 aside, on the size within a few tenths of a percent. The platform's total greenhouse gas figure
-(50.6 GtCO₂e) is lower than UNEP's (57.7) by scope, not by disagreement about the trend.
+(50.6 GtCO₂e in 2024) is lower than UNEP's (58.5) by scope, not by disagreement about the trend.
 
 **Does not say.** That emissions will not peak soon. The platform has no view on policy, and UNEP's
 policy-based studies project China's emissions peaking around 2025.
@@ -43,8 +43,8 @@ year**. The platform's Mauna Loa series, which runs about 1.7 ppm above the glob
 
 **Evidence.** [Concentration §4](../03-benchmarks/03-temperature-and-concentration-vs-benchmarks.md).
 
-**Confidence.** Very high: direct measurement, and independent global means agree to within
-0.05 ppm.
+**Confidence.** Very high: direct measurement, and NOAA's global mean and the Global
+Carbon Budget's agree to within 0.05 ppm.
 
 **Does not say.** Anything about the rate in future years, which depends on emissions and on how
 well land and ocean sinks keep absorbing CO₂.

@@ -18,10 +18,23 @@ The IPCC's AR6 Synthesis Report (Table SPM.1) gives the emission reductions from
 | **2 °C (>67%)** | GHG | 21 [1–42] | 35 [22–55] | 46 [34–63] | 64 [53–77] |
 | | CO₂ | 22 [1–44] | 37 [21–59] | 51 [36–70] | 73 [55–90] |
 
-(Percent reduction from 2019.) UNEP's Emissions Gap Report 2025 uses its own pathway set and gives
-a slightly different benchmark for 2035: reductions of **35% (range 28–43) for 2 °C and 55%
-(range 50–63) for 1.5 °C**, in total GHG. The two sets are not interchangeable; the IPCC figures
-are used below.
+(Percent reduction from 2019.)
+
+UNEP's Emissions Gap Report 2026 replaces its earlier benchmarks with a newer set of pathways. It
+holds that limiting warming to 1.5 °C with no or limited overshoot is no longer possible, and uses a
+**lowest 1.5 °C overshoot** scenario (peak 1.7–1.8 °C, back to 1.5 °C or below by 2100 with about a
+50% chance). These are cuts in **total GHG**, not CO₂ alone.
+
+| UNEP EGR 2026 pathway | Base year | 2030 | 2035 | 2040 |
+|---|---|---|---|---|
+| Lowest 1.5 °C overshoot | 2025 | 18 [15–36] | 45 [30–60] | 69 [60–76] |
+| | 2019 | 14 [10–40] | 42 [30–63] | 67 [58–77] |
+| Below 2 °C (66%) | 2025 | 11 | 24 | 37 |
+| | 2019 | 5 [−4 to 21] | 19 [7–51] | 33 [23–74] |
+
+(Percent reduction.) These new pathways start from today's higher emissions, so they ask for
+smaller cuts by 2030 than the AR6 pathways, which assumed action from the early 2020s, while
+accepting higher peak warming. AR6 remains the latest IPCC assessment.
 
 ## 2. The platform's scenarios against the CO₂ pathways
 
@@ -48,12 +61,14 @@ For reference, **observed 2025 emissions were already +5.2% above 2019 (fossil) 
 | Aggressive, incl. flat land use | −12.8% | −28.3% | −40.8% |
 | *IPCC 2 °C (>67%), CO₂* | *−22%* | *−37%* | *−51%* |
 | *IPCC 1.5 °C (>50%), CO₂* | *−48%* | *−65%* | *−80%* |
+| *UNEP 2026 below 2 °C, total GHG* | *−5%* | *−19%* | *−33%* |
+| *UNEP 2026 lowest 1.5 °C overshoot, total GHG* | *−14%* | *−42%* | *−67%* |
 
 How to read this:
 
 - **Observed emissions rose between 2019 and 2025**, while both IPCC pathways need falls. The
   pathways assume immediate action, which the IPCC defines as starting between 2020 and 2025.
-- **Even the Aggressive scenario sits above the 2 °C median** in every year shown (for example
+- **Even the Aggressive scenario sits above the IPCC 2 °C median** in every year shown (for example
   −28.3% against −37% in 2035, and −40.8% against −51% in 2040), and far above the 1.5 °C median.
   This is a statement about the platform's *illustrative* scenario, not about what is achievable.
 - **Moderate is roughly flat against 2019 in 2030** because its 2% a year is taken off a
@@ -61,6 +76,11 @@ How to read this:
   compounds from the starting point of a growing pathway.
 - **The IPCC range is wide.** For the 2 °C pathway in 2040 it runs from −36% to −70%; the
   platform's Aggressive scenario (−41% to −44%) is inside the 2 °C range but near its weak end (the smaller reductions).
+- **Against UNEP's newer pathways the picture changes for 2 °C.** The Aggressive scenario's cuts
+  are larger than UNEP's below-2 °C benchmark in all three years, and still smaller than its lowest
+  1.5 °C overshoot benchmark. This is not a like-for-like test: the platform models CO₂ only, while
+  UNEP's percentages are for all greenhouse gases, in which the other gases usually fall more slowly
+  than CO₂ in such pathways. It does not show that the Aggressive scenario is consistent with 2 °C.
 
 ## 3. Carbon budgets: where the references disagree
 
@@ -72,24 +92,28 @@ assessed at different dates, with different warming estimates.
 |---|---|---|---|---|
 | IPCC AR6 (Synthesis Report B.5.2) | Beginning of 2020 | 500 GtCO₂ | | 1,150 GtCO₂ (67%) |
 | Forster et al. 2026 (Table 8) | Beginning of 2026 | 130 | 500 | 1,050 |
-| Global Carbon Budget 2025 | Beginning of 2026 | 170 | 525 | 1,055 |
+| Global Carbon Budget 2026 | Beginning of **2027** | 150 | 510 | 1,035 |
 
 Reading across:
 
-- **Forster et al. and the Global Carbon Budget agree on the larger budgets** (1.7 °C: 500
-  against 525; 2 °C: 1,050 against 1,055) and **differ by 40 GtCO₂ on 1.5 °C** (130 against
-  170). Both are small compared with the 2020 starting figure.
-- **The IPCC's 500 from 2020 is not directly comparable** with the 2026 values by subtraction.
+- **The two recent budgets start in different years, so their numbers cannot be compared
+  directly.** Adding the Global Carbon Budget's projected 43.3 GtCO₂ for 2026 puts its budgets on
+  Forster et al.'s start date: about 193, 553 and 1,078 GtCO₂ against 130, 500 and 1,050. The
+  Global Carbon Budget is the more generous at every level, most of all in relative terms at 1.5 °C.
+  It averages two estimates, an update of IPCC AR6 and an update of Forster et al.'s figures.
+- **The IPCC's 500 from 2020 is not directly comparable** with the later values by subtraction.
   Forster et al. put the total reduction since AR6 at about 370 GtCO₂, of which only part is
   emissions since 2020; the rest reflects revised warming estimates.
-- **At 2025 emissions the 1.5 °C budget is nearly gone:** about 3 years at 42 GtCO₂ a year
-  (Forster et al.) or about 4 years (Global Carbon Budget).
+- **The 1.5 °C budget is nearly gone:** about 3 years from the start of 2026 at 42 GtCO₂ a year
+  (Forster et al.), or less than 4 years from the start of 2027 at 2026 emissions (Global Carbon
+  Budget).
 - **Using up the budget is not the same as reaching 1.5 °C.** Forster et al. state this
   explicitly. The values also cover only the uncertainty in the CO₂–warming relationship and
-  assume a further 0.10 °C of non-CO₂ warming, which the platform does not model.
+  make an allowance for non-CO₂ warming (0.10 °C in Forster et al.), which the platform does not
+  model.
 
 Any further figure for the 1.5 °C budget quoted from a secondary source should be checked
-against these primary values; at least one popular summary of the 2026 update quoted the
+against these primary values; at least one popular summary of the Forster et al. update quoted the
 67%-likelihood value (80) as if it were the central estimate.
 
 ## 4. Warming outlooks to 2100
@@ -101,17 +125,19 @@ its output. They show where the platform's short-horizon result sits in the wide
 |---|---|---|
 | IPCC AR6 WGIII | Policies implemented by end of 2020 | 3.2 [2.2–3.5] °C |
 | IPCC AR6 Synthesis Report | NDCs announced before COP26, no further ambition | 2.8 [2.1–3.4] °C |
-| UNEP EGR 2025 | Current policies | "up to" 2.8 °C |
-| UNEP EGR 2025 | Full implementation of all NDCs | 2.3–2.5 °C |
-| Climate Action Tracker (13 Nov 2025) | Current policies | 2.6 °C |
+| UNEP EGR 2026 | Current policies continuing | 2.8 °C (66% chance), still rising |
+| UNEP EGR 2026 | All NDCs delivered | 2.6 °C |
+| UNEP EGR 2026 | Conditional NDCs and all net-zero pledges | 2.1 °C |
+| Climate Action Tracker (November 2026) | Current policies | 2.7 °C |
 | Climate Action Tracker | 2030 and 2035 targets (NDCs) | 2.6 °C |
-| Climate Action Tracker | Pledges and targets incl. net zero | 2.2 °C |
+| Climate Action Tracker | Pledges and targets incl. net zero | 2.1 °C |
 | Climate Action Tracker | Optimistic: all announced targets fully implemented | 1.9 °C |
 
 The **two "2.8 °C" figures are different scenarios**: the IPCC's is for NDCs announced before
-COP26 (2021); UNEP's is for policies in place in 2025. Estimates range from about 1.9 °C to
-3.2 °C depending on what is assumed to be implemented, and UNEP notes that methodological
-updates accounted for 0.1 °C of its own improvement from last year's 2.6–2.8 °C.
+COP26 (2021); UNEP's is for policies in place now. Estimates range from about 1.9 °C to
+3.2 °C depending on what is assumed to be implemented. UNEP's pledge-based projections are higher
+than a year earlier, mainly because the United States has withdrawn from the Paris Agreement and
+estimates of historical emissions were revised.
 
 ## 5. The platform's implied warming against published rates
 
@@ -133,11 +159,12 @@ figures should therefore be read as likely understating near-term warming, not a
 
 ## 6. What this comparison shows
 
-- **The scenarios are illustrative bounding cases and fall short of Paris-aligned pathways.**
-  Even the Aggressive scenario is above the 2 °C median CO₂ pathway.
+- **The scenarios are illustrative bounding cases.** Even the Aggressive scenario is above the
+  IPCC's 2 °C median CO₂ pathway. It cuts faster than UNEP's newer below-2 °C benchmark, which is
+  for all gases, and none reaches the lowest 1.5 °C overshoot benchmark.
 - **Observed emissions have so far risen against the 2019 starting point** of the pathways.
-- **Carbon budgets for 1.5 °C are nearly exhausted** under both current assessments, which
-  differ by 40 GtCO₂.
+- **Carbon budgets for 1.5 °C are nearly exhausted** under both recent assessments, though the
+  Global Carbon Budget allows about 60 GtCO₂ more than Forster et al. on a common start date.
 - **Published outlooks span roughly 1.9–3.2 °C by 2100**, and the platform's short-horizon
   warming sits slightly below published rates.
 

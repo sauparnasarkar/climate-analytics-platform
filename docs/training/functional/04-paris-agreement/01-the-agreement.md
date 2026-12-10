@@ -6,9 +6,9 @@
 > have added. The targets are turned into numbers in the
 > [next document](02-targets-as-numbers.md).
 >
-> **As of:** the Agreement's authentic text; UNEP *Emissions Gap Report 2025* (data to
-> 30 September 2025); reporting on the COP30 decision of 22 November 2025. Later submissions and
-> decisions are not reflected.
+> **As of:** the Agreement's authentic text; UNEP *Emissions Gap Report 2026* (new NDCs to
+> 1 September 2026); reporting on the COP30 decision of 22 November 2025 and on COP31 in November
+> 2026. Later submissions and decisions are not reflected.
 
 ## 1. What the Agreement says
 
@@ -65,22 +65,22 @@ the Parties.
 | 2023 | COP28 Dubai | **First global stocktake.** It reaffirmed the science that 1.5 °C pathways require deep, rapid and sustained cuts of **43% by 2030 and 60% by 2035** from 2019 levels and net-zero CO₂ by 2050, and called on countries to contribute to global efforts including tripling renewable energy capacity, doubling the rate of energy-efficiency improvement by 2030, and **"transitioning away from fossil fuels in energy systems"** |
 | 2024 | COP29 Baku | A new collective climate-finance goal: $300 billion a year by 2035, with an aspiration of $1.3 trillion |
 | 2025 | COP30 Belém (decision adopted 22 November 2025) | The "Global Mutirão" decision acknowledged that the remaining carbon budget for 1.5 °C is "small and being rapidly depleted" and was the first COP text to acknowledge a likely **1.5 °C overshoot**. It called for tripling adaptation finance by 2035 and launched two voluntary initiatives (a global implementation accelerator and a "Belém mission to 1.5°C"). It did **not** contain a fossil-fuel or deforestation roadmap; the presidency announced two voluntary roadmaps outside the formal process |
+| 2026 | COP31 Antalya (November 2026) | The proposed cover decision, the "Antalya pact", was **rejected**. Texts were adopted on just transition, the global goal on adaptation, a climate-finance work programme, carbon markets, long-term finance and Article 2.1(c). No agreed text came out on fossil fuels, and a proposed $120 billion figure for adaptation finance did not enter any final text; coalitions promoted fossil-fuel "roadmaps" outside the negotiations |
 
 Sources for this table: the Agreement itself and, for the COP decisions, the IPCC Synthesis
 Report (for the 43% and 60% figures) and press and analyst reporting on the decision texts
-(for the COP28 wording and the COP30 outcome). The UNFCCC's own decision documents could not be
+(for the COP28 wording and the COP30 outcome; for COP31, [Carbon Brief's summary](https://www.carbonbrief.org/cop31-key-outcomes-agreed-at-the-un-climate-talks-in-antalya)). The UNFCCC's own decision documents could not be
 retrieved automatically for this series, so the wording of the COP decisions should be checked
 against the official text before it is quoted.
 
-## 4. Where the process stands (as of late 2025)
+## 4. Where the process stands (as of December 2026)
 
-- **New NDCs were due in February 2025.** By 30 September 2025 only 64 Parties, covering 63% of
-  global emissions, had submitted or announced new ones, and 60 of those contained 2035 targets
-  (UNEP *Emissions Gap Report 2025*).
-- **Net-zero pledges** now cover about 70% of global emissions, up from none in 2015 (UNEP).
-- **The United States:** UNEP's November 2025 report states that the US NDC would no longer be
-  in effect from 27 January 2026, as the US is withdrawing. The Agreement's own rule is that a
-  withdrawal takes effect one year after notification (Article 28).
+- **New NDCs were due in February 2025.** By 1 September 2026, 124 Parties, accounting for about
+  76% of global emissions, had submitted new ones (UNEP *Emissions Gap Report 2026*). Of the 17
+  G20 members counted by UNEP, 14 had 2035 targets.
+- **Net-zero pledges** covered about 70% of global emissions, up from none in 2015, according to
+  UNEP's 2025 report.
+- **The United States** has withdrawn from the Paris Agreement and UNEP records no US NDC.
 - **First transparency reports** under the Agreement's reporting framework have appeared, a first
   step towards comparable national reporting (UNEP).
 - **The next formal checkpoint** is the second global stocktake in 2028, with dialogue sessions
