@@ -244,16 +244,16 @@ def test_world_map_series_shape_ordering_and_value_range(data_dir):
     assert resp.status_code == 200
     body = resp.json()
 
-    assert body["years"] == list(range(1990, 2025))
+    assert body["years"] == list(range(1990, 2026))
     # Deterministic order: sorted by iso_code, not fixture insertion order (China/US/Kiribati/Monaco).
     assert body["iso_codes"] == sorted(["CHN", "USA", "KIR", "MCO"])
     assert body["countries"][body["iso_codes"].index("CHN")] == "China"
-    assert len(body["values"]) == 35
+    assert len(body["values"]) == 36
     assert all(len(row) == 4 for row in body["values"])
 
-    # value_range spans every year, not just one -- max is China's 2024 value (8000 + 34*150),
+    # value_range spans every year, not just one -- max is China's 2025 value (8000 + 35*150),
     # min is Kiribati's constant 50.0 (lower than any US value, which ranges 5000 down to 4650.0).
-    assert body["value_range"] == [50.0, 8000.0 + 34 * 150.0]
+    assert body["value_range"] == [50.0, 8000.0 + 35 * 150.0]
 
 
 def test_world_map_series_no_data_gaps(data_dir):
@@ -310,7 +310,7 @@ def test_world_map_series_value_range_excludes_literal_zero(data_dir):
 
 
 def _long_range_map_df() -> pd.DataFrame:
-    rows = [("China", y, 800.0 + (y - 1970) * 100.0, "CHN") for y in range(1970, 2025)] + [("Kiribati", y, 0.1, "KIR") for y in range(1970, 2025)]
+    rows = [("China", y, 800.0 + (y - 1970) * 100.0, "CHN") for y in range(1970, 2026)] + [("Kiribati", y, 0.1, "KIR") for y in range(1970, 2026)]
     return pd.DataFrame(rows, columns=["country", "year", "co2", "iso_code"])
 
 
@@ -322,14 +322,14 @@ def test_world_map_series_start_year_extends_the_range_and_the_default_is_unchan
 
     client = TestClient(app)
     default = client.get("/api/overview/world-map-series").json()
-    assert default["years"] == list(range(1990, 2025)) and len(default["values"]) == 35  # the existing contract
+    assert default["years"] == list(range(1990, 2026)) and len(default["values"]) == 36  # the existing contract
     long = client.get("/api/overview/world-map-series?start_year=1970").json()
-    assert long["years"] == list(range(1970, 2025)) and len(long["values"]) == 55
+    assert long["years"] == list(range(1970, 2026)) and len(long["values"]) == 56
     assert long["iso_codes"] == default["iso_codes"] == ["CHN", "KIR"]
     # same cells where the ranges overlap (1990 is row 20 of the long series, row 0 of the default)
     assert long["values"][20] == default["values"][0]
     # value_range follows the requested range: China's 1970 value is the smallest positive China value, Kiribati's 0.1 the floor either way
-    assert long["value_range"] == [0.1, 800.0 + 54 * 100.0]
+    assert long["value_range"] == [0.1, 800.0 + 55 * 100.0]
 
 
 def test_world_map_series_start_year_is_validated(data_dir):
@@ -339,9 +339,9 @@ def test_world_map_series_start_year_is_validated(data_dir):
     from api.main import app
 
     client = TestClient(app)
-    for q in ("start_year=1899", "start_year=2025", "start_year=abc"):
+    for q in ("start_year=1899", "start_year=2026", "start_year=abc"):
         assert client.get(f"/api/overview/world-map-series?{q}").status_code == 422, q
-    assert client.get("/api/overview/world-map-series?start_year=2024").json()["years"] == [2024]
+    assert client.get("/api/overview/world-map-series?start_year=2025").json()["years"] == [2025]
 
 
 def test_world_map_series_reads_the_csv_once_however_many_start_years_are_requested(data_dir, monkeypatch):

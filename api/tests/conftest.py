@@ -161,7 +161,7 @@ def owid_raw_df() -> pd.DataFrame:
 
 
 def owid_raw_world_map_series_df() -> pd.DataFrame:
-    """Full WORLD_MAP_YEAR_START..END (1990-2024) range for a small country set, including a
+    """Full WORLD_MAP_YEAR_START..END (1990-2025) range for a small country set, including a
     real always-eventually-resolves gap (mirrors CXR/ERI/FSM/MHL/NAM/TLS -- no data until a
     later year, then complete) and a real always-null country (mirrors Monaco/San Marino/
     Vatican -- present every year, co2 always null) -- both confirmed against the real OWID
@@ -173,12 +173,12 @@ def owid_raw_world_map_series_df() -> pd.DataFrame:
     it, not via write_fixture/FIXTURE_BUILDERS.
     """
     rows = []
-    for year in range(1990, 2025):
+    for year in range(1990, 2026):
         rows.append(("China", year, 8000.0 + (year - 1990) * 150.0, "CHN"))
         rows.append(("United States", year, 5000.0 - (year - 1990) * 10.0, "USA"))
-    for year in range(1995, 2025):
+    for year in range(1995, 2026):
         rows.append(("Kiribati", year, 50.0, "KIR"))
-    for year in range(1990, 2025):
+    for year in range(1990, 2026):
         rows.append(("Monaco", year, None, "MCO"))
     return pd.DataFrame(rows, columns=["country", "year", "co2", "iso_code"])
 
