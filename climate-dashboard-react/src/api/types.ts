@@ -206,6 +206,9 @@ export interface ScenarioCumulativeRow {
 }
 
 export interface ScenarioCumulativeResponse {
+  /** The window the cumulative sums cover, from the data (optional: an older API build omits them). */
+  first_year?: number;
+  last_year?: number;
   sort_by: string;
   order: string[];
   scenarios: string[];

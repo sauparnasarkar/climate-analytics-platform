@@ -262,6 +262,9 @@ class ScenarioCumulativeRow(BaseModel):
 
 
 class ScenarioCumulativeResponse(BaseModel):
+    # The window the `values` sums cover: the first and last year in scenario_projections.csv, so a caller labels it from the data.
+    first_year: int
+    last_year: int
     sort_by: str
     order: list[str]
     scenarios: list[str]

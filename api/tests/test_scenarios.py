@@ -90,6 +90,7 @@ def test_scenario_cumulative_default_sort(client):
     body = resp.json()
     assert body["sort_by"] == "BAU"
     assert body["order"] == ["China", "United States", "Germany"]
+    assert (body["first_year"], body["last_year"]) == (2025, 2040)  # the window the sums cover, read from the file
 
     rows_by_country = {r["country"]: r["values"] for r in body["rows"]}
     assert rows_by_country["China"]["BAU"] == 23300

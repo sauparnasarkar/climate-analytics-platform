@@ -130,6 +130,8 @@ def get_scenario_cumulative(sort_by: SortScenario = "BAU"):
     ]
 
     return ScenarioCumulativeResponse(
+        first_year=int(df_scenarios["year"].min()),
+        last_year=int(df_scenarios["year"].max()),
         sort_by=sort_by,
         order=order,
         scenarios=list(SCENARIO_COLORS.keys()),
