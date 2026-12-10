@@ -45,9 +45,9 @@ country's decline since 1990 is therefore not the same as the effect of its clim
 
 - **Featured (10) and Selected (up to 10)** drive the readable comparison charts. Past ten lines,
   a chart stops being readable.
-- **Expanded (40)** is used for totals, the scenario treemap and model evaluation. These countries
-  hold 92.2% of the 2024 global total, so an expanded-set total approximates the world, but it is
-  not the world.
+- **Expanded (39)** is used for totals, the scenario treemap and model evaluation. These countries
+  hold 91.9% of the 2025 sum of national emissions, so an expanded-set total approximates the world,
+  but it is not the world.
 - **Non-sovereign entries** (regions, income groups, the European Union aggregates, international
   transport) are excluded from every country ranking. They would double count the countries they
   contain.

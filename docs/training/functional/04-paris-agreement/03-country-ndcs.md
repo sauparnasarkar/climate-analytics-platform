@@ -7,7 +7,8 @@
 > and the differences are large for several countries (§3).
 >
 > **As of:** UNEP *Emissions Gap Report 2025* (NDCs and announcements to 30 September 2025;
-> published November 2025); platform data to 2024. Later submissions are not reflected.
+> published November 2025); platform OWID data to 2025 and PRIMAP-hist to 2024. Later submissions
+> are not reflected.
 
 ## 1. What each country has pledged
 
@@ -83,21 +84,21 @@ distance, not as a target assessment.
 
 | Country | NDC base | Observed 2024 vs base (platform GHG) | Platform BAU CO₂ vs base, 2030 / 2035 | Reading |
 |---|---|---|---|---|
-| China | peak | At a record high (CO₂ 12.3 Gt; GHG 15.5 Gt) | CO₂ 13.5 Gt (+10% on 2024) / 14.4 Gt | **BAU keeps rising; UNEP's policy studies show a peak around 2025.** The platform's trend model cannot see policy-driven change |
-| United States | 2005 | about −17% | CO₂ −23% / −24% | Far from −50–52%; the pledge is withdrawn in any case |
-| India | 2005 (intensity) | about +109% in absolute terms; at a record high | CO₂ +220% / +262% | Target is intensity, not absolute; not comparable |
-| Russia | 1990 | about −33% | CO₂ −27% / −26% | Already past −30% on a gross basis |
-| Japan | 2013 | about −25% | CO₂ −31% / −33% | Short of −46% (2030) on gross figures; UNEP says "very close" on net |
-| Germany (EU) | 1990 | about −48% | CO₂ −52% / −57% | −52% by 2030 on BAU, short of the EU-wide −55% (net); Germany has no separate NDC |
-| Brazil | 2005 (net) | about +27% gross | CO₂ +38% / +42% | **Not comparable:** Brazil's net target counts land-use emissions and removals that the platform excludes |
-| United Kingdom | 1990 | about −52% | CO₂ −56% / −59% | Short of −68% (2030) |
-| South Africa | absolute range | 522 MtCO₂e (2024) | CO₂ flat at about 444 Mt | Above the 350–420 range on a gross basis; scope differs |
-| Australia | 2005 | about −2% | CO₂ +2% / +3% | Far from −43% gross; Australia's net figure, with its land sink, is much lower |
+| China | peak | At a record high (CO₂ 12.4 Gt in 2025; GHG 15.5 Gt) | CO₂ 12.7 Gt (+2% on 2025) / 13.0 Gt | **BAU keeps rising slowly; UNEP's policy studies show a peak around 2025.** The platform's trend model cannot see policy-driven change |
+| United States | 2005 | about −17% | CO₂ −20% / −21% | Far from −50–52%; the pledge is withdrawn in any case |
+| India | 2005 (intensity) | about +109% in absolute terms; at a record high | CO₂ +210% / +246% | Target is intensity, not absolute; not comparable |
+| Russia | 1990 | about −33% | CO₂ −27% / −24% | Already past −30% on a gross basis |
+| Japan | 2013 | about −25% | CO₂ −30% / −31% | Short of −46% (2030) on gross figures; UNEP says "very close" on net |
+| Germany (EU) | 1990 | about −48% | CO₂ −51% / −56% | −51% by 2030 on BAU, short of the EU-wide −55% (net); Germany has no separate NDC |
+| Brazil | 2005 (net) | about +27% gross | CO₂ +41% / +46% | **Not comparable:** Brazil's net target counts land-use emissions and removals that the platform excludes |
+| United Kingdom | 1990 | about −52% | CO₂ −49% / −49% | Short of −68% (2030) |
+| South Africa | absolute range | 522 MtCO₂e (2024) | CO₂ about 466–470 Mt | Above the 350–420 range on a gross basis; scope differs |
+| Australia | 2005 | about −2% | CO₂ −5% / −7% | Far from −43% gross; Australia's net figure, with its land sink, is much lower |
 
 Observations:
 
 - **The platform and UNEP disagree about China, for a clear reason.** The platform's BAU is a
-  damped continuation of 1990–2024 CO₂ and does not know that clean-power additions are now
+  damped continuation of 1990–2025 CO₂ and does not know that clean-power additions are now
   outpacing demand growth. This is the clearest example of why the platform's forecasts are
   "if past trends continue", not predictions.
 - **Scope decides the answer.** Where a target is net of land-use removals, comparing it with

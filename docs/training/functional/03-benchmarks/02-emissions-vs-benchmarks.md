@@ -14,7 +14,8 @@
 | **Global Carbon Budget 2025** | 37.8 ± 1.8 | CO₂ | Estimated separately; whether the headline total includes them was not confirmed in the text read | **Netted out** (0.2 GtC ≈ 0.7 GtCO₂) |
 | **UNEP EGR 2025** (EDGAR-based) | 39.6 ± 3.2 | CO₂ | Included | Not stated |
 
-The gap between the platform's 38.6 and the Global Carbon Budget's 37.8 is about 0.8 GtCO₂.
+The gap between the platform's 38.6 and the Global Carbon Budget's 37.8 is about 0.8 GtCO₂. (The
+platform's data is a later release than the 2025 edition, so part of any difference could be revision.)
 Subtracting the cement carbonation sink the Global Carbon Budget nets out (0.2 GtC, about
 0.73 GtCO₂) leaves 37.9, within rounding of 37.8. The platform's number therefore appears to be
 the gross figure, but OWID's codebook does not state its treatment, so this is a consistent
@@ -25,12 +26,13 @@ The same alignment works for the totals including land use:
 
 | | Fossil CO₂ | Land-use CO₂ | Total anthropogenic CO₂ |
 |---|---|---|---|
-| Platform (OWID / Global Carbon Project), 2024 | 38.6 | 4.6 | 43.2 |
-| Platform, less the 0.73 carbonation sink | 37.9 | 4.6 | 42.4 |
+| Platform (OWID / Global Carbon Project), 2024 | 38.6 | 4.3 | 42.9 |
+| Platform, less the 0.73 carbonation sink | 37.9 | 4.3 | 42.2 |
 | Global Carbon Budget 2025, 2024 | 37.8 ± 1.8 | about 4.8 (1.3 ± 0.7 GtC) | 42.4 ± 3.2 |
 
-The Global Carbon Budget's 2025 projection (38.1 GtCO₂ fossil, up 1.0%, and 4.1 GtCO₂ land use)
-is beyond the end of the platform's data, which stops at 2024.
+For 2025 the platform now has observed values: 39.0 GtCO₂ fossil (about 38.3 less the sink), up 0.9%,
+and 4.4 GtCO₂ land use. The Global Carbon Budget 2025 projected 38.1 GtCO₂ fossil, up 1.0%, and
+4.1 GtCO₂ land use.
 
 **Land use is the largest relative uncertainty.** Its uncertainty is about ±2.6 GtCO₂ a year
 (one standard deviation), compared with ±1.8 for all fossil CO₂.
@@ -64,7 +66,7 @@ anthropogenic emissions in 2019 at 59 ± 6.6 GtCO₂e, made up of:
 | Component, 2019 | IPCC AR6 WGIII (GtCO₂e) | Platform (PRIMAP-hist, OWID) | Note |
 |---|---|---|---|
 | Fossil CO₂ and industry | 38 ± 3 | 37.1 (OWID, incl. bunkers); 36.4 (PRIMAP-hist, excl.) | Consistent |
-| Land-use CO₂ | 6.6 ± 4.6 | 4.9 (OWID / Global Carbon Project) | Within the IPCC's range |
+| Land-use CO₂ | 6.6 ± 4.6 | 5.5 (OWID / Global Carbon Project) | Within the IPCC's range |
 | Methane | 11 ± 3.2 | 8.2 | Platform is lower |
 | Nitrous oxide | 2.7 ± 1.6 | 2.6 | Consistent |
 | F-gases | 1.4 ± 0.41 | 1.2 | Consistent |
@@ -94,8 +96,8 @@ of trend comparisons.
 
 | | Platform | IPCC AR6 | Comparison |
 |---|---|---|---|
-| Cumulative net CO₂, 1850–2019 | 2,542 GtCO₂ (fossil 1,658; land use 884) | 2,400 ± 240 GtCO₂ (Synthesis Report A.1.3) | Within the IPCC's range |
-| Share emitted 1990–2019 | 41.8% | "about 42%" | Matches |
+| Cumulative net CO₂, 1850–2019 | 2,528 GtCO₂ (fossil 1,657; land use 871) | 2,400 ± 240 GtCO₂ (Synthesis Report A.1.3) | Within the IPCC's range |
+| Share emitted 1990–2019 | 42.2% | "about 42%" | Matches |
 
 ## 5. What this comparison shows
 
@@ -107,8 +109,8 @@ of trend comparisons.
   the global inventories.
 - **Trends agree better than levels.** Growth in 2024 is within a few tenths of a percent across
   sources once land use is set aside.
-- **The 2025 projections are not yet in the platform.** The Global Carbon Budget projects fossil
-  CO₂ of 38.1 GtCO₂ for 2025, a record.
+- **2025 is now observed in the platform.** Its fossil CO₂ (39.0 GtCO₂ gross, about 38.3 less the
+  cement sink) is close to the Global Carbon Budget 2025 projection of 38.1, and a record.
 
 ## See also
 

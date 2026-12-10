@@ -9,7 +9,7 @@
 
 | Source | Measures | Scope | Years | Updated | Licence | Main limitation |
 |---|---|---|---|---|---|---|
-| **OWID / Global Carbon Project** | CO₂ from fossil fuels and cement, by country; land-use CO₂ separately | CO₂ only | 1750–2024 | Annually (with the Global Carbon Budget); platform re-downloads monthly | CC BY 4.0 (OWID); cite the Global Carbon Project | Land-use CO₂ is modelled and uncertain; file mixes countries with regions |
+| **OWID / Global Carbon Project** | CO₂ from fossil fuels and cement, by country; land-use CO₂ separately | CO₂ only | 1750–2025 | Annually (with the Global Carbon Budget); platform re-downloads monthly | CC BY 4.0 (OWID); cite the Global Carbon Project | Land-use CO₂ is modelled and uncertain; file mixes countries with regions |
 | **PRIMAP-hist v2.8** | CO₂, CH₄, N₂O, F-gases by country, excluding land use | AR5 GWP-100, MtCO₂e | 1750–2024 | Annually (Sep/Oct) | CC BY-NC-SA 4.0 | Composite reconstruction; no international transport; pre-1970 rebuilt |
 | **NOAA GML Mauna Loa** | Atmospheric CO₂ concentration | Global, one station | 1959–2025 annual; monthly to 2026 | Monthly | Public domain | Single station |
 | **Law Dome ice core** | Atmospheric CO₂ concentration, pre-1959 | Antarctic air | 1750–1958 | Static | Cite the original papers | Smoothed; no per-year uncertainty |

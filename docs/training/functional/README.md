@@ -5,8 +5,9 @@ with authoritative climate references, and what its trends imply for the Paris A
 targets. It complements the [Technical Series](../technical/README.md), which covers how the
 platform is built. No programming is needed to follow it.
 
-> **Status: complete as of October 2026.** All five sections are written. Facts about pledges and the COP process are
-> dated; see the "as of" note at the top of each document.
+> **Status: complete; platform figures updated December 2026** for the refresh that brought in 2025 emissions
+> (PRIMAP-hist still ends at 2024). External references are the editions named in each document and have not been
+> re-checked since October 2026. Facts about pledges and the COP process are dated; see the "as of" note at the top of each document.
 
 ## 1. The domain in one page
 
@@ -28,6 +29,10 @@ emissions  ──▶  atmospheric concentration  ──▶  global temperature
 | Emissions | How much is released, by whom, of which gas? | OWID / Global Carbon Project (CO₂), PRIMAP-hist (all main gases) |
 | Concentration | How much has accumulated in the air? | NOAA Mauna Loa (measured) spliced to Law Dome ice cores |
 | Temperature | How much has the surface warmed? | Berkeley Earth, relative to 1850–1900 |
+
+On the Home page the chain is shown as four steps: emissions, concentration, radiative forcing and
+temperature anomaly. Radiative forcing is described, not calculated. All four are read for one year,
+the latest that every series has: **2025** since the December 2026 refresh (2024 before it).
 
 The platform's forecasts and scenarios apply to the first link; its relationship analysis
 ([Methodology](02-methodology/03-emissions-temperature-relationship.md)) connects the three.
@@ -64,13 +69,13 @@ the Data Sources documents ([emissions](01-data-sources/01-emissions-inventories
 
 | Quantity | Latest value | Source and scope |
 |---|---|---|
-| World CO₂ from fossil fuels and cement, 2024 | 38,599 MtCO₂ | OWID / Global Carbon Project; includes international aviation and shipping |
-| World land-use-change CO₂, 2024 | 4,586 MtCO₂ | Same source; a modelled estimate with large uncertainty |
+| World CO₂ from fossil fuels and cement, 2025 | 38,995 MtCO₂ | OWID / Global Carbon Project; includes international aviation and shipping |
+| World land-use-change CO₂, 2025 | 4,352 MtCO₂ | Same source; a modelled estimate with large uncertainty |
 | World total GHG, 2024 | 50,550 MtCO₂e | PRIMAP-hist; CO₂, CH₄, N₂O, F-gases (AR5 GWP-100); excludes LULUCF and international transport |
 | Share of that total, 2024 | CO₂ 75.1%, CH₄ 16.7%, N₂O 5.4%, F-gases 2.9% | PRIMAP-hist |
 | Atmospheric CO₂, 2025 annual mean | 427.35 ppm | NOAA Mauna Loa |
-| Global temperature, 2025 | 1.45 °C above 1850–1900 (preliminary) | Berkeley Earth; 95% uncertainty ±0.04 °C is statistical only |
-| Global temperature, 2024 | 1.55 °C above 1850–1900 (preliminary) | Berkeley Earth |
+| Global temperature, 2025 | 1.46 °C above 1850–1900 (preliminary) | Berkeley Earth; 95% uncertainty ±0.06 °C is statistical only |
+| Global temperature, 2024 | 1.56 °C above 1850–1900 (preliminary) | Berkeley Earth |
 
 Fossil CO₂ is not the same thing as total greenhouse gases, and the two sources above disagree
 by a few percent on shared quantities because of scope and method; the platform discloses that

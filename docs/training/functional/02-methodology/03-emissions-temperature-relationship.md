@@ -19,23 +19,23 @@ observed temperature anomaly against the observed cumulative CO₂ emitted since
 
 | | |
 |---|---|
-| **Temperature** (y) | Berkeley Earth global anomaly relative to 1850–1900, annual, 1850–2024 |
+| **Temperature** (y) | Berkeley Earth global anomaly relative to 1850–1900, annual, 1850–2025 |
 | **Emissions** (x) | World cumulative CO₂ since 1850: fossil fuels and cement, **plus land-use change**, from OWID/Global Carbon Project, including international aviation and shipping |
-| **Fit** | Ordinary least squares with an intercept; 175 annual points |
+| **Fit** | Ordinary least squares with an intercept; 176 annual points |
 | **Unit of the answer** | °C per 1,000 GtCO₂ (a thousand billion tonnes) |
 
 ## 2. The result
 
 | Quantity | Value |
 |---|---|
-| Slope, total anthropogenic CO₂ | **0.485 °C per 1,000 GtCO₂** |
-| 95% interval (robust to autocorrelation) | 0.441 – 0.529 |
+| Slope, total anthropogenic CO₂ | **0.494 °C per 1,000 GtCO₂** |
+| 95% interval (robust to autocorrelation) | 0.449 – 0.538 |
 | R² | 0.89 |
-| Cumulative CO₂ to 2024 | about 2,750 GtCO₂ total anthropogenic since 1850 (including land use, the regression's basis); 1,849 GtCO₂ fossil and cement only, counted from 1750 where OWID's record starts (the total the Home ranking and Overview shares use) |
-| Same fit, fossil and cement only | 0.749 (0.705 – 0.793) |
+| Cumulative CO₂ to 2025 | about 2,780 GtCO₂ total anthropogenic since 1850 (including land use, the regression's basis); 1,887 GtCO₂ fossil and cement only, counted from 1750 where OWID's record starts (the total the Home ranking and Overview shares use) |
+| Same fit, fossil and cement only | 0.754 (0.711 – 0.798) |
 
 **Reading R² = 0.89.** Cumulative emissions account for most of the long-run variation in the
-temperature record. That is a statement of association over 175 years in which both series
+temperature record. That is a statement of association over 176 years in which both series
 trend upward; it is not, by itself, proof of cause. The cause is established by physics and
 other evidence, and the platform states plainly that this is "context, not proof".
 
@@ -49,8 +49,8 @@ two are consistent, not that one validates the other.
 
 | Measure | Platform | Versus IPCC AR6 |
 |---|---|---|
-| Total-CO₂ slope | 0.485 | Inside the range; 1.08 × the best estimate; the 95% interval overlaps the range |
-| Fossil-and-cement-only slope | 0.749 | Above the range |
+| Total-CO₂ slope | 0.494 | Inside the range; 1.10 × the best estimate; the 95% interval overlaps the range |
+| Fossil-and-cement-only slope | 0.754 | Above the range |
 
 The fossil-only figure sits higher because it leaves out land-use emissions: the same warming is
 being attributed to a smaller amount of CO₂, so each tonne appears to do more. The comparison is
@@ -65,15 +65,15 @@ even that is an analogue, not a restatement, because:
 
 ## 4. How the uncertainty is handled
 
-The 175 annual points are not independent: a warm year tends to follow a warm year. Ignoring that
+The 176 annual points are not independent: a warm year tends to follow a warm year. Ignoring that
 makes the fit look more certain than it is.
 
 | Check | What it shows |
 |---|---|
-| Residuals are autocorrelated | Lag-1 autocorrelation 0.59; Durbin–Watson 0.80 (a value near 2 would mean none) |
-| Robust standard error | Newey–West (HAC) standard error 0.022, against 0.013 from the naive formula: about 1.7 × larger, so the naive interval would be too narrow |
-| Lag-length sensitivity | The interval is 0.447–0.523, 0.441–0.529 and 0.435–0.535 for 4, 8 and 16 lags |
-| Block bootstrap | Resampling the residuals in 10-year blocks, 2,000 times, gives 0.435–0.535, close to the robust interval; other block lengths from 5 to 30 years give intervals of similar width |
+| Residuals are autocorrelated | Lag-1 autocorrelation 0.61; Durbin–Watson 0.77 (a value near 2 would mean none) |
+| Robust standard error | Newey–West (HAC) standard error 0.023, against 0.013 from the naive formula: about 1.7 × larger, so the naive interval would be too narrow |
+| Lag-length sensitivity | The interval is 0.455–0.533, 0.449–0.538 and 0.443–0.544 for 4, 8 and 16 lags |
+| Block bootstrap | Resampling the residuals in 10-year blocks, 2,000 times, gives 0.443–0.544, close to the robust interval; other block lengths from 5 to 30 years give intervals of similar width |
 | Holdouts | The fit is also tested by fitting on early decades and predicting later ones, against a simple baseline |
 
 ## 5. The relationship is not constant
@@ -82,10 +82,10 @@ Fitting only more recent periods gives larger slopes:
 
 | Fit period | Slope (°C per 1,000 GtCO₂) |
 |---|---|
-| 1850–2024 | 0.485 |
-| 1900–2024 | 0.527 |
-| 1950–2024 | 0.581 |
-| 1970–2024 | 0.628 |
+| 1850–2025 | 0.494 |
+| 1900–2025 | 0.533 |
+| 1950–2025 | 0.589 |
+| 1970–2025 | 0.637 |
 
 If CO₂ alone set the temperature through a fixed proportionality, the slope would not drift this
 way. The drift is consistent with other influences changing over time (non-CO₂ gases, aerosols,

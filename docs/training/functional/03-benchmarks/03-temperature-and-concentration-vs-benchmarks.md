@@ -13,12 +13,12 @@ single dataset. All values are relative to 1850–1900.
 | Period | Platform (Berkeley Earth HR) | Reference | Reference value (°C) |
 |---|---|---|---|
 | 2001–2020 | 1.01 | IPCC AR6 WGI SPM A.1.2 | 0.99 [0.84–1.10] |
-| 2010–2019 | 1.08 | IPCC AR6 WGI SPM | 1.06 [0.88–1.21] |
+| 2010–2019 | 1.09 | IPCC AR6 WGI SPM | 1.06 [0.88–1.21] |
 | 2011–2020 | 1.11 | IPCC AR6 WGI SPM A.1.2 | 1.09 [0.95–1.20] |
-| 2016–2025 | 1.29 | Forster et al. 2026 (observed) | 1.26 [1.13–1.36] |
-| 2023–2025 | 1.49 | WMO consolidated, eight datasets | 1.48 ± 0.13 |
+| 2016–2025 | 1.30 | Forster et al. 2026 (observed) | 1.26 [1.13–1.36] |
+| 2023–2025 | 1.50 | WMO consolidated, eight datasets | 1.48 ± 0.13 |
 
-The platform is within 0.02–0.03 °C of the IPCC and WMO values and well inside every reference
+The platform is within 0.02–0.04 °C of the IPCC, Forster et al. and WMO values and well inside every reference
 range. Berkeley Earth is one of the eight datasets WMO consolidates, so the WMO row is agreement
 with a synthesis that includes it, not an independent confirmation.
 
@@ -26,9 +26,9 @@ with a synthesis that includes it, not an independent confirmation.
 
 | Year | Platform | Berkeley Earth's own report | WMO consolidated (8 datasets) | Copernicus ERA5 | Forster et al. (observed) |
 |---|---|---|---|---|---|
-| 2023 | 1.48 | about 1.47 (derived) | | | |
-| 2024 | 1.55 | about 1.52 (derived) | | 1.60 | 1.51 ± 0.13 |
-| 2025 | 1.45 | 1.44 ± 0.09 | 1.44 ± 0.13 | 1.47 | 1.39 ± 0.13 |
+| 2023 | 1.49 | about 1.47 (derived) | | | |
+| 2024 | 1.56 | about 1.52 (derived) | | 1.60 | 1.51 ± 0.13 |
+| 2025 | 1.46 | 1.44 ± 0.09 | 1.44 ± 0.13 | 1.47 | 1.39 ± 0.13 |
 
 Notes:
 
@@ -39,7 +39,7 @@ Notes:
   the platform and any one reference is not meaningful.
 - **Berkeley Earth's own report** gives 2024 and 2023 only implicitly (2025 is "about 0.08 °C
   cooler" than 2024 and "0.03 °C cooler" than 2023), so those two entries are derived. The
-  platform's 2024 value is about 0.03 °C above the derived figure; Berkeley Earth notes that its
+  platform's 2024 value is about 0.04 °C above the derived figure; Berkeley Earth notes that its
   analyses are revised as new observations arrive, typically by small amounts.
 - **2025 ranks third warmest** in six of the eight WMO datasets and second in two; the platform
   agrees on the ranking (2024 > 2023 > 2025 in its series).
@@ -57,12 +57,11 @@ Several groups estimate the *underlying* warming level, free of year-to-year var
 | Copernicus | about 1.4 °C | "Several methods" (not named on the page read) |
 | Berkeley Earth | Long-term trend "has already crossed 1.4 °C"; "less than 5 years" to reach 1.5 °C | 30-year LOESS smooth |
 | Global Carbon Budget 2025 | Human-caused warming 1.36 °C in 2024 | Attribution of observed warming to human activities |
-| **Platform** | Starting level 1.32 °C (mean of 2020–2024); implied 2025 level 1.34 °C | Five-year mean of observations plus implied warming |
+| **Platform** | Level at the start of 2026: 1.36 °C (anchor, mean of 2021–2025); implied 2026 level 1.38 °C | Five-year mean of observations plus implied warming |
 
-The platform's starting level is lower than the others because a *five-year mean of
-observations* lags a trend that is still rising, and because it is an observed value, not an
-attributed one. The platform's implied 2025 level (1.34) is about 0.03 °C below Forster et al.'s
-human-induced 1.37, consistent with that.
+The platform's level at the start of 2026 is at or just below the others. A *five-year mean of
+observations* lags a trend that is still rising, and it is an observed value, not an attributed
+one. At 1.36 it is about 0.01 °C below Forster et al.'s human-induced 1.37.
 
 ## 4. Atmospheric CO₂
 
@@ -89,7 +88,7 @@ NOAA's.
 - **Concentration: agreement once station and global means are matched.** The offset is
   systematic, not an error.
 - **Long-term warming is the figure that matters for Paris, and it is below the recent single
-  years.** The platform's scenario translation starts at 1.32 °C for that reason.
+  years.** The platform's scenario translation starts at 1.36 °C for that reason.
 
 ## See also
 

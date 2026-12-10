@@ -7,8 +7,8 @@
 
 ## Finding 5. The platform's pathways fall short of Paris-aligned pathways
 
-**Finding.** By 2035, relative to 2019, the platform's CO₂ pathways reach **+16% (BAU), −5%
-(Moderate) and −31% (Aggressive)**. The IPCC's median pathways need **−37% for 2 °C and −65% for
+**Finding.** By 2035, relative to 2019, the platform's CO₂ pathways reach **+12% (BAU), −7%
+(Moderate) and −30% (Aggressive)**. The IPCC's median pathways need **−37% for 2 °C and −65% for
 1.5 °C**. Even the Aggressive scenario is above the 2 °C median in 2030, 2035 and 2040.
 
 **Evidence.** [Pathways §2](../03-benchmarks/04-pathway-comparison.md);
@@ -23,10 +23,10 @@ like any of the three scenarios.
 
 ## Finding 6. The required pace is well beyond anything in the record since 1960
 
-**Finding.** From the 2024 level, a constant cut of about **4.6% a year** would follow the 2 °C
-median CO₂ pathway to 2035–2040, and about **9–11% a year** the 1.5 °C median. The largest
-annual fall since 1960 was **5.2% in 2020**, the pandemic year; the Aggressive scenario's
-net fall averages about 3.8% a year.
+**Finding.** From the 2025 level, a constant cut of about **5% a year** would follow the 2 °C
+median CO₂ pathway to 2035–2040 (5.8% to meet its 2030 point), and about **10–13% a year** the
+1.5 °C median. The largest annual fall since 1960 was **5.3% in 2020**, the pandemic year; the
+Aggressive scenario's net fall averages about 4.1% a year.
 
 **Evidence.** [Targets §2–3](../04-paris-agreement/02-targets-as-numbers.md).
 
@@ -47,27 +47,27 @@ scenario. The 2 °C budget (about 1,050 GtCO₂) lasts beyond 2040 in all three 
 [Targets §4](../04-paris-agreement/02-targets-as-numbers.md).
 
 **Confidence.** Moderate to high. The two assessments differ by 40 GtCO₂ and the platform's
-crossing years come out slightly early (its accounting runs about 1.3 GtCO₂ a year above the
+crossing years come out slightly early (its accounting runs about 1 GtCO₂ a year above the
 budgets' basis), but a one-year shift does not change the conclusion.
 
 **Does not say.** That warming reaches 1.5 °C the day the budget runs out. The budgets cover only
 the CO₂–warming uncertainty and assume a further 0.10 °C of non-CO₂ warming; the platform's own
-temperature level reaches 1.5 °C in 2033–2034, later than the budget, for that specific reason.
+temperature level reaches 1.5 °C in 2032–2033, later than the budget, for that specific reason.
 
 ## Finding 8. The scenarios matter less by 2040 than the emissions already emitted
 
-**Finding.** In 2040 the platform's implied warming differs by only **0.10 °C** between BAU
-(1.68 °C) and Aggressive (1.58 °C), though annual emissions differ by about 2.2 times. Most
-(78–83%) of the 2040 level is warming already observed by 2024.
+**Finding.** In 2040 the platform's implied warming differs by only **0.09 °C** between BAU
+(1.70 °C) and Aggressive (1.61 °C), though annual emissions differ by about 2.1 times. Most
+(80–85%) of the 2040 level is warming already observed by 2025.
 
 **Evidence.** [Scenarios §5](../02-methodology/04-scenarios-and-temperature-mapping.md).
 
 **Confidence.** Moderate. The bands cover slope uncertainty only, and the platform's rate of
-warming (about 0.23 °C a decade) is below Forster et al.'s 0.27, so it likely understates
+warming (about 0.22 °C a decade) is below Forster et al.'s 0.27, so it likely understates
 near-term warming.
 
 **Does not say.** That mitigation does not matter. The gap widens every year the pathways stay
-apart (about 0.025 °C by 2032, 0.10 °C by 2040).
+apart (about 0.019 °C by 2032, 0.087 °C by 2040).
 
 ## Finding 9. Pledges and policies are not yet on a Paris-aligned path
 
@@ -92,7 +92,7 @@ global stocktake.
 
 | Question | What the platform can support | What needs other evidence |
 |---|---|---|
-| Are emissions falling? | Observed to 2024: not yet | What policies will do next |
+| Are emissions falling? | Observed to 2025: not yet | What policies will do next |
 | Is the 1.5 °C limit still within reach? | The budget is nearly spent; overshoot is likely on these pathways | Whether large removals or very rapid cuts will follow |
 | What will warming be in 2100? | Nothing: the horizon is 2040 | The published outlooks (1.9–3.2 °C by 2100, depending on assumptions) |
 | Which countries will meet their NDCs? | Direction and distance, on gross emissions | UNEP's policy-based assessment ([Country NDCs](../04-paris-agreement/03-country-ndcs.md)) |
