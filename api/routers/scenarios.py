@@ -42,21 +42,24 @@ def get_scenario_timeseries(view: ViewMode = "single", country: str | None = Non
         countries_in_view = FEATURED_COUNTRIES if scope == "featured" else load_expanded_countries()
         title_suffix = f"All {len(countries_in_view)} Countries"
 
+    # Observed history runs up to the year before the scenarios begin (the first year in scenario_projections.csv, which Week 5 sets to the
+    # year after the last observed one), so the grey line and the pathways meet without a gap or an overlap whichever year the data ends in.
+    last_observed_year = int(df_scenarios["year"].min()) - 1
     hist = (
-        df[(df["country"].isin(countries_in_view)) & (df["year"] <= 2024)].groupby("year")["co2"].sum()
+        df[(df["country"].isin(countries_in_view)) & (df["year"] <= last_observed_year)].groupby("year")["co2"].sum()
         if df is not None
         else pd.Series(dtype=float)
     )
     level_1990 = float(hist.loc[1990]) if 1990 in hist.index else None
 
     historical_series = (
-        ScenarioSeries(name="Historical (1990–2024)", years=hist.index.tolist(), values=hist.values.tolist())
+        ScenarioSeries(name=f"Historical (1990–{last_observed_year})", years=hist.index.tolist(), values=hist.values.tolist())
         if not hist.empty
         else None
     )
 
-    # All three lines come from scenario_projections.csv (2025 onward), so BAU is the very baseline the other two are derived from. The grey historical series
-    # (observed, through 2024) is separate. (This used to draw BAU from ets_forecasts.csv -- Week 4's fit stopped at 2018 -- and prepend its 2020-2024 forecast values
+    # All three lines come from scenario_projections.csv (from the year after the last observed one), so BAU is the very baseline the other two are derived from. The grey historical series
+    # (observed, through the last observed year) is separate. (This used to draw BAU from ets_forecasts.csv -- Week 4's fit stopped at 2018 -- and prepend its 2020-2024 forecast values
     # to the other lines; once Week 5's BAU became an ETS fit on all observed years, that mixed two baselines and made mitigation appear as a step in 2025.)
     scenario_series = []
     for scenario in SCENARIO_COLORS:
@@ -127,6 +130,8 @@ def get_scenario_cumulative(sort_by: SortScenario = "BAU"):
     ]
 
     return ScenarioCumulativeResponse(
+        first_year=int(df_scenarios["year"].min()),
+        last_year=int(df_scenarios["year"].max()),
         sort_by=sort_by,
         order=order,
         scenarios=list(SCENARIO_COLORS.keys()),

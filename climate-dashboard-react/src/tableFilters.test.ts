@@ -19,7 +19,7 @@ const TABLES = [
   'pages/ForecastsPage.tsx: "ETS(A,Ad,N) fitted parameters by country"',
   'pages/ForecastsPage.tsx: "Five-model comparison: mean absolute error and root mean squared error"',
   'pages/ForecastsPage.tsx: "Forecast summary by country"',
-  'pages/ScenarioComparisonPage.tsx: "Cumulative emissions by country under each scenario, 2025–2040"',
+  'pages/ScenarioComparisonPage.tsx: {`Cumulative emissions by country under each scenario, ${startYear}–${endYear}`}',
 ];
 
 /** Each column offered as a checklist of its values (`valuesFilter`): the statement it is written in, then the column's key, or the condition that picks it. */

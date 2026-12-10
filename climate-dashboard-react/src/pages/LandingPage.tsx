@@ -18,7 +18,7 @@ import { buildAlignedChain, emissionsYearValues } from '../lib/alignedYear';
 import { ChainBand } from '../components/landing/ChainBand';
 import { KPI_STRIP_STYLES, KpiStrip } from '../components/landing/KpiStrip';
 import {
-  FORECAST_END_YEAR, MAX_SELECTED_COUNTRIES, NEGATIVE_COLOR, POSITIVE_COLOR, SCENARIO_END_YEAR, SCENARIO_START_YEAR,
+  FORECAST_END_YEAR, MAX_SELECTED_COUNTRIES, NEGATIVE_COLOR, POSITIVE_COLOR, SCENARIO_END_YEAR,
 } from '../constants';
 import { fmtInt, fmtPct, GLOBE_LABEL_COUNT, GLOBE_LABEL_COUNT_PHONE, growthPhrase, latestTopShare, phoneGlobeMax, RACE_SIZE, topEmitterLabels } from '../lib/landingData';
 import { cumulativeBaseFrom, cumulativeSeriesMt, worldTotalsFrom } from '../lib/cumulative';
@@ -351,7 +351,7 @@ function featureText(id: string, overview: OverviewResponse, map: WorldMapTimeSe
     case 'data-explorer': return 'Browse and filter the underlying dataset, with summary statistics.';
     case 'climate-correlation': return 'Emissions, atmospheric CO₂ and global temperature side by side: how they move together over time, shown as context rather than a climate model.';
     case 'forecasts': return `ETS(A,Ad,N) forecasts to ${FORECAST_END_YEAR} for all ${expanded} Expanded countries, with 95% confidence bands, benchmarked against Linear Regression and Random Forest.`;
-    case 'scenarios': return `BAU, Moderate and Aggressive pathways to ${SCENARIO_END_YEAR}, with cumulative ${SCENARIO_START_YEAR}–${SCENARIO_END_YEAR} totals.`;
+    case 'scenarios': return `BAU, Moderate and Aggressive pathways to ${SCENARIO_END_YEAR}, with cumulative totals to ${SCENARIO_END_YEAR}.`;
     default: return '';
   }
 }
