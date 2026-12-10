@@ -153,7 +153,7 @@ def load_world_map_series(start_year: int = WORLD_MAP_YEAR_START) -> dict:
     `values[yearIdx][countryIdx]` is a positional index that must stay stable across requests.
     Each iso_code's country name is taken from its first matching row -- spot-checked against
     the real dataset before writing this (not assumed): zero iso_codes have more than one
-    distinct country name across 1990-2024.
+    distinct country name across 1990-2025.
 
     Real no-data gaps (verified against the actual data, not just SPEC.md's draft claim of "6
     countries, all resolved by 1995"): 6 countries have a partial early-1990s gap (CXR, ERI,
