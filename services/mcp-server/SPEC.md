@@ -92,7 +92,7 @@ annotate rather than silently returning a partial view:
   per tool (generally latest-year emissions level, descending, unless the tool has an
   obvious alternative like `pct_change`).
 - Every trimmed response carries a `scope_note` field stating both the count and the sort
-  key, e.g. `"Showing 10 of 40 countries (Expanded scope — coverage ≥ natural gap
+  key, e.g. `"Showing 10 of 39 countries (Expanded scope — coverage ≥ natural gap
   threshold, ≥100 Mt latest-year CO2), sorted by latest-year CO2 descending"`. Wording is
   sourced from the same canonical language as root `SPEC.md` §5.6, not reinvented here — see
   §3.3. The "N of 218" sovereign-scope denominator is `len(sovereign)` from `list_countries`'s

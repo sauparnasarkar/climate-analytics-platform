@@ -13,7 +13,7 @@ reproduced here) and `ets_baseline_full_data.json` (method, parameters, the step
 - **Thresholds** (shared with the scenario translation, `pipeline/step_check.py`): the first forecast year must be within +/-2% of the last observed total in aggregate, and
   countries outside +/-5% are listed (a deviation when systematic).
 - **Data anomalies are flagged, not altered**: any single year more than 2x above or below the centred 7-year median is listed with the countries' fit parameters. Kuwait 1991
-  (the oil fires, 493 Mt against ~30-40 either side) is the one such value in the 40-country set today and is why Kuwait's step is outside +/-5%.
+  (the oil fires, 493 Mt against ~30-40 either side) is the one such value in the expanded set today and is why Kuwait's step is outside +/-5%.
 - Always rewrites both files; an input that cannot be used gives explicit nulls with the reason and a deviation, never a stale baseline.
 """
 
