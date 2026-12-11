@@ -52,6 +52,9 @@ function ChartWidget({ title, asOf, source, series, xTitle, yTitle, ariaLabel }:
   );
 }
 
+/** Percentages reach the tables unrounded (computed here or by the API), and a numeric column otherwise writes as many decimals as its longest value. */
+const PERCENT_DECIMALS = 1;
+
 function GridWidget({
   title,
   columns,
@@ -105,7 +108,7 @@ function HistoricalEmissionsWidget({ widget }: WidgetProps) {
       { key: 'name', header: 'Country', valuesFilter: true },
       { key: 'first_value', header: 'First Value' },
       { key: 'last_value', header: 'Last Value' },
-      { key: 'pct_change', header: '% Change' },
+      { key: 'pct_change', header: '% Change', decimals: PERCENT_DECIMALS },
     ];
     return (
       <GridWidget
@@ -252,7 +255,7 @@ function ForecastComparisonWidget({ widget }: WidgetProps) {
       { key: 'country', header: 'Country', valuesFilter: true },
       { key: 'latest_actual', header: 'Latest Actual' },
       { key: 'latest_forecast', header: 'Forecasted' },
-      { key: 'pct_change', header: '% Change' },
+      { key: 'pct_change', header: '% Change', decimals: PERCENT_DECIMALS },
     ];
     return <GridWidget source={widget.source_line} title={widget.title} columns={columns} rows={rows} note={tooManySeriesNote(forecasts.length)} />;
   }
@@ -315,7 +318,7 @@ function EmissionsChangeSummaryWidget({ widget }: WidgetProps) {
     { key: 'co2_1990', header: '1990 (Mt)' },
     { key: 'co2_latest', header: 'Latest (Mt)' },
     { key: 'absolute_change', header: 'Change (Mt)' },
-    { key: 'pct_change', header: '% Change' },
+    { key: 'pct_change', header: '% Change', decimals: PERCENT_DECIMALS },
   ];
   return <GridWidget source={widget.source_line} title={widget.title} columns={columns} rows={rows} />;
 }
@@ -331,7 +334,7 @@ function GasCompositionWidget({ widget }: WidgetProps) {
   });
   const columns: DataTableColumn<Record<string, unknown>>[] = [
     { key: 'decade', header: 'Decade' },
-    ...series.map((s) => ({ key: s.gas_label, header: s.gas_label })),
+    ...series.map((s) => ({ key: s.gas_label, header: s.gas_label, decimals: PERCENT_DECIMALS })),
   ];
   return <GridWidget source={widget.source_line} title={widget.title} columns={columns} rows={rows} />;
 }
@@ -345,7 +348,7 @@ function ForecastSummaryWidget({ widget }: WidgetProps) {
     'forecast_2035',
     'forecast_2040',
     'pct_change_2020_2040',
-  ].map((field) => ({ key: field, header: humanize(field), ...(field === 'country' ? { valuesFilter: true } : {}) }));
+  ].map((field) => ({ key: field, header: humanize(field), ...(field === 'country' ? { valuesFilter: true } : {}), ...(field.startsWith('pct_change') ? { decimals: PERCENT_DECIMALS } : {}) }));
   return <GridWidget source={widget.source_line} title={widget.title} columns={columns} rows={props.rows ?? []} />;
 }
 
