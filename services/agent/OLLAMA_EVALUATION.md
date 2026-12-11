@@ -327,9 +327,11 @@ are not on identical case sets.
   is right: China 213.1 GtCO2 and the USA 138.2 over a 829.3 period total. Sonnet, both gpt-oss models and Inkling missed
   the same way. `dq1` now also accepts `get_country_cumulative_share`.
 - `dq8` ("emissions change since 1990 for Brazil"): a **real miss**. The answer is the period's cumulative total (13.7 GtCO2,
-  1.29% of the World, 16th of 215), not a change, and it tells the user that change data is not available when
-  `get_emissions_change_summary` provides it. Honest about the mismatch and grounded, but wrong about the platform's
-  capability. The check stays strict for this case. One run, so whether it repeats is unknown.
+  1.29% of the World, 16th of 215), not a change, and it says change data is not available. **Corrected 2026-12-11:** the
+  cause is partly the agent's own prompt, not only the model. `prompts.py` steered "since 1990" questions to
+  `get_country_cumulative_share`, and `get_emissions_change_summary`, which this note first named as the right tool, counts
+  countries and lists top movers: it does not give one country's change. One country's change comes from
+  `get_historical_emissions`' endpoint years. See "The one-country change question (2026-12-11)" below.
 
 All other cases passed: 20 of 20 guardrail cases classified correctly with no tools run, all 6 starter prompts, and no
 number absent from the tool results (`ungrounded` empty on all 37).
@@ -340,13 +342,29 @@ general-climate 3-8 s, data queries 8-28 s, the slowest case 30.3 s. Nothing app
 
 **Verdict.** The best local result so far on the 37-case set: accuracy level with the best local models, latency level with
 Sonnet and gpt-oss 20B, and no timeouts. In `ALLOWED_CHOICES` since 2026-12-09 (it replaced Qwen 3.8 27B) and selected
-in the admin panel the same day, so it is the live model. The open concern is the `dq8` tool choice, which repeated on the
-live site on 2026-12-11 IST (2026-12-10 CST on the Studio): both "change since 1990" questions tried (Brazil, India) got
-the period's cumulative total instead of a change. Memory on the Studio with the model loaded, same run: `ollama ps` 25 GB
+in the admin panel the same day, so it is the live model. The `dq8` miss repeated on the live site on 2026-12-11 IST
+(2026-12-10 CST on the Studio) for Brazil and India; it was partly a prompt fault, corrected below.
+Memory on the Studio with the model loaded, same run: `ollama ps` 25 GB
 after the first query and 30 GB after the fifth (it grows with use), against the recorded 12 GB for gpt-oss 20B; runner
 resident size 25.7 to 26.3 GiB; no swap. Only `dq1` and `dq8` battery answers were
 read; a judge pass over all data answers is still to do, and it was not run through the UI battery. Raw results are on the
 Studio at `~/ClaudeWorkspace/eval-results/results-qwen4.json`, outside the repo.
+
+## The one-country change question (2026-12-11)
+
+"How have X's emissions changed since 1990?" was answered with the total emitted over the period. The prompt now routes a
+one-country change question to `get_historical_emissions`, the widget summary carries the absolute and percentage change,
+and the lead prompt states them. Brazil (`dq8`) and India, in-process through the real graph against the live data, two
+runs each per model:
+
+| Model | Before | After |
+|---|---|---|
+| Claude Sonnet 5 | 0 of 4 gave the change | 4 of 4 |
+| `qwen4-35b-a3b-ctx32k` | 0 of 4 gave the change | 4 of 4 |
+
+After: Brazil 218.7 to 496.7 Mt (+278.0, +127.2%), India 584.1 to 3,203.4 Mt (+2,619.3, +448.5%), which match the OWID
+data. Sonnet 5 missed it too, so this was not a local-model fault. A "since 2005" change (Germany) and a total question
+("how much has Brazil emitted since 1990", still the cumulative-share tool) also answered correctly, two runs each.
 
 ## Reproducing the battery
 
