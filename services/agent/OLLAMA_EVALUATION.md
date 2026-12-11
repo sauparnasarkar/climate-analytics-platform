@@ -1,8 +1,8 @@
 # Local LLM Evaluation (Ollama) — `services/agent`
 
-**Status:** local experiment, not a settled decision. Claude Sonnet 5 is the live production model (selected in the
-admin panel); the Ollama models below are selectable trials. The latest results, on the Mac Studio, are under
-"Mac Studio re-evaluation (2026-11-04)". The earlier sections describe the Mac Mini trial of `qwen2.5:14b-ctx8k` and
+**Status:** local experiment, not a settled decision. The live model is whichever one is selected in the admin panel;
+since 2026-12-09 that is the local `qwen4-35b-a3b-ctx32k`. The latest results, on the Mac Studio, are under
+"Mac Studio re-evaluation (2026-11-04)" and "Qwen 4 35B-A3B (2026-12-09)". The earlier sections describe the Mac Mini trial of `qwen2.5:14b-ctx8k` and
 are kept as history. See `LLM_PROVIDER=ollama` in [`src/agent/llm.py`](src/agent/llm.py) for the switch itself.
 
 **Models removed from the Mac Studio (2026-12-09):** every `qwen2.5` model (`qwen2.5:14b` and its `-ctx8k`, `-ctx12k` and `-ctx32k`
@@ -113,8 +113,8 @@ All merged to `main`:
 
 As of the Mac Mini trial, `qwen2.5:14b-ctx8k` was correctness-equivalent to Anthropic on that evaluation's battery
 and materially slower in wall-clock time, with Anthropic one plist edit away as the fallback. That trial has since
-been superseded: the deployment moved to the Mac Studio, the live model is Claude Sonnet 5 (chosen in the admin
-panel, which takes precedence over the plist's environment variables), and the current comparison is below.
+been superseded: the deployment moved to the Mac Studio, the live model is chosen in the admin
+panel (which takes precedence over the plist's environment variables; see "Status" above), and the later comparisons are below.
 
 ## Mac Studio re-evaluation (2026-11-04)
 
@@ -339,10 +339,13 @@ Qwen 3.8 27B and Qwen 3.6 35B-A3B, and a quarter of Inkling's. Off-topic cases t
 general-climate 3-8 s, data queries 8-28 s, the slowest case 30.3 s. Nothing approached the 150 s per-call timeout.
 
 **Verdict.** The best local result so far on the 37-case set: accuracy level with the best local models, latency level with
-Sonnet and gpt-oss 20B, and no timeouts. The open concern is the `dq8` tool choice, and the larger footprint (about 35 GB
-on disk; resident memory was not measured) against gpt-oss 20B's 13 GB. Only `dq1` and `dq8` answers were read; a judge pass
-over all data answers is still to do, and it was not run through the UI battery. Not added to `ALLOWED_CHOICES`. Raw results
-are on the Studio at `~/ClaudeWorkspace/eval-results/results-qwen4.json`, outside the repo.
+Sonnet and gpt-oss 20B, and no timeouts. In `ALLOWED_CHOICES` since 2026-12-09 (it replaced Qwen 3.8 27B) and selected
+in the admin panel the same day, so it is the live model. The open concern is the `dq8` tool choice, which repeated on the
+live site on 2026-12-11: both "change since 1990" questions tried (Brazil, India) got the period's cumulative total instead
+of a change. Memory on the Studio with the model loaded (2026-12-11, after five live queries): runner resident size about
+26 GiB, `ollama ps` 30 GB, no swap; gpt-oss 20B's recorded figure is 12 GB. Only `dq1` and `dq8` battery answers were
+read; a judge pass over all data answers is still to do, and it was not run through the UI battery. Raw results are on the
+Studio at `~/ClaudeWorkspace/eval-results/results-qwen4.json`, outside the repo.
 
 ## Reproducing the battery
 
