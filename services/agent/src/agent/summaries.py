@@ -11,6 +11,8 @@ result -- the model never derives a figure from a series.
 
 from __future__ import annotations
 
+import re
+
 from .state import ToolCallRecord
 
 AREA2_TOOLS = {
@@ -55,13 +57,31 @@ def _profile_summary(r: dict) -> dict | None:
     }
 
 
-def _historical_summary(r: dict) -> dict | None:
+_SINCE_YEAR = re.compile(r"\bsince\s+((?:19|20)\d\d)\b", re.IGNORECASE)
+
+
+def _change(s: dict, query: str) -> dict:
+    """One series' change from the year the question names ("since 2005"), or else from its first year, to its latest year.
+    A named year the series has no value for falls back to the first year; `change_from_year` always says which was used."""
+    pairs = [(y, v) for y, v in zip(s.get("years") or [], s.get("values") or []) if v is not None]
+    asked = _SINCE_YEAR.search(query)
+    base = next((p for p in pairs if asked and p[0] == int(asked.group(1))), pairs[0])
+    (y0, v0), (_, v1) = base, pairs[-1]
+    return {
+        "change_from_year": y0,
+        "change_from_value": round(v0, 1),
+        "change_abs": round(v1 - v0, 1),
+        "change_pct": round((v1 - v0) / v0 * 100, 1) if v0 > 0 else None,
+    }
+
+
+def _historical_summary(r: dict, query: str = "") -> dict | None:
     rows = []
     for s in (r.get("series") or [])[:MAX_SUMMARY_SERIES]:
         fl = _first_last(s.get("values") or [], s.get("years") or [])
         if fl:
             (y0, v0), (y1, v1) = fl
-            rows.append({"name": s.get("name"), "first_year": y0, "first_value": round(v0, 1), "last_year": y1, "last_value": round(v1, 1)})
+            rows.append({"name": s.get("name"), "first_year": y0, "first_value": round(v0, 1), "last_year": y1, "last_value": round(v1, 1), **_change(s, query)})
     if not rows:
         return None
     # A rank is among the series shown, so a lone series has none: "rank 1" would be read as a world rank (seen live: a model
@@ -302,7 +322,7 @@ def _cumulative_impact_summary(r: dict) -> dict | None:
     return out
 
 
-def widget_summary(record: ToolCallRecord) -> dict | None:
+def widget_summary(record: ToolCallRecord, query: str = "") -> dict | None:
     r = _ok(record)
     if r is None:
         return None
@@ -312,7 +332,7 @@ def widget_summary(record: ToolCallRecord) -> dict | None:
     if record.tool_name == "get_country_profile":
         return _profile_summary(r)
     if record.tool_name == "get_historical_emissions":
-        return _historical_summary(r)
+        return _historical_summary(r, query)
     if record.tool_name == "get_top_emitters":
         return _top_emitters_summary(r)
     if record.tool_name == "get_forecast_summary":

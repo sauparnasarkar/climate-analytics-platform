@@ -473,6 +473,20 @@ def test_historical_summary_gives_a_lone_series_no_rank_but_ranks_several():
     assert {r["name"]: r["rank_among_shown"] for r in s["series"]} == {"China": 1, "India": 2}
 
 
+def test_historical_summary_states_the_change_from_the_year_asked_for_else_from_the_first_year():
+    rec = _rec("get_historical_emissions", {"gas": "co2", "series": [{"name": "Brazil", "years": [1990, 2005, 2025], "values": [200.0, 400.0, 500.0]}]})
+    row = widget_summary(rec)["series"][0]
+    assert (row["change_from_year"], row["change_abs"], row["change_pct"]) == (1990, 300.0, 150.0)
+    row = widget_summary(rec, "How much have Brazil's emissions changed since 2005?")["series"][0]
+    assert (row["change_from_year"], row["change_from_value"], row["change_abs"], row["change_pct"]) == (2005, 400.0, 100.0, 25.0)
+    assert widget_summary(rec, "since 1850")["series"][0]["change_from_year"] == 1990
+
+
+def test_historical_change_has_no_percentage_from_zero():
+    rec = _rec("get_historical_emissions", {"gas": "co2", "series": [{"name": "X", "years": [1990, 2025], "values": [0.0, 5.0]}]})
+    assert widget_summary(rec)["series"][0]["change_pct"] is None
+
+
 def test_historical_ranks_are_labelled_as_among_the_series_shown_not_world_ranks():
     # seen live: "Germany ... rank 4" quoted beside a world top-10 (it is 10th in the world) off a plain `rank` key
     two = {"gas": "co2", "series": [{"name": "Germany", "years": [1990, 2024], "values": [1054.8, 572.3]},

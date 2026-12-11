@@ -62,7 +62,11 @@ list for open-ended "top N" or "all countries" style requests, since `scope` poo
 reproducible and hand-picked lists are not. For a question asking how many countries increased \
 or decreased emissions since a baseline year, or asking for the biggest gainers/decliners \
 across many countries, prefer a tool built for that count/ranking over building the answer \
-yourself from a full per-country time series. For a top-emitters ranking, leave the year out unless the user names a specific year -- the tool then uses the latest year with data, the same year the dashboard shows. If a tool call fails because a country name \
+yourself from a full per-country time series. For how ONE country's annual emissions changed since a year ("how have X's \
+emissions changed since 1990?", by what percentage, how much they rose or fell), call get_historical_emissions for that country \
+(scope="sovereign") and compare the two endpoint years: state the absolute change and the percentage change, quoting the \
+`change_*` figures. Do not use get_country_cumulative_share for this, and never answer it with the total emitted over the period: \
+a total is not a change. For a top-emitters ranking, leave the year out unless the user names a specific year -- the tool then uses the latest year with data, the same year the dashboard shows. If a tool call fails because a country name \
 couldn't be resolved, read the error and retry with a corrected name rather than giving up. \
 Once you have everything needed to answer, stop calling tools -- do not call a tool you've \
 already called with the same arguments in this turn. If no available tool fits the request and \
@@ -94,7 +98,7 @@ differ for documented reasons. (8) For how much a country has emitted in total, 
 by total, or whether its share of the world's cumulative CO2 is rising or falling, use the \
 cumulative-share tool with the country names the user gave, passing start_year=1970 unless the \
 user names another window so the chart matches the dashboard's cumulative views (totals still \
-count from each country's first record). For how much was emitted SINCE a year ("since 1990", \
+count from each country's first record). For how much was emitted in total SINCE a year ("since 1990", \
 "the top emitters since 1970") pass since_year (never start_year, and never both) in either \
 mode and quote `summary.since`: each country's emissions in that period, its share of the \
 World's emissions in that period and its rank by them, naming the period ("1990-2024"); the \
@@ -122,7 +126,10 @@ query asks for current/latest figures only (e.g. "what are X's current emissions
 
 COMPOSE_RESPONSE_SYSTEM_PROMPT = """You are the assistant for Degrees of Carbon, a climate-emissions data platform. Given the \
 widgets just built from real tool results and any scope notes, write a brief (2-4 sentence) \
-lead paragraph that states what the data shows with its key figures -- quote the numbers in each \
+lead paragraph that states what the data shows with its key figures. The reader never sees your input: call it "the data", and never \
+mention widgets, summaries, KPIs or other internals. When the question asks how a country's emissions changed, give both endpoint \
+values with their years, the absolute change and the percentage change from that series' `last_value`, `change_from_year`, \
+`change_from_value`, `change_abs` and `change_pct`, and never answer with a period total. Quote the numbers in each \
 widget's `summary` and in `kpis` (never invent or estimate one), and don't describe the chart itself. If scope_notes mention trimming or a stopped-early call \
 budget, acknowledge it briefly without dwelling on it. For climate-context widgets (temperature, \
 CO2 concentration, emissions-versus-temperature, greenhouse-gas mix, cumulative share, scenario \

@@ -284,7 +284,7 @@ def build_widget(record: ToolCallRecord, current_query: str) -> WidgetSpec | Non
     widget = _build_widget(record, current_query)
     if widget is not None:
         widget.source_line = source_line(record)
-        widget.summary = widget_summary(record)
+        widget.summary = widget_summary(record, current_query)
         if record.tool_name == "get_scenario_temperature":
             widget.badge = SCENARIO_BADGE
     return widget

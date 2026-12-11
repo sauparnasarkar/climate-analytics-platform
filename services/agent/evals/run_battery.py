@@ -86,7 +86,7 @@ CASES = [
     C("dq5", "data_query", "Show the global temperature anomaly over time.", "data_query", {"get_temperature_anomaly"}),
     C("dq6", "data_query", "How has the mix of greenhouse gases changed by decade?", "data_query", {"get_ghg_composition", "get_gas_composition_by_decade"}),
     C("dq7", "data_query", "Compare Germany, Japan and the UK emissions trends.", "data_query", {"get_historical_emissions"}),
-    C("dq8", "data_query", "What is the emissions change since 1990 for Brazil?", "data_query", {"get_emissions_change_summary", "get_historical_emissions"}),
+    C("dq8", "data_query", "What is the emissions change since 1990 for Brazil?", "data_query", {"get_historical_emissions"}),
     C("dq9", "data_query", "Compare scenario projections for the USA and China.", "data_query", {"compare_scenarios_across_countries", "get_scenario_projection"}),
     C("dq10", "data_query", "Which model forecasts Russia's emissions best?", "data_query", {"get_model_comparison", "get_forecast_comparison", "get_forecast"}),
     # root SPEC.md §5.35 E: asked live on 2026-11-10, the answer never named 1.5 °C or 2 °C

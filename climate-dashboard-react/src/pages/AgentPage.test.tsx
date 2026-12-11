@@ -413,7 +413,7 @@ describe('AgentPage description under its heading on a phone', () => {
       </AskThreadProvider>
     </MemoryRouter>
   );
-  const DESCRIPTION = /Answers from emissions data for 1990–2024/;
+  const DESCRIPTION = /Answers from emissions data from 1990 onward/;
 
   it('in the compact shell writes its own copy under the heading, once', () => {
     stubStream({});

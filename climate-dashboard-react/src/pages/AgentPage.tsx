@@ -41,7 +41,7 @@ function FailedAnswer({ query, message, onRetry }: { query: string; message: str
 }
 
 /** Said in the analysis bar on a wide screen and, on a phone, here under the heading. */
-const PURPOSE = "Answers from emissions data for 1990–2024, global temperature and CO₂ records, and the platform's forecasts. Every chart shows its source.";
+const PURPOSE = "Answers from emissions data from 1990 onward, global temperature and CO₂ records, and the platform's forecasts. Every chart shows its source.";
 
 export function AgentPage() {
   // On a phone the analysis bar that carries the description is not on the page, so the page writes it under its own heading (inside the dashboard shell only).
