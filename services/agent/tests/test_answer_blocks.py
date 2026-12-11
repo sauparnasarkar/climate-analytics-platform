@@ -475,6 +475,7 @@ def test_historical_summary_gives_a_lone_series_no_rank_but_ranks_several():
 
 def test_historical_summary_states_the_change_from_the_year_asked_for_else_from_the_first_year():
     rec = _rec("get_historical_emissions", {"gas": "co2", "series": [{"name": "Brazil", "years": [1990, 2005, 2025], "values": [200.0, 400.0, 500.0]}]})
+    assert widget_summary(rec)["unit"] == "Mt CO\u2082"
     row = widget_summary(rec)["series"][0]
     assert (row["change_from_year"], row["change_abs"], row["change_pct"]) == (1990, 300.0, 150.0)
     row = widget_summary(rec, "How much have Brazil's emissions changed since 2005?")["series"][0]

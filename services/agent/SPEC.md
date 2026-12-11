@@ -1257,7 +1257,7 @@ Everything below is **deterministic Python from tool results** — no new LLM ca
 **Widget `summary` (key figures)**
 - Area 2 tools: the tool's own `summary` (unchanged).
 - `get_country_profile`: `{country, year, co2_mt, per_capita_t, yoy_pct, first_year, multiple_of_first_year}`.
-- `get_historical_emissions`: `{gas, series: [{name, first_year, first_value, last_year, last_value, change_from_year, change_from_value, change_abs, change_pct, rank_among_shown}], rank_note}` (the change runs to the latest year from the year a "since YYYY" question names, else from the first year; a one-country change question is answered from this tool, never from a period total; rank by last value among the series shown, with a note saying it is not a world rank; both omitted for a single series; ≤12 series).
+- `get_historical_emissions`: `{gas, unit, series: [{name, first_year, first_value, last_year, last_value, change_from_year, change_from_value, change_abs, change_pct, rank_among_shown}], rank_note}` (the change runs to the latest year from the year a "since YYYY" question names, else from the first year; a one-country change question is answered from this tool, never from a period total; rank by last value among the series shown, with a note saying it is not a world rank; both omitted for a single series; ≤12 series).
 - `get_top_emitters`: `{year, top: [{rank, name, co2}], n_ranked, top_n_share_pct, total_mt}` — the last three need the `get_top_emitters` fields below.
 - Every other tool: none yet at this step; `get_forecast_summary` was added in §15.15 and the forecast, model-comparison, change-summary, gas-by-decade and scenario tools in §15.16.
 

@@ -88,7 +88,7 @@ def _historical_summary(r: dict, query: str = "") -> dict | None:
     # called India "the world's largest annual emitter" off a one-country chart). With several, the key and a note both say so:
     # a plain `rank` was still quoted as a world rank (seen live on qwen3.8-27b: "Germany ... rank 4", "the UK ... rank 5"
     # beside a world top-10, where they are 10th and 18th).
-    out = {"gas": r.get("gas"), "series": rows}
+    out = {"gas": r.get("gas"), "unit": "Mt CO\u2082" if r.get("gas") == "co2" else "Mt CO\u2082e", "series": rows}
     if len(rows) > 1:
         for rank, row in enumerate(sorted(rows, key=lambda x: x["last_value"], reverse=True), start=1):
             row["rank_among_shown"] = rank
