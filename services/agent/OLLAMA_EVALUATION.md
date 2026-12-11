@@ -354,7 +354,13 @@ Studio at `~/ClaudeWorkspace/eval-results/results-qwen4.json`, outside the repo.
 
 "How have X's emissions changed since 1990?" was answered with the total emitted over the period. The prompt now routes a
 one-country change question to `get_historical_emissions`, the widget summary carries the absolute and percentage change,
-and the lead prompt states them. Brazil (`dq8`) and India, in-process through the real graph against the live data, two
+and the lead prompt states them. Only "since YYYY" sets the starting year: "from 2005" and "between 2005 and 2020" are not
+read, and the summary then gives the change over the whole series, labelled with its own years.
+
+The battery's `dq8` now accepts `get_historical_emissions` only (before: that or `get_emissions_change_summary`), so `dq8`
+results and pass counts from this date are not comparable with the earlier runs in this document.
+
+Brazil (`dq8`) and India, in-process through the real graph against the live data, two
 runs each per model:
 
 | Model | Before | After |

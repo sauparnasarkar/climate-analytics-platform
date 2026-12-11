@@ -483,6 +483,15 @@ def test_historical_summary_states_the_change_from_the_year_asked_for_else_from_
     assert widget_summary(rec, "since 1850")["series"][0]["change_from_year"] == 1990
 
 
+def test_historical_change_reads_only_since_other_year_phrases_run_from_the_first_year():
+    # a known limit, not a goal: "from 2005" and "between 2005 and 2020" are not read, so the figures cover the whole series
+    # (and say so in change_from_year and last_year)
+    rec = _rec("get_historical_emissions", {"gas": "co2", "series": [{"name": "Brazil", "years": [1990, 2005, 2020, 2025], "values": [200.0, 400.0, 450.0, 500.0]}]})
+    for question in ("How have Brazil's emissions changed from 2005?", "How did Brazil's emissions change between 2005 and 2020?"):
+        row = widget_summary(rec, question)["series"][0]
+        assert (row["change_from_year"], row["last_year"], row["change_abs"]) == (1990, 2025, 300.0)
+
+
 def test_historical_change_has_no_percentage_from_zero():
     rec = _rec("get_historical_emissions", {"gas": "co2", "series": [{"name": "X", "years": [1990, 2025], "values": [0.0, 5.0]}]})
     assert widget_summary(rec)["series"][0]["change_pct"] is None
