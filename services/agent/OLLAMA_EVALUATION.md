@@ -341,9 +341,10 @@ general-climate 3-8 s, data queries 8-28 s, the slowest case 30.3 s. Nothing app
 **Verdict.** The best local result so far on the 37-case set: accuracy level with the best local models, latency level with
 Sonnet and gpt-oss 20B, and no timeouts. In `ALLOWED_CHOICES` since 2026-12-09 (it replaced Qwen 3.8 27B) and selected
 in the admin panel the same day, so it is the live model. The open concern is the `dq8` tool choice, which repeated on the
-live site on 2026-12-11: both "change since 1990" questions tried (Brazil, India) got the period's cumulative total instead
-of a change. Memory on the Studio with the model loaded (2026-12-11, after five live queries): runner resident size about
-26 GiB, `ollama ps` 30 GB, no swap; gpt-oss 20B's recorded figure is 12 GB. Only `dq1` and `dq8` battery answers were
+live site on 2026-12-11 IST (2026-12-10 CST on the Studio): both "change since 1990" questions tried (Brazil, India) got
+the period's cumulative total instead of a change. Memory on the Studio with the model loaded, same run: `ollama ps` 25 GB
+after the first query and 30 GB after the fifth (it grows with use), against the recorded 12 GB for gpt-oss 20B; runner
+resident size 25.7 to 26.3 GiB; no swap. Only `dq1` and `dq8` battery answers were
 read; a judge pass over all data answers is still to do, and it was not run through the UI battery. Raw results are on the
 Studio at `~/ClaudeWorkspace/eval-results/results-qwen4.json`, outside the repo.
 
