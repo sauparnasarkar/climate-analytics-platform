@@ -24,7 +24,7 @@ design changes here, not just this file.
   Stage 1 was the composed/guarded tool layer (country resolution, trimming); this agent
   inherits those guarantees for free by staying at the MCP layer.
 - **Co-located, unauthenticated localhost connection (`SPEC.md` "Corrections applied" #4).**
-  This agent and `services/mcp-server` run on the same Mac Mini, so the connection is the same
+  This agent and `services/mcp-server` run on the same Mac Studio, so the connection is the same
   B3 trust boundary `services/mcp-server`→`api/` already uses — no Cloudflare Access headers on
   this leg. `MCP_SERVER_URL` env var, default `http://127.0.0.1:8765/mcp`.
 - **`CountryResolutionError` propagation is free.** `MultiServerMCPClient`'s default

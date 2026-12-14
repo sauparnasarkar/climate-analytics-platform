@@ -149,12 +149,12 @@ curl http://127.0.0.1:8081/api/correlation/meta       # sources, licences, basel
 ```
 
 **Tests**: `pytest pipeline/tests` (each stage on small stubbed inputs, plus the refresh job's shell logic) and
-`pytest api/tests` (the API tests build their data by running the real pipeline stages). On the Mac Mini the
+`pytest api/tests` (the API tests build their data by running the real pipeline stages). On the Mac Studio the
 pipeline runs monthly via the refresh job in [`pipeline/ops/`](pipeline/ops/README.md).
 
-### 9. The monthly data refresh (Mac Mini)
+### 9. The monthly data refresh (Mac Studio)
 
-On the Mac Mini a launchd job runs [`pipeline/ops/ghg-data-refresh.sh`](pipeline/ops/ghg-data-refresh.sh) **monthly, on day 10 at
+On the Mac Studio a launchd job runs [`pipeline/ops/ghg-data-refresh.sh`](pipeline/ops/ghg-data-refresh.sh) **monthly, on day 10 at
 03:30** (after NOAA's monthly file and Berkeley Earth's update have landed; label `com.ghgemissions.datarefresh`,
 template in [`deploy/launchd/`](deploy/launchd/README.md), behaviour in [`pipeline/ops/`](pipeline/ops/README.md)). One run, in this order:
 
@@ -170,7 +170,7 @@ template in [`deploy/launchd/`](deploy/launchd/README.md), behaviour in [`pipeli
 6. **Notification** (ntfy) with the outcome: priority `high` if anything was flagged, `urgent` if a notebook or a pipeline
    source failed; the Area 2 deviations (e.g. the Berkeley Earth stale-source alert) are appended.
 
-**Run it on demand** (on the Mac Mini):
+**Run it on demand** (on the Mac Studio):
 
 ```bash
 pipeline/ops/ghg-data-refresh.sh                          # the full job, as scheduled
@@ -182,7 +182,7 @@ launchctl kickstart gui/$(id -u)/com.ghgemissions.datarefresh   # or let launchd
 `data/climate/last_run.json` has every note and deviation of the Area 2 stage; `/api/correlation/meta` shows each output's age and
 a `stale` flag (more than 45 days old). Confirm the restart with `launchctl list | grep ghgemissions.uvicorn` (a new PID).
 
-**Without the Mac Mini** (e.g. a laptop): `./run_notebooks.sh` then `python -m pipeline.run --source all`, as in steps 5 and 8.
+**Without the Mac Studio** (e.g. a laptop): `./run_notebooks.sh` then `python -m pipeline.run --source all`, as in steps 5 and 8.
 
 **Change the schedule or roll back**: edit `Day`/`Hour`/`Minute` in the plist, then
 `launchctl bootout gui/$(id -u)/com.ghgemissions.datarefresh` and
@@ -252,7 +252,7 @@ ghg-trend-analysis-forecasting/
 │   ├── harmonize.py, derive.py, pairing.py  ← the harmonized layer, indicator catalog, series pairing
 │   ├── correlation.py, composition.py, country_share.py  ← regression, gas composition, cumulative shares
 │   ├── ets_baseline.py, step_check.py, scenario_temperature.py  ← scenario baseline, first-year step check, temperature translation
-│   ├── ops/                     ← the monthly refresh job (versioned copies of what runs on the Mac Mini)
+│   ├── ops/                     ← the monthly refresh job (versioned copies of what runs on the Mac Studio)
 │   └── tests/
 ├── data/climate/               ← Area 2 outputs (gitignored): harmonized tables, provenance.json, correlation_*.json|csv, last_run.json
 ├── services/
@@ -277,7 +277,7 @@ Full weekly requirements, deliverables, checkpoints, and pre-read resources are 
 ## Architecture
 
 For how the system is actually built — the data pipeline, the `api`/`climate-dashboard-react`
-internals, and the Mac Mini deploy topology — see [`ARCHITECTURE.md`](ARCHITECTURE.md).
+internals, and the Mac Studio deploy topology — see [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ---
 

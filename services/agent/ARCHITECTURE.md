@@ -5,7 +5,7 @@ architecturally-significant changes (new node, new data flow, new deploy pattern
 history log or a design rationale doc (`SPEC.md`). Read `SPEC.md` first for
 *why*; this is *what exists and how the pieces connect*.
 
-**Status: Step 5 of 5 complete, deployed and running on the Mac Mini.** Sections below marked
+**Status: Step 5 of 5 complete, deployed and running on the Mac Studio.** Sections below marked
 *(planned, Step N)* describe target shape from `SPEC.md`, not yet-built code — kept here rather
 than only in `SPEC.md` so this document stays the single "what actually connects to what"
 reference as later steps land. See "Deploy topology" below for what's live vs. still pending
@@ -92,26 +92,21 @@ Extends the four-boundary model `services/mcp-server/SPEC.md` §8 established:
 | B3 | `services/mcp-server` → `api/` | None — unchanged from Stage 1. |
 | B4 | External MCP clients (Claude Desktop, testers) → `services/mcp-server` | Cloudflare Access, Service Tokens — unchanged from Stage 1; `services/agent` does **not** use this path. |
 
-## Deploy topology (Mac Mini)
+## Deploy topology (Mac Studio)
 
 **Live.** `com.ghgemissions.agent.plist` launchd agent, mirroring
 `com.ghgemissions.mcpserver.plist` — own venv (`/opt/homebrew/bin/python3.14`, not bare
 `python3` — a non-interactive SSH shell's `PATH` resolves to the stale system 3.9.6 otherwise),
-port 8766, own logs under `~/Library/Logs/ghgemissions-agent*.log`, `ANTHROPIC_API_KEY` set via
-the plist's `EnvironmentVariables` (never committed to git — the plist itself lives only on the
-Mac Mini). `MCP_SERVER_URL` is set explicitly to
-`http://127.0.0.1:8765/app-prefix/mcp` — the module-level default
-(`mcp_client.py`'s bare `http://127.0.0.1:8765/mcp`) is a local-dev value only; the real deploy's
-`services/mcp-server` runs with `DEPLOY_BASE_PATH` set, which changes both its real path *and*
-activates `transport_security.allowed_hosts` (`services/mcp-server/SPEC.md` §8.3/§8.4) — the loopback host/port this plist connects on had to be added to that allow-list
-before this connection worked at all, found on the first live dry run, fixed in
-`services/mcp-server` the PR.
+port 8766, own logs under `~/Library/Logs/ghgemissions-agent*.log`, the Anthropic key read by the launch script
+(`deploy/launchd/ghg-agent-launch.sh`) from the file named in `ANTHROPIC_KEY_FILE`, a mode-600 file
+that is never committed. `MCP_SERVER_URL` is `http://127.0.0.1:8765/mcp`. The host and port the
+agent connects on must be in `services/mcp-server`'s `transport_security.allowed_hosts`
+(`services/mcp-server/SPEC.md` §8.3/§8.4). The host moved from a Mac mini to a Mac Studio on
+2026-11-03; dated verification notes from before then refer to the Mac mini.
 
-**Not yet done**: the Cloudflare Tunnel route for the public
-`labs.syena.io/app-prefix/agent` → `localhost:8766` endpoint — dashboard-managed
-(token-file-based tunnel, no local `config.yml`), needs to sit above the existing unanchored
-`/app-prefix` catch-all row, same ordering constraint `services/mcp-server`'s own
-route already established.
+**Public route**: `degreesofcarbon.syena.io/agent` → `localhost:8766`, a path rule on the
+dashboard-managed Cloudflare Tunnel (token-file-based, no local `config.yml`), listed above the
+host's catch-all rule.
 
 ## See also
 
