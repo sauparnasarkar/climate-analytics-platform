@@ -1,6 +1,12 @@
 import pytest
 
-from mcp_server.resolution import CountryLists, CountryResolutionError, resolve_country
+from mcp_server.resolution import (
+    MAX_COUNTRIES,
+    CountryLists,
+    CountryResolutionError,
+    resolve_countries,
+    resolve_country,
+)
 
 LISTS = CountryLists(
     featured=["China", "United States"],
@@ -35,3 +41,18 @@ def test_within_scope_passes():
 def test_unknown_scope_raises_value_error():
     with pytest.raises(ValueError):
         resolve_country("China", LISTS, scope="bogus")
+
+
+def test_a_list_over_the_cap_is_refused_before_any_name_is_resolved():
+    # The names don't exist: getting the count message proves none of them was looked up.
+    with pytest.raises(CountryResolutionError, match="251 entries"):
+        resolve_countries(["Nowhere"] * (MAX_COUNTRIES + 1), LISTS)
+
+
+def test_a_list_at_the_cap_is_accepted():
+    assert resolve_countries(["China"] * MAX_COUNTRIES, LISTS) == ["China"]
+
+
+def test_repeats_collapse_after_resolution_keeping_first_seen_order():
+    names = ["Germany", "United State", "China", "United States", "United states", "Germany"]
+    assert resolve_countries(names, LISTS) == ["Germany", "United States", "China"]

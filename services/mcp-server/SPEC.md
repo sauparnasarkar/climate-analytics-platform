@@ -82,7 +82,7 @@ drop, which is worse for an LLM than for a chart:
    inherits it.
 6. A `countries` list longer than **250** (the API's `MAX_LIST_VALUES`) is refused before any name
    is resolved, and names are de-duplicated **after** resolution, keeping first-seen order, so
-   "USA" and "United States" count once. Also enforced in `resolve_countries` (2026-12-14
+   "United State" and "United States" count once. Also enforced in `resolve_countries` (2026-12-14
    security review).
 
 ### 3.2 Response trimming & `scope_note`

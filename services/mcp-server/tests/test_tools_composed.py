@@ -263,3 +263,22 @@ def test_normalisation_leaves_keys_urls_identifiers_and_non_strings_alone():
     assert out["CO2_key"] == "Total CO₂, 5 MtCO₂e and 1 GtCO₂"  # the KEY is not text, so it keeps its spelling
     assert out["url"] == "https://x.org/CO2_data" and out["id"] == "owid_co2" and out["n"] == 3 and out["none"] is None
     assert out["nested"] == [{"u": "°C per 1,000 GtCO₂"}, "0.45 °C"]
+
+
+async def test_get_forecast_comparison_fetches_each_country_once(api_client):
+    body = await get_forecast_comparison(countries=["China", "Chinaa", "China"])
+    assert [f["country"] for f in body["forecasts"]] == ["China"]
+
+
+async def test_get_forecast_comparison_refuses_an_over_long_list_before_any_forecast_call(api_client, monkeypatch):
+    requested = []
+    real_get = api_client.get
+
+    async def recording_get(path, *args, **kwargs):
+        requested.append(path)
+        return await real_get(path, *args, **kwargs)
+
+    monkeypatch.setattr(api_client, "get", recording_get)
+    with pytest.raises(CountryResolutionError, match="251 entries"):
+        await get_forecast_comparison(countries=["China"] * 251)
+    assert requested == ["/countries"]
