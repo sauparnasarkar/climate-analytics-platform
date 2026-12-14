@@ -80,6 +80,10 @@ drop, which is worse for an LLM than for a chart:
    countries from `/historical/timeseries`, the whole scope pool from `/decade-composition`)
    with no `scope_note`. Enforced once, in `resolve_countries`, so every tool taking `countries`
    inherits it.
+6. A `countries` list longer than **250** (the API's `MAX_LIST_VALUES`) is refused before any name
+   is resolved, and names are de-duplicated **after** resolution, keeping first-seen order, so
+   "USA" and "United States" count once. Also enforced in `resolve_countries` (2026-12-14
+   security review).
 
 ### 3.2 Response trimming & `scope_note`
 When a tool's default (unscoped) query would return more than a handful of rows, cap and
