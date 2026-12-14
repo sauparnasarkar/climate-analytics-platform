@@ -25,6 +25,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from . import settings
 from .access_auth import require_admin_access
+from .body_limit import MaxBodySizeMiddleware
 from .checkpoint_prune import prune_to_latest
 from .graph import _default_checkpointer, build_graph
 from .limits import QueryLimiter, QuerySlot, _env_int, client_key
@@ -261,6 +262,7 @@ app = FastAPI(
     **docs_urls(),
 )
 app.add_middleware(StripDeployPrefixMiddleware)
+app.add_middleware(MaxBodySizeMiddleware)  # before CORS, which stays outermost so a 413 carries its headers
 app.add_middleware(
     CORSMiddleware,
     # Public, same B1/B2 tier as api/ -- dashboard-facing traffic, not the MCP tool-calling

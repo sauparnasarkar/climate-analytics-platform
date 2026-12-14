@@ -49,7 +49,7 @@ conversational-agent project that `services/mcp-server` began.
    - at most 2 queries running per client (`AGENT_MAX_CONCURRENT_PER_CLIENT`) and 300 a day
      (`AGENT_QUERIES_PER_CLIENT_PER_DAY`); 0 turns either off;
    - an IPv6 client is counted by its /64, not by single address;
-   - a request body over 64 KB is refused with 413 before it is read in full.
+   - a request body over 64 KB is refused with 413 before it is read in full (`body_limit.py`).
 
    The Cloudflare rule described above was confirmed when the app lived under `labs.syena.io`. What
    it matches on `degreesofcarbon.syena.io`, and its threshold, have not been re-confirmed; the
