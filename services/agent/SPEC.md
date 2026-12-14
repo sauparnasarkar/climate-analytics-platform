@@ -43,6 +43,17 @@ conversational-agent project that `services/mcp-server` began.
    automatically. The edge rule only stops bursts, so `limits.py` also caps concurrent queries, queries per
    client per hour and queries per day before any LLM work (`AGENT_MAX_CONCURRENT_QUERIES`,
    `AGENT_QUERIES_PER_IP_PER_HOUR`, `AGENT_DAILY_QUERY_BUDGET`).
+
+   **Added by the 2026-12-14 security review** (root `SPEC.md` v86), so that one client cannot use
+   up Ask for everyone:
+   - at most 2 queries running per client (`AGENT_MAX_CONCURRENT_PER_CLIENT`) and 300 a day
+     (`AGENT_QUERIES_PER_CLIENT_PER_DAY`); 0 turns either off;
+   - an IPv6 client is counted by its /64, not by single address;
+   - a request body over 64 KB is refused with 413 before it is read in full.
+
+   The Cloudflare rule described above was confirmed when the app lived under `labs.syena.io`. What
+   it matches on `degreesofcarbon.syena.io`, and its threshold, have not been re-confirmed; the
+   app-layer limits are meant to hold without it.
 6. **LLM test hermeticity.** Every LLM node needs `ChatAnthropic`, which needs
    `ANTHROPIC_API_KEY`. The test suite must pass with no key set (matching
    `services/mcp-server`'s own test suite, which needs no external credentials) — so the graph is
@@ -61,6 +72,12 @@ conversational-agent project that `services/mcp-server` began.
    `test_turn_reset_fields_and_thread_scoped_cache_persist`) before this became load-bearing
    across three steps. Step 3's SSE endpoint mints/holds this `thread_id` per browser session;
    Step 4's frontend carries it across queries in the docked state.
+
+   **Bounded conversations (2026-12-14 security review).** After each turn the saved state is pruned
+   to the latest checkpoint, and a conversation is capped at `AGENT_MAX_TURNS_PER_THREAD` questions
+   (default 20, 0 = off; refused with 409). Rejected: trimming the history sent to the model. It
+   would drop the earlier tool results that follow-up questions reuse (correction #21). Pruning
+   checkpoints and capping turns bound memory without changing what the model sees.
 8. **`agent`/`tools` process a whole batch of parallel tool calls per step, not one at a time.**
    §9's pseudocode shows a single `call`, but this isn't a simplification available to skip:
    Anthropic requires every `tool_use` block in an assistant message to have a matching
