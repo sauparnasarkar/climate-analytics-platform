@@ -39,10 +39,11 @@ class MaxBodySizeMiddleware:
             if message["type"] != "http.request":
                 interrupted = message
                 break
-            body += message.get("body", b"")
-            if len(body) > self.max_bytes:
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > self.max_bytes:  # checked first: ASGI puts no bound on one chunk's size
                 await self._refuse(scope, receive, send)
                 return
+            body += chunk
             more = message.get("more_body", False)
 
         replay = [{"type": "http.request", "body": bytes(body), "more_body": interrupted is not None}]
