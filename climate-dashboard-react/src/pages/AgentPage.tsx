@@ -25,15 +25,15 @@ function PendingAnswer({ query, label, percent }: { query: string; label: string
   );
 }
 
-function FailedAnswer({ query, message, onRetry }: { query: string; message: string; onRetry: () => void }) {
+function FailedAnswer({ query, message, actionLabel, onAction }: { query: string; message: string; actionLabel: string; onAction: () => void }) {
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <QuestionHeading query={query} category={categoryFor(query, [])} id={headingId} />
       <InlineAlert variant="error">{message}</InlineAlert>
       <div>
-        <Button variant="secondary" onClick={onRetry}>
-          Try again
+        <Button variant="secondary" onClick={onAction}>
+          {actionLabel}
         </Button>
       </div>
     </section>
@@ -49,7 +49,7 @@ export function AgentPage() {
   const inChrome = useContext(PageChromeContext) != null;
   const phoneShell = compactShell && inChrome;
   // The conversation lives in AskThreadProvider (above the routes), so it survives navigating away and back.
-  const { answers, pendingQuery, value, setValue, submit, retry, newQuestion, scrollYRef, progress, result, error, loading } = useAskThread();
+  const { answers, pendingQuery, value, setValue, submit, retry, newQuestion, continueInNewThread, scrollYRef, progress, result, error, threadFull, loading } = useAskThread();
   const promptBarRef = useRef<HTMLTextAreaElement>(null);
   const newestRef = useRef<HTMLElement | null>(null);
   const reduceMotion = useReducedMotion();
@@ -128,7 +128,14 @@ export function AgentPage() {
               />
             ))}
             {loading && pendingQuery && <PendingAnswer query={pendingQuery} label={progress?.label ?? 'Thinking…'} percent={progress?.percent ?? 0} />}
-            {error && pendingQuery && !loading && <FailedAnswer query={pendingQuery} message={error} onRetry={handleRetry} />}
+            {error && pendingQuery && !loading && (
+              <FailedAnswer
+                query={pendingQuery}
+                message={error}
+                actionLabel={threadFull ? 'Start a new conversation' : 'Try again'}
+                onAction={threadFull ? continueInNewThread : handleRetry}
+              />
+            )}
           </div>
         </>
       )}

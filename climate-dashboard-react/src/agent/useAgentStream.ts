@@ -9,11 +9,16 @@ import type { AgentProgress, AgentQueryResult, AgentStreamError } from './types'
 // schedule a retry instead, so this module never does that.
 class FatalStreamError extends Error {}
 
+// The agent's 409: this conversation is at its length limit, so sending the same question to it again cannot work.
+export class ThreadFullError extends FatalStreamError {}
+
 export interface UseAgentStreamResult {
   submit: (query: string, threadId: string | null) => void;
   progress: AgentProgress | null;
   result: AgentQueryResult | null;
   error: string | null;
+  /** The error is the conversation's length limit: the way on is a new thread, not a retry. */
+  threadFull: boolean;
   loading: boolean;
   reset: () => void;
 }
@@ -27,6 +32,7 @@ export function useAgentStream(): UseAgentStreamResult {
   const [result, setResult] = useState<AgentQueryResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [threadFull, setThreadFull] = useState(false);
   // Guards against a stale in-flight stream's events landing after a newer submit() call or
   // unmount -- same cancellation-guard discipline as hooks/useAsync.ts's `cancelled` closure.
   const requestIdRef = useRef(0);
@@ -41,6 +47,7 @@ export function useAgentStream(): UseAgentStreamResult {
     setProgress(null);
     setResult(null);
     setError(null);
+    setThreadFull(false);
     setLoading(false);
   }, []);
 
@@ -53,6 +60,7 @@ export function useAgentStream(): UseAgentStreamResult {
     setProgress(null);
     setResult(null);
     setError(null);
+    setThreadFull(false);
     setLoading(true);
 
     const isCurrent = () => requestIdRef.current === requestId;
@@ -66,7 +74,8 @@ export function useAgentStream(): UseAgentStreamResult {
       async onopen(response) {
         if (!response.ok) {
           const body = await response.json().catch(() => ({ detail: response.statusText }));
-          throw new FatalStreamError(body.detail ?? response.statusText);
+          const ErrorType = response.status === 409 ? ThreadFullError : FatalStreamError;
+          throw new ErrorType(body.detail ?? response.statusText);
         }
       },
       onmessage(ev) {
@@ -95,7 +104,10 @@ export function useAgentStream(): UseAgentStreamResult {
         // for every other error path in this call) is what stops it -- this hook always wants
         // exactly one attempt per submit(), matching services/agent's own non-idempotent query
         // semantics (a retried POST could double a real MCP tool call).
-        if (isCurrent()) setError(err instanceof Error ? err.message : 'Connection to the agent failed.');
+        if (isCurrent()) {
+          setError(err instanceof Error ? err.message : 'Connection to the agent failed.');
+          setThreadFull(err instanceof ThreadFullError);
+        }
         throw err instanceof Error ? err : new FatalStreamError(String(err));
       },
     }).catch(() => {
@@ -107,5 +119,5 @@ export function useAgentStream(): UseAgentStreamResult {
 
   useEffect(() => () => abortControllerRef.current?.abort(), []);
 
-  return { submit, progress, result, error, loading, reset };
+  return { submit, progress, result, error, threadFull, loading, reset };
 }

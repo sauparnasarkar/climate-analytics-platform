@@ -11,7 +11,7 @@ import type { AgentQueryResult } from './types';
  * In memory only -- a browser reload starts a fresh thread.
  */
 export function AskThreadProvider({ children }: { children: ReactNode }) {
-  const { submit: streamSubmit, progress, result, error, loading, reset } = useAgentStream();
+  const { submit: streamSubmit, progress, result, error, threadFull, loading, reset } = useAgentStream();
   const [value, setValue] = useState('');
   const [answers, setAnswers] = useState<AnswerEntry[]>([]);
   const [pendingQuery, setPendingQuery] = useState<string | null>(null);
@@ -61,9 +61,16 @@ export function AskThreadProvider({ children }: { children: ReactNode }) {
     setValue('');
   }, [reset]);
 
+  const continueInNewThread = useCallback(() => {
+    const query = pendingQuery; // newQuestion() clears it
+    if (!query) return;
+    newQuestion();
+    submit(query);
+  }, [pendingQuery, newQuestion, submit]);
+
   const thread = useMemo<AskThread>(
-    () => ({ answers, pendingQuery, value, setValue, submit, retry, newQuestion, scrollYRef, progress, result, error, loading }),
-    [answers, pendingQuery, value, submit, retry, newQuestion, progress, result, error, loading],
+    () => ({ answers, pendingQuery, value, setValue, submit, retry, newQuestion, continueInNewThread, scrollYRef, progress, result, error, threadFull, loading }),
+    [answers, pendingQuery, value, submit, retry, newQuestion, continueInNewThread, progress, result, error, threadFull, loading],
   );
   return <AskThreadContext.Provider value={thread}>{children}</AskThreadContext.Provider>;
 }
