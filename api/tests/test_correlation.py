@@ -277,7 +277,28 @@ def test_meta_reports_each_output_as_available_missing_or_unavailable(api, clima
 
 def test_meta_summarises_the_last_pipeline_run_without_dumping_deviation_text(api):
     lr = api.get("/api/correlation/meta").json()["pipeline_last_run"]
-    assert lr["finished_at"] == "2026-10-02T00:01:00+00:00" and lr["sources"] == {"harmonize": {"records": {"harmonized_global": 10}, "deviations": 2}} and lr["failures"] == {"x": "boom"}
+    assert lr["finished_at"] == "2026-10-02T00:01:00+00:00" and lr["sources"] == {"harmonize": {"records": {"harmonized_global": 10}, "deviations": 2}} and lr["failures"] == {"x": "The last refresh of this source failed."}
+
+
+@pytest.mark.parametrize("name, url", [
+    ("indicator_catalog.json", "/api/correlation/meta"),
+    ("provenance.json", "/api/correlation/meta"),
+])
+def test_an_unreadable_climate_file_is_a_503_without_paths_or_exception_text(api, climate, caplog, name, url):
+    (climate / name).write_text("{not json")
+    cl.clear_caches()
+    r = api.get(url)
+    assert r.status_code == 503 and r.json()["detail"] == f"{name} could not be read"
+    assert "Expecting" in caplog.text  # the cause is still logged, server-side
+
+
+def test_a_path_in_the_read_error_does_not_reach_the_response(api, climate):
+    (climate / "provenance.json").unlink()
+    (climate / "provenance.json").mkdir()  # opening it raises IsADirectoryError, whose text is the full path
+    cl.clear_caches()
+    r = api.get("/api/correlation/meta")
+    assert r.status_code == 503 and r.json()["detail"] == "provenance.json could not be read"
+    assert str(climate) not in r.text
 
 
 def test_meta_tolerates_a_missing_or_malformed_last_run(api, climate):
