@@ -12,7 +12,13 @@ from agent.limits import QueryLimiter, client_key
 
 @pytest.fixture(autouse=True)
 def _limits_env(monkeypatch):
-    for name in ("AGENT_MAX_CONCURRENT_QUERIES", "AGENT_QUERIES_PER_IP_PER_HOUR", "AGENT_DAILY_QUERY_BUDGET"):
+    for name in (
+        "AGENT_MAX_CONCURRENT_QUERIES",
+        "AGENT_QUERIES_PER_IP_PER_HOUR",
+        "AGENT_DAILY_QUERY_BUDGET",
+        "AGENT_MAX_CONCURRENT_PER_CLIENT",
+        "AGENT_QUERIES_PER_CLIENT_PER_DAY",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -140,3 +146,116 @@ def test_a_malformed_thread_id_is_refused_without_using_up_any_allowance(monkeyp
         assert limiter._day_count == 0 and not limiter._per_client and limiter._in_flight == 0
     finally:
         server.app.dependency_overrides.clear()
+
+
+def _counters(limiter):
+    return (
+        limiter._in_flight,
+        dict(limiter._in_flight_per_client),
+        limiter._day_count,
+        dict(limiter._day_count_per_client),
+        {client: list(window) for client, window in limiter._per_client.items() if window},
+    )
+
+
+def test_one_client_holds_at_most_two_running_queries():
+    limiter = QueryLimiter()
+    first = limiter.acquire("a")
+    limiter.acquire("a")
+    with pytest.raises(HTTPException) as exc:
+        limiter.acquire("a")
+    assert exc.value.status_code == 429 and exc.value.headers["Retry-After"] == "10"
+    assert "already have questions" in exc.value.detail
+    limiter.acquire("b")  # another client is unaffected
+    first.release()
+    limiter.acquire("a")
+
+
+def test_releasing_twice_frees_one_slot_in_both_counts():
+    limiter = QueryLimiter()
+    first = limiter.acquire("a")
+    second = limiter.acquire("a")
+    first.release()
+    first.release()
+    assert limiter._in_flight == 1 and limiter._in_flight_per_client == {"a": 1}
+    second.release()
+    assert limiter._in_flight == 0 and limiter._in_flight_per_client == {}
+
+
+def test_per_client_day_allowance_is_per_client_and_resets_at_the_utc_day(monkeypatch):
+    monkeypatch.setenv("AGENT_QUERIES_PER_IP_PER_HOUR", "0")
+    limiter = QueryLimiter()
+    for _ in range(limits.DEFAULT_PER_CLIENT_PER_DAY):
+        limiter.acquire("a", today="2026-12-14").release()
+    with pytest.raises(HTTPException) as exc:
+        limiter.acquire("a", today="2026-12-14")
+    assert exc.value.status_code == 429 and "tomorrow" in exc.value.detail
+    limiter.acquire("b", today="2026-12-14").release()
+    limiter.acquire("a", today="2026-12-15").release()
+
+
+@pytest.mark.parametrize("name", ["AGENT_MAX_CONCURRENT_PER_CLIENT", "AGENT_QUERIES_PER_CLIENT_PER_DAY"])
+def test_zero_turns_a_per_client_limit_off(monkeypatch, name):
+    monkeypatch.setenv("AGENT_MAX_CONCURRENT_QUERIES", "0")
+    monkeypatch.setenv("AGENT_QUERIES_PER_IP_PER_HOUR", "0")
+    monkeypatch.setenv("AGENT_MAX_CONCURRENT_PER_CLIENT", "1")
+    monkeypatch.setenv("AGENT_QUERIES_PER_CLIENT_PER_DAY", "1")
+    monkeypatch.setenv(name, "0")
+    limiter = QueryLimiter()
+    slot = limiter.acquire("a")
+    if name == "AGENT_MAX_CONCURRENT_PER_CLIENT":
+        slot.release()  # leaves only the day limit in force
+        with pytest.raises(HTTPException) as exc:
+            limiter.acquire("a")
+        assert "today" in exc.value.detail
+    else:
+        with pytest.raises(HTTPException) as exc:
+            limiter.acquire("a")
+        assert "already have questions" in exc.value.detail
+        assert limiter._day_count_per_client == {}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "AGENT_DAILY_QUERY_BUDGET",
+        "AGENT_MAX_CONCURRENT_QUERIES",
+        "AGENT_MAX_CONCURRENT_PER_CLIENT",
+        "AGENT_QUERIES_PER_IP_PER_HOUR",
+        "AGENT_QUERIES_PER_CLIENT_PER_DAY",
+    ],
+)
+def test_a_refusal_at_any_stage_leaves_every_counter_unchanged(monkeypatch, name):
+    monkeypatch.setenv(name, "1")
+    limiter = QueryLimiter()
+    limiter.acquire("a", now=0, today="2026-12-14")  # still running
+    before = _counters(limiter)
+    with pytest.raises(HTTPException):
+        limiter.acquire("a", now=1, today="2026-12-14")
+    assert _counters(limiter) == before
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "same"),
+    [
+        ("2001:db8:1:2::1", "2001:db8:1:2:ffff:ffff:ffff:ffff", True),
+        ("2001:db8:1:2::1", "2001:0DB8:0001:0002:0000:0000:0000:0009", True),
+        ("2001:db8:1:2::1", "2001:db8:1:3::1", False),
+        ("203.0.113.9", "203.0.113.10", False),
+        ("::ffff:203.0.113.9", "203.0.113.9", True),
+        ("::ffff:203.0.113.9", "::ffff:203.0.113.10", False),
+    ],
+)
+def test_ipv6_clients_are_grouped_by_their_64(first, second, same):
+    def key(address):
+        return client_key(type("R", (), {"headers": {"cf-connecting-ip": address}, "client": None})())
+
+    assert (key(first) == key(second)) is same
+
+
+def test_ipv4_and_unparsable_addresses_are_kept_as_they_are():
+    def key(address):
+        return client_key(type("R", (), {"headers": {"cf-connecting-ip": address}, "client": None})())
+
+    assert key("203.0.113.9") == "203.0.113.9"
+    assert key("not an address") == "not an address"
