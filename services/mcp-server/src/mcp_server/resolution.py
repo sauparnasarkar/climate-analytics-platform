@@ -46,6 +46,15 @@ class CountryLists:
             raise ValueError(f"Unknown scope '{scope}'") from None
 
 
+def check_country_count(names: list[str]) -> None:
+    """Refuse an over-long `countries` list before any name in it is resolved."""
+    if len(names) > MAX_COUNTRIES:
+        raise CountryResolutionError(
+            f"`countries` has {len(names)} entries; the most allowed is {MAX_COUNTRIES}. "
+            "Name fewer countries, or omit the argument."
+        )
+
+
 def resolve_countries(names: list[str], lists: CountryLists, scope: str | None = None) -> list[str]:
     """resolve_country applied to each item of an explicit countries list. The wrapped API
     silently drops any country outside its scoped pool (e.g. a real, out-of-scope country
@@ -67,11 +76,7 @@ def resolve_countries(names: list[str], lists: CountryLists, scope: str | None =
             "`countries` is an empty list. Omit the argument to use a scope's default pool, "
             "or name at least one country."
         )
-    if len(names) > MAX_COUNTRIES:
-        raise CountryResolutionError(
-            f"`countries` has {len(names)} entries; the most allowed is {MAX_COUNTRIES}. "
-            "Name fewer countries, or omit the argument to use a scope's default pool."
-        )
+    check_country_count(names)
     return list(dict.fromkeys(resolve_country(name, lists, scope=scope) for name in names))
 
 

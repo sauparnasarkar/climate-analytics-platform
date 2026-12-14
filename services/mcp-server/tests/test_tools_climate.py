@@ -368,3 +368,9 @@ async def test_ar6_comparison_only_on_the_preindustrial_owid_fits(climate_client
 async def test_share_empty_countries_list_is_rejected_not_treated_as_a_ranking(climate_client):
     with pytest.raises(ValueError, match="empty list"):
         await get_country_cumulative_share(countries=[])
+
+
+@pytest.mark.parametrize("since_year", [None, 2000])
+async def test_share_refuses_an_over_long_country_list(climate_client, since_year):
+    with pytest.raises(CountryResolutionError, match="251 entries"):
+        await get_country_cumulative_share(countries=["Nowhere"] * 251, since_year=since_year)

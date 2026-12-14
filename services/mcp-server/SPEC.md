@@ -82,8 +82,8 @@ drop, which is worse for an LLM than for a chart:
    inherits it.
 6. A `countries` list longer than **250** (the API's `MAX_LIST_VALUES`) is refused before any name
    is resolved, and names are de-duplicated **after** resolution, keeping first-seen order, so
-   "United State" and "United States" count once. Also enforced in `resolve_countries` (2026-12-14
-   security review).
+   "United State" and "United States" count once. Enforced in `resolve_countries`; the cap also applies to `resolve_share_countries`, the
+   country-share tool's own resolver (2026-12-14 security review).
 
 ### 3.2 Response trimming & `scope_note`
 When a tool's default (unscoped) query would return more than a handful of rows, cap and
