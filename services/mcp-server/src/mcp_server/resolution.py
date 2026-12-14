@@ -20,6 +20,10 @@ from .client import get_client
 # Below this, the same best match is surfaced only as a suggestion inside the error message.
 AUTO_RESOLVE_THRESHOLD = 90
 
+# Longest `countries` list accepted, mirroring api/params.py's MAX_LIST_VALUES. Bounds the fuzzy
+# matching here and the one-request-per-country fan-out in get_forecast_comparison.
+MAX_COUNTRIES = 250
+
 
 class CountryResolutionError(Exception):
     """Raised when a country argument can't be confidently resolved, or resolves to a real
@@ -42,6 +46,15 @@ class CountryLists:
             raise ValueError(f"Unknown scope '{scope}'") from None
 
 
+def check_country_count(names: list[str]) -> None:
+    """Refuse an over-long `countries` list before any name in it is resolved."""
+    if len(names) > MAX_COUNTRIES:
+        raise CountryResolutionError(
+            f"`countries` has {len(names)} entries; the most allowed is {MAX_COUNTRIES}. "
+            "Name fewer countries, or omit the argument."
+        )
+
+
 def resolve_countries(names: list[str], lists: CountryLists, scope: str | None = None) -> list[str]:
     """resolve_country applied to each item of an explicit countries list. The wrapped API
     silently drops any country outside its scoped pool (e.g. a real, out-of-scope country
@@ -53,13 +66,18 @@ def resolve_countries(names: list[str], lists: CountryLists, scope: str | None =
     `countries` as "not given" and substitutes its own default pool (5 featured countries on
     /historical/timeseries, the whole scope pool on /decade-composition), so passing it through
     would return confident, unrequested data -- and with no scope_note on the explicit-list path.
-    Omitting the argument is how a caller asks for a scope pool."""
+    Omitting the argument is how a caller asks for a scope pool.
+
+    A list longer than MAX_COUNTRIES is refused before any name is resolved, and the result
+    is de-duplicated after resolution in first-seen order, so "United State" and "United States"
+    count once (SPEC.md §3.1 case 6)."""
     if not names:
         raise CountryResolutionError(
             "`countries` is an empty list. Omit the argument to use a scope's default pool, "
             "or name at least one country."
         )
-    return [resolve_country(name, lists, scope=scope) for name in names]
+    check_country_count(names)
+    return list(dict.fromkeys(resolve_country(name, lists, scope=scope) for name in names))
 
 
 async def fetch_country_lists() -> CountryLists:
