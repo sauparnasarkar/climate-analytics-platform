@@ -227,6 +227,9 @@ def _output_status(name: str) -> dict:
     return {"status": "available", "generated_at": gen, "age_days": None if age is None else round(age, 2), "stale": None if age is None else age > STALE_AFTER_DAYS, "reason": None}
 
 
+FAILURE_TEXT = "The last refresh of this source failed."
+
+
 def _last_run() -> dict | None:
     import json
     import os
@@ -243,7 +246,8 @@ def _last_run() -> dict | None:
     srcs = doc.get("sources") if isinstance(doc.get("sources"), dict) else {}
     return {"started_at": doc.get("started_at"), "finished_at": doc.get("finished_at"),
             "sources": {k: {"records": v.get("records"), "deviations": len(v.get("deviations") or [])} for k, v in srcs.items() if isinstance(v, dict)},
-            "failures": doc.get("failures") if isinstance(doc.get("failures"), dict) else {}}
+            # Stage names only: the stored text is the pipeline's exception message, which can name paths and URLs.
+            "failures": {k: FAILURE_TEXT for k in doc["failures"]} if isinstance(doc.get("failures"), dict) else {}}
 
 
 @router.get("/meta", response_model=CorrelationMetaResponse)
