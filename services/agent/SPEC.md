@@ -78,6 +78,10 @@ conversational-agent project that `services/mcp-server` began.
    (default 20, 0 = off; refused with 409). Rejected: trimming the history sent to the model. It
    would drop the earlier tool results that follow-up questions reuse (correction #21). Pruning
    checkpoints and capping turns bound memory without changing what the model sees.
+   The pruning is our own (`checkpoint_prune.py`): in the pinned `langgraph-checkpoint` 4.3.0
+   `InMemorySaver.prune`/`aprune` are unimplemented base methods. It reads the saver's `storage`,
+   `writes` and `blobs` tables directly, so re-check it when that pin moves. It is skipped while
+   another query is running on the same thread.
 8. **`agent`/`tools` process a whole batch of parallel tool calls per step, not one at a time.**
    §9's pseudocode shows a single `call`, but this isn't a simplification available to skip:
    Anthropic requires every `tool_use` block in an assistant message to have a matching

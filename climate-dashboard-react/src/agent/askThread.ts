@@ -17,12 +17,15 @@ export interface AskThread {
   submit: (query: string) => void;
   retry: () => void;
   newQuestion: () => void;
+  /** Starts a new thread and asks the question that the full one refused. */
+  continueInNewThread: () => void;
   /** The window scroll position when the Ask page was last left, restored when it is opened again. */
   scrollYRef: { current: number };
   progress: UseAgentStreamResult['progress'];
   /** The stream's current result: identity-compared by the page to know which answer is the live one. */
   result: UseAgentStreamResult['result'];
   error: UseAgentStreamResult['error'];
+  threadFull: UseAgentStreamResult['threadFull'];
   loading: UseAgentStreamResult['loading'];
 }
 

@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useAgentStream } from './useAgentStream';
+import { ThreadFullError, useAgentStream } from './useAgentStream';
 
 // fetchEventSource drives its callbacks itself over real network I/O -- these tests capture the
 // options object each call passes and drive onopen/onmessage/onerror by hand, the same way
@@ -87,6 +87,25 @@ describe('useAgentStream', () => {
     await expect(options.onopen({ ok: false, status: 503, statusText: 'Service Unavailable', json: () => Promise.resolve({ detail: 'busy' }) })).rejects.toThrow(
       'busy',
     );
+  });
+
+  it('surfaces a 409 as ThreadFullError and flags the thread as full, and a new submit clears the flag', async () => {
+    fetchEventSourceMock.mockReturnValue(new Promise(() => {}));
+    const { result } = renderHook(() => useAgentStream());
+    act(() => result.current.submit('q', 't1'));
+    const options = lastCallOptions();
+
+    const response = { ok: false, status: 409, statusText: 'Conflict', json: () => Promise.resolve({ detail: 'at its length limit' }) };
+    const error = await options.onopen(response).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ThreadFullError);
+    act(() => {
+      expect(() => options.onerror(error)).toThrow('at its length limit');
+    });
+    expect(result.current.threadFull).toBe(true);
+    expect(result.current.error).toBe('at its length limit');
+
+    act(() => result.current.submit('q', null));
+    expect(result.current.threadFull).toBe(false);
   });
 
   it('a stale in-flight stream cannot clobber a newer submit()', () => {

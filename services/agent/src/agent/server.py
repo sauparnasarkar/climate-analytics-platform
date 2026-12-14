@@ -25,8 +25,9 @@ from sse_starlette.sse import EventSourceResponse
 
 from . import settings
 from .access_auth import require_admin_access
+from .checkpoint_prune import prune_to_latest
 from .graph import _default_checkpointer, build_graph
-from .limits import QueryLimiter, QuerySlot, client_key
+from .limits import QueryLimiter, QuerySlot, _env_int, client_key
 from .llm import get_llm
 from .mcp_client import get_mcp_tools
 from .tracing import configure_logging, new_trace_id, trace_id_var
@@ -46,6 +47,10 @@ QUERY_STREAM_ERROR_MESSAGE = "Something went wrong while processing your query. 
 MAX_LIVE_THREADS = 1000  # SPEC.md §5's client-supplied thread_id keys server memory (MemorySaver never evicts on its own).
 # At the cap the least recently used thread is evicted, history and all -- refusing new threads instead would let
 # 1,000 throwaway ids block every new conversation until a restart.
+# Questions one conversation may hold (AGENT_MAX_TURNS_PER_THREAD, 0 = off). With the saved state pruned to the latest
+# checkpoint after each turn, this bounds a thread's memory.
+DEFAULT_MAX_TURNS_PER_THREAD = 20
+THREAD_FULL_MESSAGE = "This conversation has reached its length limit -- start a new question to keep going."
 PROGRESS_PERCENT_STEP = 15
 PROGRESS_PERCENT_CAP = 90  # SPEC.md §5: capped until finalize completes, then jumps to 100
 
@@ -84,10 +89,30 @@ class StripDeployPrefixMiddleware:
 
 
 _live_thread_ids: OrderedDict[str, None] = OrderedDict()  # least recently used first
+_thread_turns: dict[str, int] = {}  # admitted queries per live thread
+_thread_running: dict[str, int] = {}  # queries streaming now, per thread: pruning waits until one is alone
 _query_limiter = QueryLimiter()
 
 
+def max_turns_per_thread() -> int:
+    return _env_int("AGENT_MAX_TURNS_PER_THREAD", DEFAULT_MAX_TURNS_PER_THREAD)
+
+
+def _prune_thread(graph: CompiledStateGraph, thread_id: str) -> None:
+    """Drops a thread's older checkpoints. Skipped while another query is running on the thread, since that run's next
+    checkpoint can still refer to them; the last one to finish does it. A failure must never turn a good answer into an
+    error, so it is only logged."""
+    if _thread_running.get(thread_id, 0) > 1:
+        return
+    try:
+        if getattr(graph, "checkpointer", None) is not None:
+            prune_to_latest(graph.checkpointer, thread_id)
+    except Exception:
+        logger.exception("could not prune saved state for a thread")
+
+
 def _evict_thread(thread_id: str) -> None:
+    _thread_turns.pop(thread_id, None)
     checkpointer = getattr(app.state, "checkpointer", None)
     if checkpointer is not None:
         checkpointer.delete_thread(thread_id)
@@ -310,6 +335,7 @@ async def stream_query(graph: CompiledStateGraph, query: str, thread_id: str, tr
     config = {"configurable": {"thread_id": thread_id}}
     seen_tool_call_count = 0
     event_count = 0
+    _thread_running[thread_id] = _thread_running.get(thread_id, 0) + 1
 
     try:
         async for update in graph.astream({"current_query": query}, config=config, stream_mode="updates"):
@@ -355,6 +381,11 @@ async def stream_query(graph: CompiledStateGraph, query: str, thread_id: str, tr
         logger.exception("stream_query failed mid-stream")
         yield {"event": "error", "data": json.dumps({"message": QUERY_STREAM_ERROR_MESSAGE, "trace_id": trace_id})}
     finally:
+        # Here, not after the result: a failed or abandoned turn leaves checkpoints behind too.
+        _prune_thread(graph, thread_id)
+        _thread_running[thread_id] -= 1
+        if not _thread_running[thread_id]:
+            del _thread_running[thread_id]
         logger.info("query complete status=%s total_elapsed=%.3fs", status, time.monotonic() - start)
         trace_id_var.reset(token)
         if slot is not None:
@@ -376,11 +407,15 @@ async def query(body: QueryRequest, request: Request, graph: CompiledStateGraph 
     # stream's own `finally`, and again (idempotently) by the response's background task in case the client disconnects
     # before the stream ever starts.
     _check_thread_id_format(body.thread_id)  # a malformed id is refused before it can use up any allowance
+    cap = max_turns_per_thread()
+    if cap and body.thread_id is not None and _thread_turns.get(body.thread_id, 0) >= cap:
+        raise HTTPException(status_code=409, detail=THREAD_FULL_MESSAGE)  # before admission: costs no allowance
     slot = _query_limiter.acquire(client_key(request))
     try:
         thread_id = _validate_and_register_thread_id(body.thread_id)
     except BaseException:
         slot.release()
         raise
+    _thread_turns[thread_id] = _thread_turns.get(thread_id, 0) + 1
     trace_id = new_trace_id()  # per-query, distinct from thread_id (which spans a whole conversation)
     return EventSourceResponse(stream_query(graph, body.query, thread_id, trace_id, slot), background=BackgroundTask(slot.release))

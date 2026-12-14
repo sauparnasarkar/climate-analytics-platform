@@ -41,6 +41,7 @@ function stubStream(overrides: Partial<ReturnType<typeof useAgentStream>>) {
     progress: null,
     result: null,
     error: null,
+    threadFull: false,
     loading: false,
     reset: vi.fn(),
     ...overrides,
@@ -53,6 +54,7 @@ function mutableStream(overrides: Partial<ReturnType<typeof useAgentStream>> = {
     progress: null,
     result: null,
     error: null,
+    threadFull: false,
     loading: false,
     reset: vi.fn(),
     ...overrides,
@@ -171,6 +173,34 @@ describe('AgentPage', () => {
     expect(stream.reset).toHaveBeenCalled();
     rerender(page());
     expect(screen.getByRole('heading', { name: 'Ask about emissions and climate outcomes' })).toBeInTheDocument();
+  });
+
+  it('offers a new conversation when the thread is full, and asks the refused question there', async () => {
+    const stream = mutableStream();
+    vi.mocked(stream.reset).mockImplementation(() => {
+      stream.result = null;
+      stream.error = null;
+      stream.threadFull = false;
+    });
+    const user = userEvent.setup();
+    const { rerender } = renderPage();
+    await user.type(screen.getByLabelText('Ask about climate emissions'), 'First question{Enter}');
+    stream.result = resultOf({ thread_id: 't1', widgets: [METHOD_WIDGET] });
+    rerender(page());
+    await user.type(screen.getByLabelText('Ask about climate emissions'), 'One too many{Enter}');
+    expect(stream.submit).toHaveBeenLastCalledWith('One too many', 't1');
+    stream.error = 'This conversation has reached its length limit -- start a new question to keep going.';
+    stream.threadFull = true;
+    rerender(page());
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Start a new conversation' }));
+    rerender(page());
+
+    expect(stream.reset).toHaveBeenCalled();
+    expect(stream.submit).toHaveBeenLastCalledWith('One too many', null);
+    expect(screen.queryByRole('heading', { level: 2, name: 'First question' })).toBeNull();
+    expect(screen.getByLabelText('Ask about climate emissions')).toHaveValue('');
   });
 
   it('renders deep links as in-app links carrying the route as given', async () => {
