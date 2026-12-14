@@ -59,7 +59,7 @@ Cache invalidation is "restart the process" (a deploy, or the monthly refresh be
 is no explicit invalidation path.
 
 **Monthly automated refresh** (`pipeline/ops/ghg-data-refresh.sh`, `com.ghgemissions.datarefresh`
-launchd agent, **the 10th of each month 03:30** local on the Mac Mini): re-downloads `owid-co2-data.csv` (URL read from `notebook/constants.py`) and
+launchd agent, **the 10th of each month 03:30** local on the Mac Studio): re-downloads `owid-co2-data.csv` (URL read from `notebook/constants.py`) and
 re-runs the full notebook pipeline non-interactively (`jupyter nbconvert --execute`
 writing the executed copies to `data/notebook-runs/`, stopping at the first failure), validating the new download against the previous
 backup inside `week1_eda.ipynb` (hard-fail / soft-flag thresholds, see `SPEC.md` §6.1) and
@@ -291,7 +291,9 @@ Access-gated `/admin` fetch) and `https://cloudflareinsights.com`.
 
 ## 6. Deploy topology
 
-Everything runs on a single Mac Mini, exposed publicly via Cloudflare Tunnel — no cloud
+The host moved from a Mac mini to a Mac Studio on 2026-11-03; dated verification notes from before then refer to the Mac mini.
+
+Everything runs on a single Mac Studio, exposed publicly via Cloudflare Tunnel — no cloud
 hosting. Five `launchd` agents plus the tunnel (`~/Library/LaunchAgents/com.ghgemissions.*.plist`, templates in
 `deploy/launchd/`):
 
@@ -342,15 +344,15 @@ to the rest of the system.
 **Data flow**: HTTP client of `api/`, same interface any consumer uses (no shared-library
 import, no privileged access path) — `API_BASE_URL` env var, must include the `/api` prefix.
 Independently versioned/deployable from `api/` (own `pyproject.toml`), though in practice both
-still ship from the same repo and the same Mac Mini would host both if this were deployed.
+still ship from the same repo and the same Mac Studio would host both if this were deployed.
 
 **Deployed and publicly live**, gated at the edge. The `mcpserver` `launchd` agent (§6) is
-running on the Mac Mini; `degreesofcarbon.syena.io/mcp` is a published Cloudflare
+running on the Mac Studio; `degreesofcarbon.syena.io/mcp` is a published Cloudflare
 Access application with a Service Auth policy (not login-based) and named, individually
 revocable Service Tokens per client — `SPEC.md` §8, settled and shipped 2026-08-13. Verified
 from outside the Mac Mini: the public endpoint returns `403` with no credentials or a wrong
 Service Token, confirming Access enforces before a request ever reaches this machine. Client
-consumers reaching in from **outside** the Mac Mini (Claude Desktop's remote-MCP config, any
+consumers reaching in from **outside** the Mac Studio (Claude Desktop's remote-MCP config, any
 future external tester) need `CF-Access-Client-Id`/`CF-Access-Client-Secret` headers wired in on
 their side — `services/mcp-server/SPEC.md` §8.4 tracks that. The Stage 2 LangGraph agent
 (§9) turned out **not** to be one of these clients — see §9 for why. A Dockerfile and CI job
@@ -392,7 +394,7 @@ the rest of the system.
 `MultiServerMCPClient`), not a raw HTTP client of `api/` — inherits `services/mcp-server`'s
 country-resolution guard and response trimming for free by staying at the MCP layer.
 
-**Trust boundary — co-located B3, not B4.** Deployed on the same Mac Mini as
+**Trust boundary — co-located B3, not B4.** Deployed on the same Mac Studio as
 `services/mcp-server`, so it reaches it over `127.0.0.1:8765` unauthenticated — the same B3
 boundary `services/mcp-server`→`api/` already uses, not the Cloudflare-Access-gated B4 path §7
 describes for *external* clients. A co-located agent never leaves the machine. Its own public
@@ -403,7 +405,7 @@ app-layer code, since every request there also costs a real Anthropic API call.
 
 **Status**: Steps 1–5 of 5 (backend scaffold + MCP client, LangGraph graph core, SSE streaming,
 `climate-dashboard-react/`'s `/ask` nav item, security review) shipped, and deployed/running on
-the Mac Mini (`com.ghgemissions.agent`, port 8766) — verified live end-to-end (real MCP tool
+the Mac Studio (`com.ghgemissions.agent`, port 8766) — verified live end-to-end (real MCP tool
 call, real LLM response) 2026-08-14. The public route is live at
 `degreesofcarbon.syena.io/agent` (verified end-to-end through it 2026-09-29, then on the old host name) — see
 `services/agent/SPEC.md` for its design.

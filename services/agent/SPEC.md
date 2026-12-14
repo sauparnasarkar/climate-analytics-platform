@@ -30,7 +30,7 @@ conversational-agent project that `services/mcp-server` began.
    (`interactive`, `secondary`, `size`, `disabled`, `fullHeight` + spread `HTMLAttributes`).
    §4's starter-prompt grid and §6's opinion-guardrail suggested reframes both need a small local
    composition (`StarterPromptTile`) built from `Tile` + text + an icon — not a pre-built variant.
-4. **Trust boundary: co-located B3, not B4.** `services/agent` is deployed on the same Mac Mini
+4. **Trust boundary: co-located B3, not B4.** `services/agent` is deployed on the same Mac Studio
    as `services/mcp-server` (not an external client), so it reaches `services/mcp-server` over
    `127.0.0.1:8765` unauthenticated — the same B3 boundary `services/mcp-server`→`api/` already
    uses — rather than the Cloudflare-Access-gated public URL + Service Token originally sketched

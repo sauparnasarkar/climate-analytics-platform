@@ -1,6 +1,6 @@
 # `deploy/launchd/`: running the platform as launchd jobs
 
-Templates for the jobs that run the platform on a Mac (the production host is a Mac Mini): the API, the MCP server, the
+Templates for the jobs that run the platform on a Mac (the production host is a Mac Studio): the API, the MCP server, the
 agent, the front end, the Cloudflare tunnel, and the monthly data refresh. Nothing here is installed by cloning or merging.
 Every value that is specific to a machine or secret is a placeholder; `render.sh` fills them in.
 

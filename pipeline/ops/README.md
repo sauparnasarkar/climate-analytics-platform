@@ -1,6 +1,6 @@
 # `pipeline/ops/`: the refresh job
 
-`ghg-data-refresh.sh` is the monthly data-refresh job. It runs on the Mac Mini, started by the launchd job
+`ghg-data-refresh.sh` is the monthly data-refresh job. It runs on the Mac Studio, started by the launchd job
 `com.ghgemissions.datarefresh`, whose template is in [`deploy/launchd/`](../../deploy/launchd/README.md) (the script is run
 from this repository, not from a copy). What it does:
 
