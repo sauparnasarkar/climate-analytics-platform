@@ -17,11 +17,14 @@ from ..explorer_datasets import (
     load_table,
     summary_rows,
 )
+from ..download_cache import DownloadCache
 from ..params import distinct
 from ..data_loaders import DataNotFoundError
 from ..schemas import ExplorerDataResponse, ExplorerDatasetsResponse, ExplorerMetaResponse, ModelComparisonResponse
 
 router = APIRouter()
+
+_downloads = DownloadCache()
 
 # The most rows one request for data may ask for. It sits just above the largest data set (country emissions by gas, 56,358 rows on 2026-11-30), so the page can
 # load a whole selection and filter it in the browser (SPEC.md §5.38), and it is a fixed number: a request cannot ask for an unlimited answer. A selection that
@@ -153,11 +156,26 @@ def download_explorer_data(
     year_max: int | None = Query(default=None),
     columns: list[str] | None = Query(default=None),
 ):
-    """A zip of the selected CSV and `ATTRIBUTION.txt`, so the licence and citation travel with the data (SPEC.md §5.37)."""
+    """A zip of the selected CSV and `ATTRIBUTION.txt`, so the licence and citation travel with the data (SPEC.md §5.37).
+
+    A download with no country or column filter is kept for reuse (`download_cache`); one that names countries or columns is built each time, since those lists are free-form."""
+    # Validated first, as `_filter` does: an over-long list is a 422 whether or not the answer could have been cached.
+    unfiltered = not distinct(countries) and not distinct(columns, "columns")
+    key = (ds.id, year_min, year_max)
+    if unfiltered:
+        kept = _downloads.get(key, _table(ds))
+        if kept is not None:
+            return _zip_response(*kept)
     table, df = _filter(ds, countries, year_min, year_max, columns)
     gap = attribution_gap(ds, table)
     if gap:
         # Fail closed: a download that cannot carry its licence notice and citation is refused rather than shipped bare. Browsing the table is unaffected.
         raise HTTPException(status_code=503, detail=f"{ds.title} cannot be downloaded: {gap}.")
     body, name = build_zip(ds, table, df, distinct(countries), year_min, year_max)
+    if unfiltered:
+        _downloads.put(key, table, body, name)
+    return _zip_response(body, name)
+
+
+def _zip_response(body: bytes, name: str) -> Response:
     return Response(content=body, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'})
