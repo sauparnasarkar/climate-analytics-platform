@@ -51,11 +51,12 @@ conversational-agent project that `services/mcp-server` began.
    - an IPv6 client is counted by its /64, not by single address;
    - a request body over 64 KB is refused with 413 before it is read in full (`body_limit.py`).
 
-   **The Cloudflare rule today** (read from the dashboard 2026-12-15; the dashboard is outside this repository). It matches any request whose path *contains* `/api`, `/agent`,
-   `/admin`, `/mcp`, `/global-funds-india-allocation-monitor` or `/india-ipo-intelligence`, so it is shared with the two broker apps and does not depend on the host name. Threshold:
-   more than 50 requests in 10 seconds is blocked for 10 seconds; it is first in the execution order. The field it counts by is not recorded here (assumed per client IP). The plan
-   is not recorded either; the 10-second period and block are consistent with the free plan, which allows one rate-limiting rule, so a second rule (for example for
-   `/api/explorer/*`) should not be assumed. None is needed for coverage, since `/api` already contains `/api/explorer`. The rule stops floods only: 50 requests per 10 seconds still
+   **The Cloudflare rule today** (read from the dashboard 2026-12-15 and 2026-12-16; the dashboard is outside this repository). The rule, named `rate_limit_10`, matches any request whose path *contains* `/api`, `/agent`,
+   `/admin`, `/mcp`, `/global-funds-india-allocation-monitor` or `/india-ipo-intelligence`, so it is shared with the two broker apps and does not depend on the host name. It counts per client IP
+   (the only choice the free plan offers). Threshold: more than 50 requests in 10 seconds is blocked for 10 seconds; it is first in the execution order. It matched about 63,000 requests (42% of all
+   traffic) in the 30 days to 2026-12-16. The zone is on the **free plan, which allows one rate-limiting rule, and that one is in use (1 of 1)**, so a second rule, for example for `/api/explorer/*`, needs a
+   plan upgrade; none is needed for coverage, since `/api` already contains `/api/explorer`. The same page shows 4 of 5 custom security rules in use (blocks for parked hosts, encoded slashes on the climate hosts,
+   dotfile requests and one for the fund run-log API). The rate rule stops floods only: 50 requests per 10 seconds still
    allows thousands of queries an hour from one address, so the admission limits above are what protect Ask, and the explorer's large downloads are limited in the API by the cache
    in root `SPEC.md` §5.37 rather than at the edge.
 6. **LLM test hermeticity.** Every LLM node needs `ChatAnthropic`, which needs
