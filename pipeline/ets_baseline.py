@@ -27,7 +27,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from .common import CLIMATE_DIR, ROOT, RunReport, utc_now, write_csv_atomic, write_json_atomic
+from .common import CLIMATE_DIR, ROOT, RunReport, error_detail, public_cause, utc_now, write_csv_atomic, write_json_atomic
 from .owid import DATA_PATH as OWID_PATH
 from .step_check import AGGREGATE_TOL_PCT, COUNTRY_TOL_PCT, MAX_FLAGGED_SHARE, check_step, step_messages
 
@@ -139,13 +139,13 @@ def _skeleton(caveats: list[str], attribution: dict) -> dict:
 
 
 def build(climate_dir: str, owid_path: str, selected_path: str, report: RunReport) -> tuple[dict, pd.DataFrame]:
-    meta_error = None
+    meta_error, meta_detail = None, None
     try:
         caveats, attribution = _metadata(climate_dir)
     except Exception as e:  # noqa: BLE001 -- malformed provenance must not stop the explicit-null output from being written
         logging.exception("ets_baseline: unable to read provenance")
-        meta_error = f"attribution metadata: {type(e).__name__}: {e}"
-        caveats, attribution = [f"Attribution metadata could not be read: {type(e).__name__}: {e}", *SCOPE_LIMITS], {}
+        meta_error, meta_detail = f"attribution metadata: {public_cause(e)}", error_detail(e)
+        caveats, attribution = [f"Attribution metadata could not be read: {public_cause(e)}.", *SCOPE_LIMITS], {}
     out = _skeleton(caveats, attribution)
     rows = pd.DataFrame(columns=["country", "year", "mean"])
     try:
@@ -196,8 +196,8 @@ def build(climate_dir: str, owid_path: str, selected_path: str, report: RunRepor
         for k in ("training_window", "last_observed_year", "forecast_years", "countries", "parameters", "step_check", "backtest", "data_anomalies"):
             out[k] = None
         rows = pd.DataFrame(columns=["country", "year", "mean"])
-        out["unavailable_reason"] = e.args[0] if isinstance(e, Unavailable) else f"{type(e).__name__}: {e}"
-        report.deviate(f"ets_baseline unavailable: {out['unavailable_reason']}")
+        out["unavailable_reason"] = e.args[0] if isinstance(e, Unavailable) else f"the baseline could not be computed: {public_cause(e)}"  # an Unavailable's text is ours
+        report.deviate(f"ets_baseline unavailable: {e.args[0] if isinstance(e, Unavailable) else error_detail(e)}" + (f" ({meta_detail})" if meta_detail and isinstance(e, Unavailable) else ""))
     return out, rows
 
 

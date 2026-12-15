@@ -34,7 +34,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from .common import CLIMATE_DIR, RunReport, utc_now, write_csv_atomic, write_json_atomic
+from .common import CLIMATE_DIR, RunReport, error_detail, public_cause, utc_now, write_csv_atomic, write_json_atomic
 from .owid import DATA_PATH as OWID_PATH
 
 SCHEMA_VERSION = 1  # unchanged on purpose: the API's check is global and the World-total change is additive; `denominator.kind` ("world" / "country_sum") says which basis a combination uses
@@ -236,7 +236,8 @@ def _primap_combos(climate_dir: str, report: RunReport):
 def _unavailable(source: str, gas_scope: str, e: Exception) -> dict:
     if not isinstance(e, (OSError, ValueError, KeyError)):
         logging.exception("country_share: unexpected error for %s/%s", source, gas_scope)
-    return {"source": source, "gas_scope": gas_scope, **COMBOS[(source, gas_scope)], "available": False, "unavailable_reason": f"{type(e).__name__}: {e}"}
+    # "_detail" is the exception as an operator reads it: `run` moves it into the deviation and it never reaches the published file. The reason names only the kind of failure.
+    return {"source": source, "gas_scope": gas_scope, **COMBOS[(source, gas_scope)], "available": False, "unavailable_reason": f"country shares could not be built: {public_cause(e)}", "_detail": error_detail(e)}
 
 
 def _attribution(climate_dir: str) -> dict:
@@ -283,7 +284,7 @@ def run(climate_dir: str = CLIMATE_DIR, out_dir: str | None = None, owid_path: s
         metas.extend(_unavailable("primap_hist", s, e) for s in ("co2", "total_ghg"))
     for m in metas:
         if not m["available"]:
-            report.deviate(f"{m['source']}/{m['gas_scope']} country shares unavailable: {m['unavailable_reason']}")
+            report.deviate(f"{m['source']}/{m['gas_scope']} country shares unavailable: {m.pop('_detail', None) or m['unavailable_reason']}")
     long = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=CSV_COLUMNS)
     long = long.sort_values(["source", "gas_scope", "country", "year"]).reset_index(drop=True) if len(long) else long
     try:

@@ -120,7 +120,7 @@ endpoint-by-endpoint — same computations, same cache shape, different transpor
 `pipeline/` wrote to `data/climate/` (directory overridable with `CLIMATE_DATA_DIR`). `api/` does
 not import `pipeline/`: the two meet at the files. Nothing is recomputed per request; a missing
 file, a stage's explicit-null output (`unavailable_reason`), an unsupported `schema_version`, a
-non-finite number, or a CSV that disagrees with its JSON metadata is a 503 naming the cause, never
+non-finite number, or a CSV that disagrees with its JSON metadata is a 503 naming the kind of cause (never an exception's text, from the API or from the pipeline's files), never
 a 200 with nulls to chart. Every response carries one envelope (`schema_version`, `generated_at`,
 `note`, `caveats`, `attribution`, `source_vintage`), so licences and the interpretive-context
 note travel with the numbers. A published regression fit is attached only when its window matches

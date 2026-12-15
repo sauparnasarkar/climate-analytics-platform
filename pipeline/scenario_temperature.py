@@ -28,7 +28,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from .common import CLIMATE_DIR, NOTICES_PATH, ROOT, RunReport, sha256_hex, utc_now, write_json_atomic
+from .common import CLIMATE_DIR, NOTICES_PATH, ROOT, RunReport, error_detail, public_cause, sha256_hex, utc_now, write_json_atomic
 from .correlation import METHODOLOGY, PLAIN_LANGUAGE, _vintage
 from .harmonize import _LUC_LICENSE, _LUC_UNCERTAINTY
 from .owid import DATA_PATH as OWID_PATH
@@ -251,7 +251,8 @@ def _step_checks(proj: pd.DataFrame, at_t0: pd.Series, t0: int) -> dict:
         try:
             out[sc] = check_step(g.groupby("country")["co2_projected"].sum().to_dict(), observed)
         except ValueError as e:
-            raise Unavailable(f"the first-year step check cannot be computed for scenario {sc}: {e}") from e
+            # the cause (`from e`) goes into the deviation; the published reason is ours
+            raise Unavailable(f"the first-year step check cannot be computed for scenario {sc}") from e
     return out
 
 
@@ -322,13 +323,14 @@ def _skeleton(vintage: dict, caveats: list[str]) -> dict:
 
 
 def build(climate_dir: str, notices_path: str, scenario_path: str, owid_path: str, report: RunReport) -> dict:
-    metadata_errors = []
+    metadata_errors, metadata_detail = [], []  # the first is published in the reason, the second goes into the deviation
     try:
         vintage = _vintage(climate_dir, notices_path)
     except Exception as e:  # noqa: BLE001 -- malformed provenance/notices must not stop the explicit-null output from being written
         logging.exception("scenario_temperature: unable to load the temperature vintage metadata")
-        metadata_errors.append(f"temperature vintage metadata: {type(e).__name__}: {e}")
-        vintage = {"file_last_modified": None, "reconciled": False, "caveat": f"Berkeley Earth vintage metadata could not be read: {type(e).__name__}: {e}"}
+        metadata_errors.append(f"temperature vintage metadata: {public_cause(e)}")  # published in the reason if the translation is refused
+        metadata_detail.append(f"temperature vintage metadata: {error_detail(e)}")
+        vintage = {"file_last_modified": None, "reconciled": False, "caveat": f"Berkeley Earth vintage metadata could not be read: {public_cause(e)}."}
     caveats = [PLAIN_LANGUAGE, METHODOLOGY, _LUC_UNCERTAINTY, _LUC_LICENSE, *([vintage["caveat"]] if vintage["caveat"] else [])]
     paris = paris_goals()  # outside the try: a malformed reference registry fails this stage (last good output kept), it never nulls the translation
     out = _skeleton(vintage, caveats)
@@ -429,11 +431,12 @@ def build(climate_dir: str, notices_path: str, scenario_path: str, owid_path: st
         if not isinstance(e, (Unavailable, OSError, ValueError, KeyError)):
             logging.exception("scenario_temperature: unexpected error")
         out["scenarios"], out["base"], out["covered_countries"], out["spread"], out["reading_note"], out["vs_paris"] = None, None, None, None, None, None  # a failure after partial work must leave no partial translation behind
-        out["unavailable_reason"] = e.args[0] if isinstance(e, Unavailable) else f"{type(e).__name__}: {e}"
+        out["unavailable_reason"] = e.args[0] if isinstance(e, Unavailable) else f"the translation could not be computed: {public_cause(e)}"  # an Unavailable's text is ours
         out, scrubbed = _scrub_non_finite(out)  # the metadata read before the failure may itself hold the non-finite value that caused it
-        if scrubbed:
-            out["unavailable_reason"] += f" (non-finite value(s) removed from the metadata: {', '.join(scrubbed)})"
-        report.deviate(f"scenario temperature translation unavailable: {out['unavailable_reason']}")
+        scrub_note = f" (non-finite value(s) removed from the metadata: {', '.join(scrubbed)})" if scrubbed else ""
+        out["unavailable_reason"] += scrub_note
+        cause = f" ({error_detail(e.__cause__)})" if isinstance(e, Unavailable) and e.__cause__ is not None else ""
+        report.deviate(f"scenario temperature translation unavailable: {e.args[0] if isinstance(e, Unavailable) else error_detail(e)}{cause}" + (f" ({'; '.join(metadata_detail)})" if metadata_detail else "") + scrub_note)
     return out
 
 
