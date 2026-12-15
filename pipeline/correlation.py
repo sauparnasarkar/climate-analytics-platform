@@ -183,7 +183,8 @@ def _stability(frame: pd.DataFrame, x_id: str, fit: dict, windows: list[dict]) -
         try:
             blocks.append(_bootstrap_block(x, y, b, years=years))
         except ValueError as e:  # a length the paired data cannot support (too long, or no run of that many consecutive years)
-            why[b] = str(e)  # for the deviation below, never published
+            why[b] = str(e)  # for the deviation below (when the primary length fails) and the log; never published
+            logging.info("correlate: block length %s years is not supported by the paired data: %s", b, e)
             unavailable.append({"block_years": b, "reason": "the paired data cannot support this block length"})
     primary = next((b for b in blocks if b["block_years"] == BOOTSTRAP_BLOCK), None)
     if primary is None:  # the summary and the interval are defined on the primary block length: no primary, no stability block

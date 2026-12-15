@@ -109,6 +109,22 @@ def test_a_bootstrap_block_length_that_the_data_cannot_support_is_reported_in_fi
     assert detail_in_deviations(rep)  # the operator still sees why
 
 
+def test_an_unsupported_non_primary_block_length_keeps_its_cause_in_the_log_only(staged, monkeypatch, caplog):
+    real = C._bootstrap_block
+
+    def refuse_the_longest(x, y, b, years=None):
+        if b == max(C.BOOTSTRAP_BLOCKS):
+            raise ValueError(f"no run of {b} consecutive calendar years in {SECRET}")
+        return real(x, y, b, years=years)
+
+    monkeypatch.setattr(C, "_bootstrap_block", refuse_the_longest)
+    with caplog.at_level("INFO"):
+        rep, files, out = run_correlation(staged)
+    assert out["headline"] is not None and out["headline"]["stability"]["block_length_unavailable"]  # the primary held; the longest length is listed as unsupported
+    assert SECRET not in files
+    assert any(SECRET in r.getMessage() for r in caplog.records)  # the operator can still see why
+
+
 # --- the other stages ---
 
 
