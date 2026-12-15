@@ -26,7 +26,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from .common import CLIMATE_DIR, RunReport, require_contiguous_years, utc_now, write_csv_atomic, write_json_atomic
+from .common import CLIMATE_DIR, RunReport, error_detail, public_cause, require_contiguous_years, utc_now, write_csv_atomic, write_json_atomic
 
 SCHEMA_VERSION = 1
 SERIES_ID = "primap_global_composition_annual"
@@ -148,8 +148,8 @@ def run(climate_dir: str = CLIMATE_DIR, out_dir: str | None = None) -> RunReport
     except Exception as e:  # noqa: BLE001 -- whatever the cause, explicit nulls and a deviation, never a stale file
         if not isinstance(e, (OSError, ValueError, KeyError)):
             logging.exception("composition: unexpected error")
-        reason = f"{type(e).__name__}: {e}"
-        report.deviate(f"composition unavailable: {reason}")
+        reason = f"the composition could not be built: {public_cause(e)}"  # published; the detail is in the deviation
+        report.deviate(f"composition unavailable: {error_detail(e)}")
         try:
             _, caveats, attribution = _metadata(climate_dir)
         except Exception:  # noqa: BLE001 -- malformed provenance: still write the explicit-null output

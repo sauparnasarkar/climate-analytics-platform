@@ -490,7 +490,7 @@ def test_a_failure_after_the_translation_is_filled_in_still_leaves_no_partial_re
     monkeypatch.setattr(T.RunReport, "deviate", flaky)
     rep, out = go(tmp_path, headline="no_fossil")  # the missing fossil regression makes the success path call report.deviate
     assert out["scenarios"] is None and out["base"] is None and out["covered_countries"] is None
-    assert "boom after the translation was filled in" in out["unavailable_reason"]
+    assert any("boom after the translation was filled in" in d for d in rep.deviations)
     strict_json(tmp_path / "correlation_scenario_temperature.json")
 
 
@@ -653,8 +653,8 @@ def test_more_than_ten_percent_of_countries_outside_is_systematic_even_in_a_larg
 
 
 def test_a_non_positive_observed_value_makes_the_step_undefined_and_the_translation_unavailable(tmp_path):
-    _, out = go(tmp_path, owid_edit=lambda r: r.assign(co2=np.where(r.country == "Aland", 0.0, r.co2)))
-    assert out["scenarios"] is None and "first-year step check cannot be computed" in out["unavailable_reason"] and "observed total is not positive for: Aland" in out["unavailable_reason"]
+    rep, out = go(tmp_path, owid_edit=lambda r: r.assign(co2=np.where(r.country == "Aland", 0.0, r.co2)))
+    assert out["scenarios"] is None and any("first-year step check cannot be computed" in d for d in rep.deviations) and any("observed total is not positive for: Aland" in d for d in rep.deviations)
 
 
 def test_the_continuity_caveat_uses_the_shared_two_percent_threshold(tmp_path):

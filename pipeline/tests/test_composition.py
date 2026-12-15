@@ -107,7 +107,7 @@ def test_years_beyond_the_completeness_tested_coverage_are_a_deviation(tmp_path)
 
 def test_a_gap_in_the_years_is_refused_and_the_output_becomes_explicit_nulls(tmp_path):
     rep, meta, long = go(tmp_path, edit=lambda df: df[df.year != 2003])
-    assert meta["years"] == [] and meta["coverage"] is None and "missing year" in meta["unavailable_reason"] and len(long) == 0
+    assert meta["years"] == [] and meta["coverage"] is None and any("missing year" in d for d in rep.deviations) and len(long) == 0
     assert any("composition unavailable" in d for d in rep.deviations)
 
 
@@ -140,14 +140,14 @@ def test_a_missing_input_overwrites_the_previous_outputs_with_explicit_nulls_and
     rep = K.run(str(tmp_path))  # must not raise
     meta = json.loads((tmp_path / "correlation_composition.json").read_text())
     long = pd.read_csv(tmp_path / "correlation_composition_annual.csv")
-    assert len(long) == 0 and list(long.columns) == K.CSV_COLUMNS and meta["years"] == [] and "FileNotFoundError" in meta["unavailable_reason"]
+    assert len(long) == 0 and list(long.columns) == K.CSV_COLUMNS and meta["years"] == [] and any("FileNotFoundError" in d for d in rep.deviations)
     assert meta["attribution"]["license"] == "CC BY-NC-SA 4.0" and any("PRIMAP-hist licence" in c for c in meta["caveats"]) and meta["basis"] and meta["gases"]
     assert any("composition unavailable" in d for d in rep.deviations)
 
 
 def test_a_malformed_table_and_malformed_provenance_are_handled_not_raised(tmp_path):
     rep, meta, long = go(tmp_path, drop_col="ch4_mtco2e")
-    assert "required column(s) missing: ch4_mtco2e" in meta["unavailable_reason"] and len(long) == 0
+    assert any("required column(s) missing: ch4_mtco2e" in d for d in rep.deviations) and len(long) == 0
     write(tmp_path)
     (tmp_path / "provenance.json").write_text("{not json")
     rep2 = K.run(str(tmp_path))
@@ -172,7 +172,7 @@ def test_a_share_sum_violation_makes_the_output_unavailable_instead_of_publishin
     """Shares sum to 100 by construction, so the guard is a defensive invariant; this forces it to fire and checks the wiring."""
     monkeypatch.setattr(K, "SHARE_SUM_TOL", -1.0)
     rep, meta, long = go(tmp_path)
-    assert meta["years"] == [] and "shares sum to" in meta["unavailable_reason"] and len(long) == 0
+    assert meta["years"] == [] and any("shares sum to" in d for d in rep.deviations) and len(long) == 0
     assert any("composition unavailable" in d and "shares sum to" in d for d in rep.deviations)
 
 
@@ -193,7 +193,7 @@ def test_missing_or_malformed_coverage_provenance_publishes_nothing(tmp_path, co
     drop_cov(tmp_path)
     rep = K.run(str(tmp_path))
     meta = json.loads((tmp_path / "correlation_composition.json").read_text())
-    assert meta["years"] == [] and meta["coverage"] is None and "has no valid [first, last] coverage" in meta["unavailable_reason"]
+    assert meta["years"] == [] and meta["coverage"] is None and any("has no valid [first, last] coverage" in d for d in rep.deviations)
     assert len(pd.read_csv(tmp_path / "correlation_composition_annual.csv")) == 0 and any("composition unavailable" in d for d in rep.deviations)
 
 
@@ -211,7 +211,7 @@ def test_a_year_with_no_usable_gas_values_is_invalid_input_not_a_silent_gap(tmp_
         return df
 
     rep, meta, long = go(tmp_path, edit=all_null)
-    assert meta["years"] == [] and meta["coverage"] is None and "2005: no usable gas values" in meta["unavailable_reason"] and len(long) == 0  # not a 34-year file claiming 1990-2024
+    assert meta["years"] == [] and meta["coverage"] is None and any("2005: no usable gas values" in d for d in rep.deviations) and len(long) == 0  # not a 34-year file claiming 1990-2024
     assert any("composition unavailable" in d and "2005" in d for d in rep.deviations)
 
 
@@ -220,8 +220,8 @@ def test_a_year_whose_total_is_not_positive_is_invalid_input(tmp_path):
         df.loc[df.year == 2005, ["co2_mt", "ch4_mtco2e", "n2o_mtco2e", "fgas_mtco2e"]] = 0.0
         return df
 
-    _, meta, _ = go(tmp_path, edit=zeros)
-    assert meta["years"] == [] and "2005: no usable gas values" in meta["unavailable_reason"]
+    rep, meta, _ = go(tmp_path, edit=zeros)
+    assert meta["years"] == [] and any("2005: no usable gas values" in d for d in rep.deviations)
 
 
 @pytest.mark.parametrize("bad", [np.nan, 0.0, -5.0, np.inf])
@@ -231,7 +231,7 @@ def test_a_missing_or_invalid_national_total_makes_the_output_unavailable_not_un
         return df
 
     rep, meta, long = go(tmp_path, edit=edit)
-    assert meta["years"] == [] and "2005: PRIMAP-hist's national total is missing or not positive" in meta["unavailable_reason"] and len(long) == 0
+    assert meta["years"] == [] and any("2005: PRIMAP-hist's national total is missing or not positive" in d for d in rep.deviations) and len(long) == 0
     assert any("composition unavailable" in d for d in rep.deviations)
 
 

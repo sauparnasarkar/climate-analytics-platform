@@ -305,7 +305,7 @@ def test_a_baseline_without_its_full_attribution_is_not_published(tmp_path, entr
     rep = E.run(str(tmp_path), owid_path=str(tmp_path / "owid-co2-data.csv"), selected_path=str(tmp_path / "selected_countries.json"))
     meta = json.loads((tmp_path / "ets_baseline_full_data.json").read_text())
     assert meta["step_check"] is None and len(pd.read_csv(tmp_path / "ets_baseline_full_data.csv")) == 0
-    assert "baseline metadata unavailable" in meta["unavailable_reason"] and "OWID provenance is missing source, license or citations" in meta["unavailable_reason"]
+    assert any("baseline metadata unavailable" in d for d in rep.deviations) and any("OWID provenance is missing source, license or citations" in d for d in rep.deviations)
     assert any("ets_baseline unavailable" in d for d in rep.deviations) and len(meta["scope_limits"]) == 7
 
 

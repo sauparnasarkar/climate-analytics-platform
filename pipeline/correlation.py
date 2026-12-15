@@ -33,7 +33,7 @@ from statsmodels.stats.stattools import durbin_watson
 from statsmodels.tools.tools import add_constant
 
 from .berkeley_earth import PRELIMINARY_NOTE, SUMMARY_URL
-from .common import CLIMATE_DIR, NOTICES_PATH, RunReport, utc_now, write_json_atomic
+from .common import CLIMATE_DIR, NOTICES_PATH, RunReport, error_detail, public_cause, utc_now, write_json_atomic
 from .references import ar6_tcre
 from .harmonize import _LUC_LICENSE, _LUC_UNCERTAINTY
 from .pairing import CAUSATION_NOTE, Harmonized, align_pair, load_harmonized
@@ -178,15 +178,16 @@ def holdout(frame: pd.DataFrame, x_id: str, split: int) -> dict:
 def _stability(frame: pd.DataFrame, x_id: str, fit: dict, windows: list[dict]) -> dict:
     x, y = frame[x_id].to_numpy(), frame[TEMPERATURE].to_numpy()
     years = frame["year"].to_numpy()
-    blocks, unavailable = [], []
+    blocks, unavailable, why = [], [], {}
     for b in BOOTSTRAP_BLOCKS:
         try:
             blocks.append(_bootstrap_block(x, y, b, years=years))
         except ValueError as e:  # a length the paired data cannot support (too long, or no run of that many consecutive years)
-            unavailable.append({"block_years": b, "reason": str(e)})
+            why[b] = str(e)  # for the deviation below, never published
+            unavailable.append({"block_years": b, "reason": "the paired data cannot support this block length"})
     primary = next((b for b in blocks if b["block_years"] == BOOTSTRAP_BLOCK), None)
     if primary is None:  # the summary and the interval are defined on the primary block length: no primary, no stability block
-        raise ValueError(next(u["reason"] for u in unavailable if u["block_years"] == BOOTSTRAP_BLOCK))
+        raise ValueError(why[BOOTSTRAP_BLOCK])
     holdouts = [holdout(frame, x_id, s) for s in HOLDOUT_SPLITS]
     hac = fit["ci95_hac"]
     boot = primary["ci95"]
@@ -346,27 +347,29 @@ VARIANTS = {
 INPUT_IDS = [TEMPERATURE, X_TOTAL, X_FOSSIL, X_LUC]
 
 
-def build(h: Harmonized | None, climate_dir: str, notices_path: str, report: RunReport, load_error: str | None = None) -> dict:
+def build(h: Harmonized | None, climate_dir: str, notices_path: str, report: RunReport, load_error: str | None = None, load_detail: str | None = None) -> dict:
     """The output is always complete in its metadata (method, caveats, vintage, attribution, inputs): an unavailable result is explicit
     nulls with a reason, never a missing field, a stale file, or a crash. Metadata comes from provenance.json and module constants, so it
     does not depend on the harmonized catalog having loaded."""
-    metadata_errors = []
+    metadata_errors, metadata_public = [], []  # the detail is for the deviations; the public list is what the output's reason may say
     try:
         vintage = _vintage(climate_dir, notices_path)
     except Exception as e:  # noqa: BLE001 -- metadata failures must not prevent the explicit-null output from being written
         logging.exception("correlate: unable to load temperature vintage metadata")
-        metadata_errors.append(f"temperature vintage metadata: {type(e).__name__}: {e}")
+        metadata_errors.append(f"temperature vintage metadata: {error_detail(e)}")
+        metadata_public.append(f"temperature vintage metadata: {public_cause(e)}")
         vintage = {
             "file_last_modified": None,
             "reconciled": False,
-            "caveat": f"Berkeley Earth vintage metadata could not be read: {type(e).__name__}: {e}",
+            "caveat": f"Berkeley Earth vintage metadata could not be read: {public_cause(e)}.",
         }
     try:
         attribution = {k: v for k, v in _provenance(climate_dir, "owid_world_co2_annual").items()
                        if k in ("citations", "attribution_required", "required_citation_format", "land_use_license_note")}
     except Exception as e:  # noqa: BLE001 -- preserve the output contract when provenance is malformed or unavailable
         logging.exception("correlate: unable to load attribution metadata")
-        metadata_errors.append(f"attribution metadata: {type(e).__name__}: {e}")
+        metadata_errors.append(f"attribution metadata: {error_detail(e)}")
+        metadata_public.append(f"attribution metadata: {public_cause(e)}")
         attribution = {}
     for error in metadata_errors:
         report.deviate(f"correlation metadata unavailable: {error}")
@@ -380,25 +383,25 @@ def build(h: Harmonized | None, climate_dir: str, notices_path: str, report: Run
            "method": "OLS with intercept; Newey-West (HAC) standard errors", "methodology": METHODOLOGY, "definition": "total anthropogenic CO2 since 1850",
            "temperature_source_vintage": vintage, "attribution": attribution, "caveats": caveats, "inputs": inputs}
     for key, spec in VARIANTS.items():
-        reason = None
+        reason, detail = None, None
         if metadata_errors:
-            reason = f"correlation metadata unavailable: {'; '.join(metadata_errors)}"
+            reason = f"correlation metadata unavailable: {'; '.join(metadata_public)}"
         elif h is None:
-            reason = f"harmonized layer unavailable: {load_error}"
+            reason, detail = f"harmonized layer unavailable: {load_error}", load_detail
         elif (missing := [i for i in spec["needs"] if i not in h.catalog]):
             reason = f"missing indicators: {', '.join(missing)}"
         else:
             try:
                 out[key] = _variant_block(h, spec["x"], spec["label"], scale_luc=spec["scale_luc"])
             except (ValueError, KeyError) as e:  # too few shared years, an unusable pairing, a degenerate predictor, a column that slipped past the load check
-                reason = f"pairing refused: {e}"
+                reason, detail = f"pairing refused: {public_cause(e)}", error_detail(e)
             except Exception as e:  # noqa: BLE001 -- last resort: whatever the cause, the output is rewritten with explicit nulls, never left stale
                 logging.exception("correlate: unexpected error computing %s", key)
-                reason = f"unexpected error: {type(e).__name__}: {e}"
+                reason, detail = "an unexpected error stopped this regression", error_detail(e)
         if reason:
             out[key] = None
             out[f"{key}_unavailable_reason"] = reason
-            report.deviate(f"{key} regression unavailable: {reason}")
+            report.deviate(f"{key} regression unavailable: {reason}" + (f" ({detail})" if detail else ""))
     if out.get("headline"):
         note = fit_quality_note(out["headline"], out["secondary_fossil_only"]) if out.get("secondary_fossil_only") else None
         out["headline"]["fit_quality_note"] = note
@@ -446,23 +449,25 @@ ALL_GAS_WEIGHTING = (
 ALL_GAS_NAME = "Recent all-gas relationship"
 
 
-def build_all_gas(h: Harmonized | None, climate_dir: str, notices_path: str, report: RunReport, load_error: str | None = None) -> dict:
+def build_all_gas(h: Harmonized | None, climate_dir: str, notices_path: str, report: RunReport, load_error: str | None = None, load_detail: str | None = None) -> dict:
     """The recent all-gas relationship: the same anomaly regressed on cumulative PRIMAP-hist total GHG from 1970. A separate output
     with its own name, never described as the CO2-only long-run relationship, and without an IPCC comparison: the AR6 range describes CO2 only."""
-    metadata_errors = []
+    metadata_errors, metadata_public = [], []  # detail for the deviations, public wording for the output's reason
     try:
         prim = _provenance(climate_dir, "primap_global_composition_annual")
         excluded = sorted({int(e["year"]) for e in prim.get("excluded_incomplete_years", []) if isinstance(e, dict) and "year" in e})
     except Exception as exc:  # noqa: BLE001 -- malformed provenance must not stop the explicit-null output from being written (same contract as the headline)
         logging.exception("correlate: unable to load PRIMAP-hist attribution metadata")
-        metadata_errors.append(f"attribution metadata: {type(exc).__name__}: {exc}")
+        metadata_errors.append(f"attribution metadata: {error_detail(exc)}")
+        metadata_public.append(f"attribution metadata: {public_cause(exc)}")
         prim, excluded = {}, []
     try:
         vintage = _vintage(climate_dir, notices_path)
     except Exception as exc:  # noqa: BLE001
         logging.exception("correlate: unable to load temperature vintage metadata")
-        metadata_errors.append(f"temperature vintage metadata: {type(exc).__name__}: {exc}")
-        vintage = {"file_last_modified": None, "reconciled": False, "caveat": f"Berkeley Earth vintage metadata could not be read: {type(exc).__name__}: {exc}"}
+        metadata_errors.append(f"temperature vintage metadata: {error_detail(exc)}")
+        metadata_public.append(f"temperature vintage metadata: {public_cause(exc)}")
+        vintage = {"file_last_modified": None, "reconciled": False, "caveat": f"Berkeley Earth vintage metadata could not be read: {public_cause(exc)}."}
     for error in metadata_errors:
         report.deviate(f"correlation metadata unavailable: {error}")
     completeness = (f"Years excluded because PRIMAP-hist's reporting for them is incomplete: {', '.join(map(str, excluded))}." if excluded
@@ -480,11 +485,11 @@ def build_all_gas(h: Harmonized | None, climate_dir: str, notices_path: str, rep
     out = {"schema_version": SCHEMA_VERSION, "generated_at": utc_now(), "note": CAUSATION_NOTE, "name": ALL_GAS_NAME,
            "method": "OLS with intercept; Newey-West (HAC) standard errors", "definition": f"cumulative PRIMAP-hist total greenhouse gases (CO2-equivalent) from {ALL_GAS_START}",
            "temperature_source_vintage": vintage, "attribution": attribution, "caveats": caveats, "inputs": inputs}
-    reason = None
+    reason, detail = None, None
     if metadata_errors:
-        reason = f"correlation metadata unavailable: {'; '.join(metadata_errors)}"
+        reason = f"correlation metadata unavailable: {'; '.join(metadata_public)}"
     elif h is None:
-        reason = f"harmonized layer unavailable: {load_error}"
+        reason, detail = f"harmonized layer unavailable: {load_error}", load_detail
     elif (missing := [i for i in (TEMPERATURE, ALL_GAS_X) if i not in h.catalog]):
         reason = f"missing indicators: {', '.join(missing)}"
     else:
@@ -492,14 +497,14 @@ def build_all_gas(h: Harmonized | None, climate_dir: str, notices_path: str, rep
             out["recent_all_gas"] = _variant_block(h, ALL_GAS_X, f"{ALL_GAS_NAME}: all gases, national totals, {ALL_GAS_START} onward", start=ALL_GAS_START,
                                                    window_grid=tuple(s for s in START_GRID if s >= ALL_GAS_START), ar6=False, unit=ALL_GAS_UNIT)
         except (ValueError, KeyError) as exc:
-            reason = f"pairing refused: {exc}"
+            reason, detail = f"pairing refused: {public_cause(exc)}", error_detail(exc)
         except Exception as exc:  # noqa: BLE001 -- last resort: explicit nulls, never a stale file
             logging.exception("correlate: unexpected error computing the all-gas relationship")
-            reason = f"unexpected error: {type(exc).__name__}: {exc}"
+            reason, detail = "an unexpected error stopped this regression", error_detail(exc)
     if reason:
         out["recent_all_gas"] = None
         out["recent_all_gas_unavailable_reason"] = reason
-        report.deviate(f"recent_all_gas regression unavailable: {reason}")
+        report.deviate(f"recent_all_gas regression unavailable: {reason}" + (f" ({detail})" if detail else ""))
     validate(out, report, keys=("recent_all_gas",))
     return out
 
@@ -509,16 +514,16 @@ def run(climate_dir: str = CLIMATE_DIR, out_dir: str | None = None, notices_path
     reason, so a stale regression is never served as current. The failure is a deviation (an alert), not a crash."""
     out_dir = out_dir or climate_dir
     report = RunReport("correlate")
-    h, load_error = None, None
+    h, load_error, load_detail = None, None, None
     try:
         h = load_harmonized(climate_dir)
     except Exception as e:  # noqa: BLE001 -- a missing or invalid catalog/table of ANY kind: explicit nulls and a deviation, never a stale file
         if not isinstance(e, (OSError, ValueError, KeyError)):
             logging.exception("correlate: unexpected error loading the harmonized layer")
-        load_error = f"{type(e).__name__}: {e}"
-    out = build(h, climate_dir, notices_path, report, load_error)
+        load_error, load_detail = public_cause(e), error_detail(e)  # the first is published in the reasons; the second goes into the deviations
+    out = build(h, climate_dir, notices_path, report, load_error, load_detail)
     write_json_atomic(out, os.path.join(out_dir, OUTPUT_NAME))
-    all_gas = build_all_gas(h, climate_dir, notices_path, report, load_error)
+    all_gas = build_all_gas(h, climate_dir, notices_path, report, load_error, load_detail)
     write_json_atomic(all_gas, os.path.join(out_dir, ALL_GAS_OUTPUT))
     report.count("correlation_all_gas", 1 if all_gas.get("recent_all_gas") else 0)
     if all_gas.get("recent_all_gas"):

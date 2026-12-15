@@ -168,12 +168,12 @@ def test_a_remainder_slightly_below_zero_is_rounding_but_a_real_excess_makes_owi
     sub.mkdir()
     rep, meta2, _ = go(sub, world_edit=shave(0.5))
     o = combo(meta2, "owid_co2", "co2")
-    assert not o["available"] and "exceed the World annual total by 0.500 Mt in 1900" in o["unavailable_reason"] and combo(meta2, "primap_hist", "co2")["available"]
+    assert not o["available"] and any("exceed the World annual total by 0.500 Mt in 1900" in d for d in rep.deviations) and combo(meta2, "primap_hist", "co2")["available"]
 
 
 def test_a_world_year_missing_is_a_failure_not_a_zero(tmp_path):
-    _, meta, long = go(tmp_path, world_edit=lambda w: w[w.year != 1900])
-    assert "no World total for 1900" in combo(meta, "owid_co2", "co2")["unavailable_reason"] and combo(meta, "primap_hist", "co2")["available"]
+    rep, meta, long = go(tmp_path, world_edit=lambda w: w[w.year != 1900])
+    assert any("no World total for 1900" in d for d in rep.deviations) and combo(meta, "primap_hist", "co2")["available"]
 
 
 def test_missing_years_count_as_zero_and_are_listed_not_interpolated(tmp_path):
@@ -253,7 +253,7 @@ def test_negative_annual_emissions_are_a_deviation(tmp_path):
 def test_each_source_fails_independently_with_an_explicit_reason(tmp_path):
     rep, meta, long = go(tmp_path, with_owid=False)
     o = combo(meta, "owid_co2", "co2")
-    assert o["available"] is False and "FileNotFoundError" in o["unavailable_reason"] and set(long.source) == {"primap_hist"}
+    assert o["available"] is False and any("FileNotFoundError" in d for d in rep.deviations) and set(long.source) == {"primap_hist"}
     assert combo(meta, "primap_hist", "co2")["available"] and combo(meta, "primap_hist", "total_ghg")["available"]
     assert any("owid_co2/co2 country shares unavailable" in d for d in rep.deviations)
 
@@ -274,15 +274,15 @@ def test_a_failure_overwrites_the_previous_outputs_instead_of_leaving_them(tmp_p
 
 
 def test_duplicate_rows_or_a_zero_total_make_only_that_combination_unavailable(tmp_path):
-    _, meta, _ = go(tmp_path, owid_edit=lambda r: pd.concat([r, r[r.iso_code == "AAA"].head(1)]))
-    assert "duplicate iso_code/year rows" in combo(meta, "owid_co2", "co2")["unavailable_reason"] and combo(meta, "primap_hist", "co2")["available"]
-    _, meta2, _ = go(tmp_path / "z" if (tmp_path / "z").mkdir() is None else tmp_path, primap_edit=lambda p: p.assign(total_ghg_mtco2e=np.where(p.year < 1900, 0.0, p.total_ghg_mtco2e)))
-    assert "a published year has a zero total" in combo(meta2, "primap_hist", "total_ghg")["unavailable_reason"] and combo(meta2, "primap_hist", "co2")["available"]
+    rep, meta, _ = go(tmp_path, owid_edit=lambda r: pd.concat([r, r[r.iso_code == "AAA"].head(1)]))
+    assert any("duplicate iso_code/year rows" in d for d in rep.deviations) and combo(meta, "primap_hist", "co2")["available"]
+    rep2, meta2, _ = go(tmp_path / "z" if (tmp_path / "z").mkdir() is None else tmp_path, primap_edit=lambda p: p.assign(total_ghg_mtco2e=np.where(p.year < 1900, 0.0, p.total_ghg_mtco2e)))
+    assert any("a published year has a zero total" in d for d in rep2.deviations) and combo(meta2, "primap_hist", "co2")["available"]
 
 
 def test_a_missing_required_column_is_a_reason_not_a_crash(tmp_path):
-    _, meta, _ = go(tmp_path, primap_edit=lambda p: p.drop(columns=["total_ghg_mtco2e"]))
-    assert "required column missing: total_ghg_mtco2e" in combo(meta, "primap_hist", "co2")["unavailable_reason"] and combo(meta, "owid_co2", "co2")["available"]
+    rep, meta, _ = go(tmp_path, primap_edit=lambda p: p.drop(columns=["total_ghg_mtco2e"]))
+    assert any("required column missing: total_ghg_mtco2e" in d for d in rep.deviations) and combo(meta, "owid_co2", "co2")["available"]
 
 
 def test_malformed_provenance_and_missing_crosswalk_do_not_stop_the_outputs(tmp_path):
@@ -328,7 +328,7 @@ def test_a_share_sum_violation_makes_the_combination_unavailable_instead_of_publ
     OWID is not on this guard (its denominator is the World total): its own invariant is the remainder tolerance, tested above."""
     monkeypatch.setattr(S, "SHARE_SUM_TOL", -1.0)
     rep, meta, long = go(tmp_path)
-    assert all(not c["available"] and "shares sum to" in c["unavailable_reason"] for c in meta["combinations"] if c["source"] == "primap_hist")
+    assert all(not c["available"] and any("shares sum to" in d for d in rep.deviations) for c in meta["combinations"] if c["source"] == "primap_hist")
     assert combo(meta, "owid_co2", "co2")["available"] and set(long.source) == {"owid_co2"}
     assert len([d for d in rep.deviations if "country shares unavailable" in d]) == 2
 

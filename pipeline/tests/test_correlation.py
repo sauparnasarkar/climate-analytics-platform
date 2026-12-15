@@ -242,7 +242,7 @@ def test_a_missing_catalog_overwrites_the_previous_output_with_explicit_nulls_an
     rep = C.run(str(tmp_path), notices_path=str(tmp_path / "notices.json"))  # must not raise
     out = json.loads((tmp_path / "correlation_headline.json").read_text())
     assert out["headline"] is None and out["secondary_fossil_only"] is None  # the stale regression is not left in place as current
-    assert "harmonized layer unavailable" in out["headline_unavailable_reason"] and "FileNotFoundError" in out["headline_unavailable_reason"]
+    assert any("harmonized layer unavailable" in d for d in rep.deviations) and any("FileNotFoundError" in d for d in rep.deviations)
     assert len([d for d in rep.deviations if "regression unavailable" in d]) == 3  # two headline variants + all-gas and all(v == {"available": False} for v in out["inputs"].values())
     assert_full_metadata(out)
 
@@ -255,7 +255,7 @@ def test_a_pairing_that_is_refused_becomes_a_reason_not_a_crash(tmp_path):
 
     rep, out = stage(tmp_path, edit_inputs=keep_ten_temperature_years)
     assert out["headline"] is None and out["secondary_fossil_only"] is None
-    assert "pairing refused" in out["headline_unavailable_reason"] and "at least 20 are required" in out["headline_unavailable_reason"]
+    assert any("pairing refused" in d for d in rep.deviations) and any("at least 20 are required" in d for d in rep.deviations)
     assert_full_metadata(out)
 
 
@@ -311,7 +311,7 @@ def test_a_malformed_table_overwrites_the_stale_output_with_nulls_and_does_not_r
     rep = C.run(str(tmp_path), notices_path=str(tmp_path / "notices.json"))  # must not raise a KeyError
     out = json.loads((tmp_path / "correlation_headline.json").read_text())
     assert out["headline"] is None and out["secondary_fossil_only"] is None
-    assert "required column(s) missing: year" in out["headline_unavailable_reason"] and len([d for d in rep.deviations if "regression unavailable" in d]) == 3  # two headline variants + all-gas
+    assert any("required column(s) missing: year" in d for d in rep.deviations) and len([d for d in rep.deviations if "regression unavailable" in d]) == 3  # two headline variants + all-gas
     assert_full_metadata(out)
 
 
@@ -353,7 +353,7 @@ def test_a_degenerate_predictor_makes_only_that_variant_unavailable(tmp_path):
         df.assign(cumulative_co2_mt=5.0).to_csv(p, index=False)
 
     rep, out = stage(tmp_path, edit_inputs=constant_fossil_cumulative)
-    assert out["secondary_fossil_only"] is None and "no variation" in out["secondary_fossil_only_unavailable_reason"]
+    assert out["secondary_fossil_only"] is None and any("no variation" in d for d in rep.deviations)
     assert out["headline"]["fit"]["slope"] > 0 and any("secondary_fossil_only regression unavailable" in d for d in rep.deviations)
     assert_full_metadata(out)
 
@@ -382,7 +382,7 @@ def test_a_malformed_catalog_overwrites_the_stale_output_with_nulls_and_does_not
     rep = C.run(str(tmp_path), notices_path=str(tmp_path / "notices.json"))  # must not raise a KeyError
     out = json.loads((tmp_path / "correlation_headline.json").read_text())
     assert out["headline"] is None and out["secondary_fossil_only"] is None
-    assert "malformed indicator entry" in out["headline_unavailable_reason"] and "owid_co2_world_cumulative_mt" in out["headline_unavailable_reason"]
+    assert any("malformed indicator entry" in d for d in rep.deviations) and any("owid_co2_world_cumulative_mt" in d for d in rep.deviations)
     assert_full_metadata(out)
 
 
@@ -402,7 +402,7 @@ def test_an_unexpected_exception_in_a_variant_still_rewrites_the_output_with_nul
     with caplog.at_level("ERROR"):
         rep = C.run(str(tmp_path), notices_path=str(tmp_path / "notices.json"))  # must not raise
     out = json.loads((tmp_path / "correlation_headline.json").read_text())
-    assert out["headline"] is None and "unexpected error: RuntimeError: boom" in out["headline_unavailable_reason"] and len(rep.deviations) == 3  # the two headline variants and the all-gas view
+    assert out["headline"] is None and any("RuntimeError: boom" in d for d in rep.deviations) and len(rep.deviations) == 3  # the two headline variants and the all-gas view
     assert any("unexpected error computing" in r.message for r in caplog.records)  # the traceback is logged, not swallowed silently
     assert_full_metadata(out)
 
@@ -626,13 +626,13 @@ def test_long_block_lengths_that_the_data_cannot_support_are_listed_not_hidden(t
     rep, out = stage(tmp_path, edit_inputs=drop_temperature_years(range(1874, 2025, 25)))  # runs of 24 consecutive years
     s = out["headline"]["stability"]
     assert [b["block_years"] for b in s["block_length_sensitivity"]] == [5, 10, 20]
-    assert [u["block_years"] for u in s["block_length_unavailable"]] == [30] and "no run of 30 consecutive calendar years" in s["block_length_unavailable"][0]["reason"]
+    assert [u["block_years"] for u in s["block_length_unavailable"]] == [30] and s["block_length_unavailable"][0]["reason"] == "the paired data cannot support this block length"
     assert "5 to 20 years" in s["summary"]
 
 
 def test_a_missing_primary_block_length_makes_the_variant_unavailable_with_the_reason(tmp_path):
     rep, out = stage(tmp_path, edit_inputs=drop_temperature_years(range(1857, 2025, 8)))  # runs of 7: the 10-year primary cannot be formed
-    assert out["headline"] is None and "no run of 10 consecutive calendar years" in out["headline_unavailable_reason"]
+    assert out["headline"] is None and any("no run of 10 consecutive calendar years" in d for d in rep.deviations)
     assert out["secondary_fossil_only"] is None and any("regression unavailable" in d for d in rep.deviations)
 
 
@@ -820,7 +820,7 @@ def test_all_gas_missing_catalog_overwrites_the_stale_file_with_nulls_and_full_m
     os.remove(tmp_path / "indicator_catalog.json")
     rep = C.run(str(tmp_path), notices_path=str(tmp_path / "n.json"))
     ag = read_all_gas(tmp_path)
-    assert ag["recent_all_gas"] is None and "harmonized layer unavailable" in ag["recent_all_gas_unavailable_reason"] and "FileNotFoundError" in ag["recent_all_gas_unavailable_reason"]
+    assert ag["recent_all_gas"] is None and any("harmonized layer unavailable" in d for d in rep.deviations) and any("FileNotFoundError" in d for d in rep.deviations)
     assert ag["name"] == "Recent all-gas relationship" and any("strongly correlated with time" in c for c in ag["caveats"]) and len(rep.deviations) == 3  # 2 headline variants + all-gas
 
 
@@ -832,7 +832,7 @@ def test_all_gas_short_overlap_is_a_reason_not_a_crash(tmp_path):
 
     rep, _ = stage(tmp_path, edit_inputs=keep_ten_years)
     ag = read_all_gas(tmp_path)
-    assert ag["recent_all_gas"] is None and "pairing refused" in ag["recent_all_gas_unavailable_reason"] and "at least 20 are required" in ag["recent_all_gas_unavailable_reason"]
+    assert ag["recent_all_gas"] is None and any("pairing refused" in d for d in rep.deviations) and any("at least 20 are required" in d for d in rep.deviations)
 
 
 def test_all_gas_non_positive_slope_is_flagged(tmp_path):

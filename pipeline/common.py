@@ -86,6 +86,22 @@ def fetch(url: str, retries: int = 3, timeout: int = 60, backoff: float = 2.0) -
     raise last_exc
 
 
+def error_detail(e: BaseException) -> str:
+    """The exception as an operator reads it. For `report.deviate` and the log only: it can name paths, URLs and values, so it never goes into a file the API serves."""
+    return f"{type(e).__name__}: {e}"
+
+
+def public_cause(e: BaseException) -> str:
+    """What can be said about a failure in a file the API serves: the kind of thing that failed, never the exception's own message (security review 2026-12-14, finding 6).
+    The detail goes to `report.deviate` (an alert) and the log; the API serves only the count of deviations."""
+    if isinstance(e, OSError):
+        name = os.path.basename(str(e.filename)) if getattr(e, "filename", None) else ""  # the file's name, never its folder
+        return f"a source file could not be read ({name})" if name else "a source file could not be read"
+    if isinstance(e, (ValueError, KeyError)):
+        return "the data did not pass a check"
+    return "an unexpected error stopped it"
+
+
 @dataclass
 class RunReport:
     """What one source's run did: counts and anything outside the norm. Deviations are
