@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+from api.routers.correlation import FAILURE_TEXT
+
 from mcp_server.climate import ClimateApiError, summarize_points
 from mcp_server.tools.climate import get_co2_concentration, get_correlation_metadata, get_temperature_anomaly
 
@@ -95,9 +97,9 @@ async def test_metadata_summarises_sources_and_trims_the_indicator_catalog(clima
 
 async def test_metadata_reports_pipeline_failures_and_missing_outputs(climate_client):
     body = await get_correlation_metadata()
-    # the shared fixture's last_run.json records one failure ("x": "boom"); the API names the stage
-    # and replaces the pipeline's own error text with a fixed message
-    assert body["summary"]["pipeline_failures"] == {"x": "The last refresh of this source failed."}
+    # the shared fixture's last_run.json records one failure ("x": "boom"); the API publishes only the
+    # stage name and a fixed message, never the stored exception text (security review 2026-12-14, finding 6)
+    assert body["summary"]["pipeline_failures"] == {"x": FAILURE_TEXT}
     assert isinstance(body["summary"]["stale_outputs"], list)
 
 

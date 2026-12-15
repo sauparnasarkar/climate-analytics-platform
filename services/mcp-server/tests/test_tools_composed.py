@@ -115,9 +115,9 @@ async def test_get_forecast_comparison_rejects_an_explicit_empty_countries_list(
 async def test_get_top_emitters_defaults_to_the_latest_year_with_data(bare_api_client, data_dir):
     # Reported in the Ask-page design review: the agent ranked 2020 because `year` was required and
     # the model had to guess one. Omitting it must use the latest populated year, and say which.
-    owid = owid_raw_world_map_series_df()
-    owid.to_csv(data_dir / "owid-co2-data.csv", index=False)
-    latest = int(owid.dropna(subset=["co2"])["year"].max())
+    df = owid_raw_world_map_series_df()
+    df.to_csv(data_dir / "owid-co2-data.csv", index=False)
+    latest = int(df["year"].max())  # from the fixture, so a data release that adds a year doesn't break this test
     explicit_latest = await get_top_emitters(year=latest, n=3)
     default = await get_top_emitters(n=3)
     assert default["year"] == latest and default == explicit_latest
