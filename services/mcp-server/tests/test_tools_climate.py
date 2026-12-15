@@ -95,8 +95,9 @@ async def test_metadata_summarises_sources_and_trims_the_indicator_catalog(clima
 
 async def test_metadata_reports_pipeline_failures_and_missing_outputs(climate_client):
     body = await get_correlation_metadata()
-    # the shared fixture's last_run.json records one failure ("x": "boom")
-    assert body["summary"]["pipeline_failures"] == {"x": "boom"}
+    # the shared fixture's last_run.json records one failure ("x": "boom"); the API names the stage
+    # and replaces the pipeline's own error text with a fixed message
+    assert body["summary"]["pipeline_failures"] == {"x": "The last refresh of this source failed."}
     assert isinstance(body["summary"]["stale_outputs"], list)
 
 
