@@ -1,4 +1,9 @@
 import '@testing-library/jest-dom/vitest';
+import { Blob as NodeBlob } from 'node:buffer';
+
+// jsdom replaces the global Blob with its own class, which Node 26's built-in Response no longer accepts as a body
+// (it stringifies it to "[object Blob]"). The code under test only ever runs in a browser, so give the tests Node's Blob.
+globalThis.Blob = NodeBlob as unknown as typeof Blob;
 
 // jsdom doesn't implement ResizeObserver at all — the design system's DataTable uses it
 // (scroll-hint sizing), so any test rendering DataTable would otherwise throw
