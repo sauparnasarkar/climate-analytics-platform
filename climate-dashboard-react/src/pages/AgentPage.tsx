@@ -85,6 +85,18 @@ export function AgentPage() {
     if (answerCount > 0) newestRef.current?.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }, [answerCount, reduceMotion]);
 
+  // Sending a question (the pinned bar at the bottom, "Ask a follow-up…") takes the page to the bottom, where the question and its progress appear:
+  // without this the view stays on the previous answer and the new question starts below the fold. Only the moment loading starts counts, so a
+  // progress update or the answer landing does not scroll again (the answer has its own scroll, above). Instant under reduced motion.
+  const wasLoadingRef = useRef(loading);
+  useEffect(() => {
+    const started = loading && !wasLoadingRef.current;
+    wasLoadingRef.current = loading;
+    if (!started) return;
+    cancelAnimationFrame(restoreFrameRef.current);
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, [loading, reduceMotion]);
+
   // Prefill + focus, shared by the starter cards, the follow-up chips and the "Try instead" tiles: one behaviour for every prompt the page offers
   //. The user lands in the textarea with the prompt ready to edit or send.
   const prefillAndFocus = (prompt: string) => {
