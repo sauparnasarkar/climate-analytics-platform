@@ -298,6 +298,13 @@ export interface ExplorerDataResponse {
   page_size: number;
 }
 
+/** The first years the agent's tools can answer from (GET /coverage): the annual per-country emissions series, and the temperature record
+ * (null until the climate pipeline has run). */
+export interface CoverageResponse {
+  emissions_start: number;
+  temperature_start: number | null;
+}
+
 export interface CountriesResponse {
   featured: string[];
   expanded: string[];

@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@syena/ds';
 import { PageChromeContext } from '../layouts/PageChrome';
 import { AgentPage } from './AgentPage';
+import { purposeFor } from '../agent/purpose';
 import { useAgentStream } from '../agent/useAgentStream';
+import { useCoverage } from '../hooks/useCoverage';
 import type { AgentQueryResult } from '../agent/types';
 import { stubSeriesColour } from '../test/slotColours';
 
@@ -16,6 +18,12 @@ import { stubSeriesColour } from '../test/slotColours';
 vi.mock('@syena/ds', async (orig) => ({ ...(await orig<typeof import('@syena/ds')>()), useSeriesColour: (slot: number) => stubSeriesColour(slot) }));
 
 vi.mock('../agent/useAgentStream', () => ({ useAgentStream: vi.fn() }));
+
+// The subtitle's two start years come from the API (/coverage); a fixed answer stands in.
+vi.mock('../hooks/useCoverage', () => ({ useCoverage: vi.fn() }));
+function stubCoverage(data: { emissions_start: number; temperature_start: number | null } | null = { emissions_start: 1990, temperature_start: 1850 }) {
+  vi.mocked(useCoverage).mockReturnValue({ data, error: null, loading: false });
+}
 
 // This page never renders a real chart/grid in these tests (results below are widget-free or
 // use get_methodology_notes' plain-text path), so no design system chart/grid stubbing is
@@ -65,6 +73,7 @@ function mutableStream(overrides: Partial<ReturnType<typeof useAgentStream>> = {
 
 beforeEach(() => {
   mockReducedMotion(false);
+  stubCoverage();
   // jsdom's scrollTo only logs "not implemented"; the page scrolls to the bottom when a question is sent.
   vi.stubGlobal('scrollTo', vi.fn());
 });
@@ -476,7 +485,7 @@ describe('AgentPage description under its heading on a phone', () => {
       </AskThreadProvider>
     </MemoryRouter>
   );
-  const DESCRIPTION = /Answers from emissions data from 1990 onward/;
+  const DESCRIPTION = /Answers from country emissions since 1990, warming since 1850, atmospheric CO₂ and the platform's forecasts, and how they connect\. Every chart shows its source\./;
 
   it('in the compact shell writes its own copy under the heading, once', () => {
     stubStream({});
@@ -494,5 +503,28 @@ describe('AgentPage description under its heading on a phone', () => {
     unmount();
     render(page());
     expect(screen.getAllByText(DESCRIPTION)).toHaveLength(1);
+  });
+});
+
+describe('the Ask page subtitle', () => {
+  it('names both start years, read from the coverage the API reports', () => {
+    expect(purposeFor(1990, 1850)).toBe("Answers from country emissions since 1990, warming since 1850, atmospheric CO₂ and the platform's forecasts, and how they connect. Every chart shows its source.");
+    expect(purposeFor(1975, 1880)).toContain('country emissions since 1975, warming since 1880,');
+  });
+
+  it('leaves a "since" out rather than guessing it while the years are unknown or when one is missing', () => {
+    expect(purposeFor(undefined, undefined)).toBe("Answers from country emissions, warming, atmospheric CO₂ and the platform's forecasts, and how they connect. Every chart shows its source.");
+    expect(purposeFor(1990, null)).toContain('country emissions since 1990, warming, atmospheric');
+  });
+
+  it('shows the years the coverage hook returns, and the plain wording until it has any', () => {
+    stubStream({});
+    stubCoverage({ emissions_start: 1992, temperature_start: 1851 });
+    const { unmount } = renderPage();
+    expect(screen.getByText(/country emissions since 1992, warming since 1851,/)).toBeInTheDocument();
+    unmount();
+    stubCoverage(null);
+    renderPage();
+    expect(screen.getByText(/^Answers from country emissions, warming, atmospheric CO₂/)).toBeInTheDocument();
   });
 });

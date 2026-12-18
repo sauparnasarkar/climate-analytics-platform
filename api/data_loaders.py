@@ -7,7 +7,7 @@ from functools import lru_cache
 
 import pandas as pd
 
-from .constants import CUMULATIVE_BASE_YEAR, FEATURED_COUNTRIES, WORLD_MAP_YEAR_EARLIEST, WORLD_MAP_YEAR_END, WORLD_MAP_YEAR_START
+from .constants import CUMULATIVE_BASE_YEAR, EMISSIONS_START_YEAR, FEATURED_COUNTRIES, WORLD_MAP_YEAR_EARLIEST, WORLD_MAP_YEAR_END, WORLD_MAP_YEAR_START
 
 def default_data_dir(env=os.environ) -> str:
     """`<repo>/data`, unless `GHG_DATA_DIR` names another folder. The override exists for a second API instance that runs this checkout's code against another checkout's
@@ -82,7 +82,7 @@ def load_raw() -> pd.DataFrame:
         "co2_growth_prct", "co2_per_gdp",
     ]
     df_r = pd.read_csv(path, usecols=cols)
-    return df_r[(df_r["country"].isin(load_expanded_countries())) & (df_r["year"] >= 1990)].copy()
+    return df_r[(df_r["country"].isin(load_expanded_countries())) & (df_r["year"] >= EMISSIONS_START_YEAR)].copy()
 
 
 @lru_cache(maxsize=1)
@@ -122,7 +122,7 @@ def load_raw_sovereign() -> pd.DataFrame:
         "co2_growth_prct", "co2_per_gdp",
     ]
     df_r = pd.read_csv(path, usecols=cols)
-    return df_r[df_r["iso_code"].notna() & (df_r["year"] >= 1990)].copy()
+    return df_r[df_r["iso_code"].notna() & (df_r["year"] >= EMISSIONS_START_YEAR)].copy()
 
 
 @lru_cache(maxsize=1)

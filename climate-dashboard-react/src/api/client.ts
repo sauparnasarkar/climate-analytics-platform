@@ -1,5 +1,6 @@
 import type {
   CountriesResponse,
+  CoverageResponse,
   CountryProfileResponse,
   EtsParametersResponse,
   ExplorerDataResponse,
@@ -87,6 +88,8 @@ export const api = {
   worldMapSeries: (startYear?: number) => get<WorldMapTimeSeries>(startYear === undefined ? '/overview/world-map-series' : `/overview/world-map-series?start_year=${startYear}`),
 
   listCountries: () => get<CountriesResponse>('/countries'),
+
+  coverage: () => get<CoverageResponse>('/coverage'),
 
   historicalTimeseries: (countries: string[], gas: string) => {
     const params = new URLSearchParams();

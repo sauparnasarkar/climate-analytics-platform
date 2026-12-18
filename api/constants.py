@@ -8,6 +8,11 @@ COUNTRIES = FEATURED_COUNTRIES  # back-compat alias — nothing new should refer
 
 MAX_SELECTED_COUNTRIES = 10
 
+# The first year of the annual per-country emissions series (load_raw / load_raw_sovereign filter on it, so the series behind
+# historical trends, country profiles, forecasts and the agent's tools all start here). /api/coverage reports it, and the Ask page's
+# subtitle reads it from there: one constant, so the copy and the data cannot diverge.
+EMISSIONS_START_YEAR = 1990
+
 # The animated choropleth's year range (SPEC.md §5.17). Kept separate from
 # PCT_CHANGE_BASELINE_YEAR below even though both are 1990 today -- one is the animation's
 # range start, the other is the "% change since" baseline year; they're conceptually distinct
