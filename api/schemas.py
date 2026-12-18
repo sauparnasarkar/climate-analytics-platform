@@ -286,6 +286,14 @@ class CountriesResponse(BaseModel):
     sovereign: list[str]
 
 
+class CoverageResponse(BaseModel):
+    """The first years the agent's tools can answer from, for the Ask page's subtitle. `emissions_start` is the annual per-country emissions
+    series (the constant the loaders filter on); `temperature_start` is the first year of the Berkeley Earth record in the pipeline's provenance,
+    null while that has not been generated."""
+    emissions_start: int
+    temperature_start: Optional[int] = None
+
+
 class ExplorerColumnDetail(BaseModel):
     id: str
     label: str

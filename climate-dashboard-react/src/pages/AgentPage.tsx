@@ -6,6 +6,8 @@ import { FollowUpChips } from '../agent/FollowUpChips';
 import { StarterPromptColumns } from '../agent/StarterPromptColumns';
 import { categoryFor } from '../agent/starterPrompts';
 import { useAskThread } from '../agent/askThread';
+import { useCoverage } from '../hooks/useCoverage';
+import { purposeFor } from '../agent/purpose';
 import { PageChrome, PageChromeContext } from '../layouts/PageChrome';
 
 // The Ask the Agent page.
@@ -40,9 +42,6 @@ function FailedAnswer({ query, message, actionLabel, onAction }: { query: string
   );
 }
 
-/** Said in the analysis bar on a wide screen and, on a phone, here under the heading. */
-const PURPOSE = "Answers from emissions data from 1990 onward, global temperature and CO₂ records, and the platform's forecasts. Every chart shows its source.";
-
 export function AgentPage() {
   // On a phone the analysis bar that carries the description is not on the page, so the page writes it under its own heading (inside the dashboard shell only).
   const compactShell = useShell()?.compact === true;
@@ -53,6 +52,8 @@ export function AgentPage() {
   const promptBarRef = useRef<HTMLTextAreaElement>(null);
   const newestRef = useRef<HTMLElement | null>(null);
   const reduceMotion = useReducedMotion();
+  const coverage = useCoverage().data;
+  const purpose = purposeFor(coverage?.emissions_start, coverage?.temperature_start);
 
   const hasSubmitted = answers.length > 0 || loading || error != null;
 
@@ -113,11 +114,11 @@ export function AgentPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24, minHeight: 'calc(100vh - 140px)', padding: hasSubmitted ? '16px 0 0' : '48px 24px' }}>
-      <PageChrome title="Ask the Agent" purpose={PURPOSE} ownsPurpose />
+      <PageChrome title="Ask the Agent" purpose={purpose} ownsPurpose />
       {!hasSubmitted && (
         <div style={{ textAlign: 'center', margin: '0 auto', maxWidth: 680 }}>
           <Text as="h2" type="title-lg">Ask about emissions and climate outcomes</Text>
-          {phoneShell ? <p className="syn-text-md" style={{ margin: '8px 0 0', color: 'var(--syn-color-text-muted)' }}>{PURPOSE}</p> : null}
+          {phoneShell ? <p className="syn-text-md" style={{ margin: '8px 0 0', color: 'var(--syn-color-text-muted)' }}>{purpose}</p> : null}
         </div>
       )}
 

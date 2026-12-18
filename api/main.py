@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
-from .routers import correlation, country_profile, countries, explorer, forecasts, historical, overview, scenarios
+from .routers import correlation, country_profile, countries, coverage, explorer, forecasts, historical, overview, scenarios
 from .schemas import HealthResponse
 
 
@@ -109,6 +109,7 @@ app.include_router(forecasts.router, prefix="/api")
 app.include_router(scenarios.router, prefix="/api")
 app.include_router(explorer.router, prefix="/api")
 app.include_router(countries.router, prefix="/api")
+app.include_router(coverage.router, prefix="/api")
 app.include_router(correlation.router, prefix="/api")
 
 
