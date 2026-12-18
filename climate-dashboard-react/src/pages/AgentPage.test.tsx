@@ -65,6 +65,8 @@ function mutableStream(overrides: Partial<ReturnType<typeof useAgentStream>> = {
 
 beforeEach(() => {
   mockReducedMotion(false);
+  // jsdom's scrollTo only logs "not implemented"; the page scrolls to the bottom when a question is sent.
+  vi.stubGlobal('scrollTo', vi.fn());
 });
 
 afterEach(() => {
@@ -130,6 +132,37 @@ describe('AgentPage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'China trends' })).toBeInTheDocument();
     expect(screen.getByText('Fetching historical emissions for China')).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Loading the answer' })).toBeInTheDocument();
+  });
+
+  it('scrolls to the bottom when a question is sent, once, and not again for progress or the answer', async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    const stream = mutableStream();
+    const user = userEvent.setup();
+    const { rerender } = renderPage();
+    await user.type(screen.getByLabelText('Ask about climate emissions'), 'China trends{Enter}');
+    expect(scrollTo).not.toHaveBeenCalled();
+    stream.loading = true;
+    stream.progress = { label: 'Fetching', percent: 10 };
+    rerender(page());
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
+    expect(scrollTo).toHaveBeenCalledWith({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+    stream.progress = { label: 'Fetching', percent: 60 };
+    rerender(page());
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('scrolls instantly to the bottom under reduced motion', async () => {
+    mockReducedMotion(true);
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    const stream = mutableStream();
+    const user = userEvent.setup();
+    const { rerender } = renderPage();
+    await user.type(screen.getByLabelText('Ask about climate emissions'), 'China trends{Enter}');
+    stream.loading = true;
+    rerender(page());
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'auto' })));
   });
 
   it('submits a typed question, shows it as an h2 with its category once the answer lands, and keeps earlier answers in order', async () => {
