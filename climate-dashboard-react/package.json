@@ -14,7 +14,7 @@
     "notices": "node scripts/generate-third-party-notices.mjs",
     "preview": "vite preview",
     "test": "NODE_OPTIONS=--no-experimental-webstorage vitest run",
-    "test:watch": "vitest",
+    "test:watch": "NODE_OPTIONS=--no-experimental-webstorage vitest",
     "check:night": "node scripts/check-night-surfaces.mjs",
     "check:table-filters": "node scripts/check-table-filters.mjs",
     "check:ask-layout": "node scripts/check-ask-layout.mjs",
