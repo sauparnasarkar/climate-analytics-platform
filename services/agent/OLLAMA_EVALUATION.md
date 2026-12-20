@@ -443,8 +443,10 @@ therefore not on identical case definitions, and the 2026-12-20 Qwen 4 time is a
   option, and a fixed low-effort entry for it, would each be a separate change. A second `low` run would be the next thing to
   look at before treating its 37/37 as stable.
 
-Raw results are on the Studio at `~/ClaudeWorkspace/eval-results/`: `results-muse15.json` (xhigh), `results-muse15-low.json`,
-`results-muse15-medium.json` and `results-qwen4-rerun-20261220.json`, outside the repo.
+The raw per-case results for these five runs (the three Glimmer efforts and the Qwen 4 re-run) were deleted from the Studio on
+2026-12-20, so the tables above are the record of them. Re-running them needs `evals/run_battery.py` with
+`LOCAL_LLM_MODEL=muse-glimmer-1.5-ctx32k` and `LOCAL_LLM_REASONING_EFFORT` set to `low`, `medium` or unset (xhigh).
+`muse-glimmer-1.5` and its `-ctx32k` variant stay installed on the Studio for use from coding harnesses.
 
 ## Reproducing the battery
 
