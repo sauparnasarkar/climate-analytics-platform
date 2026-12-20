@@ -70,6 +70,7 @@ DEFAULT_MODEL = "claude-sonnet-5"
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434/v1"
 DEFAULT_OLLAMA_MODEL = "qwen4-35b-a3b-ctx32k"
 OLLAMA_REQUEST_TIMEOUT_SECONDS = 150
+REASONING_EFFORTS = ("low", "medium", "high", "xhigh")
 
 
 def get_llm(model: str | None = None, *, provider: str | None = None) -> BaseChatModel:
@@ -89,8 +90,14 @@ def get_llm(model: str | None = None, *, provider: str | None = None) -> BaseCha
         # Muse Glimmer 1.5 defaults to "xhigh" reasoning, which made it ~4x slower than Qwen 4 on the
         # battery; Ollama's /v1 endpoint honours `reasoning_effort` (low|medium|high|xhigh) for it.
         # Opt-in and scoped to the Glimmer family, so every other local model's request is unchanged.
-        effort = os.environ.get("LOCAL_LLM_REASONING_EFFORT")
+        # Ollama silently accepts any string here (a typo just runs at the default), which would
+        # mislabel a sweep, so the value is normalised and checked rather than passed through.
+        effort = os.environ.get("LOCAL_LLM_REASONING_EFFORT", "").strip().lower()
         if effort and resolved.startswith("muse-glimmer"):
+            if effort not in REASONING_EFFORTS:
+                raise ValueError(
+                    f"Unknown LOCAL_LLM_REASONING_EFFORT {effort!r} -- expected one of {', '.join(REASONING_EFFORTS)}"
+                )
             extra["reasoning_effort"] = effort
 
         return ChatOpenAI(

@@ -51,6 +51,19 @@ def test_reasoning_effort_applies_to_glimmer_only_when_set(monkeypatch):
     assert get_llm("muse-glimmer-1.5-ctx32k").reasoning_effort is None
 
 
+def test_reasoning_effort_is_normalised_and_validated(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", " Medium ")
+    assert get_llm("muse-glimmer-1.5-ctx32k").reasoning_effort == "medium"
+    # Ollama accepts any string without error, so a typo must fail here instead of silently
+    # running at the default effort under a wrong label.
+    monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", "mediun")
+    with pytest.raises(ValueError, match="Unknown LOCAL_LLM_REASONING_EFFORT"):
+        get_llm("muse-glimmer-1.5-ctx32k")
+    # A model the setting does not apply to is not affected by a bad value.
+    assert get_llm("qwen4-35b-a3b-ctx32k").reasoning_effort is None
+
+
 def test_reasoning_effort_never_reaches_other_local_models(monkeypatch):
     # Scoped to the Glimmer family: Qwen 4 (the live model) and every other model keep the
     # request they always had, whatever the variable says.
