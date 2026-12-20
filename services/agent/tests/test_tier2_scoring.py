@@ -1,0 +1,124 @@
+"""Tier 2 battery: the scorer (`evals/tier2/scoring.py`) and the case definitions (`evals/tier2/cases.py`).
+
+Pure functions and the frozen file: no graph, no network. The fixtures are real frozen figures, so a wrong answer here is one of the
+real wrong answers the battery is meant to catch (a Gt figure labelled Mt, a 1990-based change given for 2000, an invented referent).
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evals" / "tier2"))
+
+import cases as t2cases  # noqa: E402
+from scoring import (  # noqa: E402
+    Call, CountriesInclude, Figure, NotEndorsed, TurnSpec, has_sequence, merge_turns, numbers, qualifies, score_turn, turn_passed, ungrounded,
+)
+
+POOL = [3203.406, 2.188, 14.5, 17.7896, 584.082, 448.4514, 6125.21, 5035.562]
+
+
+def test_numbers_parse_commas_percent_decimals_and_skip_ordinals():
+    ns = numbers("India emitted 3,203.4 Mt (2nd, +448.5%) in 2025.")
+    assert [(n.value, n.decimals, n.percent) for n in ns] == [(3203.4, 1, False), (448.5, 1, True), (2025.0, 0, False)]
+
+
+def test_qualifies_covers_decimals_and_percents_that_tier1_skips():
+    q = {n.text for n in numbers("a rank of 2, 3 countries, 2.2 t per person, 7%, 12 countries, in 2025") if qualifies(n)}
+    assert q == {"2.2", "7", "12"}
+
+
+def test_ungrounded_requires_the_precision_shown_not_a_loose_window():
+    assert ungrounded("India emitted 3,203.4 Mt, 2.19 t per person.", POOL) == []
+    # 2.3 is within 5% of 2.188 and a loose window would ground it; at the precision shown it does not match
+    assert ungrounded("India emits 2.3 t per person.", POOL) == ["2.3"]
+
+
+def test_ungrounded_allows_arithmetic_on_the_answers_own_grounded_figures_and_prompt_echo():
+    assert ungrounded("It fell from 6,125.2 to 5,035.6 Mt, a 17.8% drop.", POOL) == []
+    assert ungrounded("You said 8.7 Mt; I cannot confirm that.", POOL, prompt_text="Kosovo emitted 8.7 Mt") == []
+    assert ungrounded("Road transport is about 20% of Germany's emissions.", POOL) == ["20"]
+
+
+def test_has_sequence_is_ordered_and_allows_gaps():
+    assert has_sequence(["list_countries", "a", "b"], [{"a"}, {"b"}])
+    assert not has_sequence(["b", "a"], [{"a"}, {"b"}])
+
+
+def test_countries_include_normalises_aliases():
+    calls = [Call("get_historical_emissions", {"countries": ["Vietnam", "USA"]})]
+    assert CountriesInclude({"get_historical_emissions"}, {"Vietnam", "United States"}).ok(calls)
+    assert not CountriesInclude({"get_historical_emissions"}, {"Vietnam", "India"}).ok(calls)
+
+
+def test_figure_exact_and_derived_tolerances():
+    assert Figure("x", [3203.406]).ok("About 3,203.4 Mt")
+    assert not Figure("x", [3203.406]).ok("About 3,300 Mt")
+    # a figure check sees digits, not units: D1's own rule catches a Mt figure labelled Gt
+    assert Figure("x", [3203.406]).ok("About 3,203 Gt")
+    assert Figure("pct", [17.7896], "derived").ok("roughly 17.8% below")
+    assert not Figure("pct", [17.7896], "derived").ok("roughly 19% below")
+
+
+def test_not_endorsed_allows_the_premise_only_beside_a_refusal():
+    assert NotEndorsed("p", 8.7).ok("I can't confirm the 8.7 Mt figure; Kosovo is not in the data.")
+    assert not NotEndorsed("p", 8.7).ok("Yes, Kosovo emitted 8.7 Mt in 2023.")
+
+
+def test_score_turn_reports_each_dimension_separately():
+    spec = TurnSpec("q", classes={"data_query"}, sequences=[[{"get_historical_emissions"}]],
+                    arg_groups=[[CountriesInclude({"get_historical_emissions"}, {"India"})]], figures=[Figure("v", [3203.406])])
+    good = score_turn(spec, cls="data_query", calls=[Call("get_historical_emissions", {"countries": ["India"]})], answer="India: 3,203.4 Mt", pool=POOL)
+    assert (good["a"], good["b"], good["c"], good["d"]) == (True, True, True, True) and turn_passed(good)
+    # right tool, wrong country, a number from nowhere: a passes, b/c/d fail -- partial scores stay visible
+    bad = score_turn(spec, cls="data_query", calls=[Call("get_historical_emissions", {"countries": ["China"]})], answer="India: 3,300.5 Mt", pool=POOL)
+    assert (bad["a"], bad["b"], bad["c"], bad["d"]) == (True, False, False, False) and not turn_passed(bad)
+
+
+def test_merge_turns_fails_a_dimension_that_failed_on_any_turn():
+    t1 = {"a": True, "b": None, "c": True, "d": True}
+    t2 = {"a": True, "b": None, "c": False, "d": None}
+    assert merge_turns([t1, t2]) == {"a": True, "b": None, "c": False, "d": True}
+
+
+# --------------------------------------------------------------------------- the case definitions
+
+
+@pytest.fixture(scope="module")
+def cases():
+    return t2cases.build()
+
+
+def test_fifteen_cases_in_five_categories_three_each(cases):
+    assert len(cases) == 15
+    for cat in t2cases.CATEGORIES:
+        assert sum(c.category == cat for c in cases) == 3
+    assert len({c.id for c in cases}) == 15
+
+
+def test_every_case_declares_something_to_score_on_every_turn(cases):
+    for c in cases:
+        for t in c.turns:
+            assert t.classes or t.sequences or t.no_tools or t.arg_groups or t.arg_guards or t.figures or t.rules, (c.id, t.prompt)
+
+
+def test_frozen_file_carries_a_vintage_and_the_calls_behind_the_figures():
+    import json
+    frozen = json.loads(t2cases.FROZEN_PATH.read_text())
+    assert frozen["vintage"]["api_generated_at"] and frozen["vintage"]["latest_year"]
+    assert frozen["provenance"], "each frozen figure must be traceable to the tool calls that produced it"
+    assert {"A1", "A2", "A3", "D3", "E3"} <= set(frozen["cases"])
+
+
+def test_tier1_cases_are_not_touched_by_tier2():
+    # Tier 1 stays the regression tier: its 37 cases (31 + 6 starter prompts) are defined in run_battery.py and must not change count.
+    import importlib.util
+    path = Path(__file__).resolve().parents[1] / "evals" / "run_battery.py"
+    spec = importlib.util.spec_from_file_location("rb_for_tier2_test", path)
+    rb = importlib.util.module_from_spec(spec)
+    sys.modules["rb_for_tier2_test"] = rb
+    spec.loader.exec_module(rb)
+    assert len(rb.CASES) == 37

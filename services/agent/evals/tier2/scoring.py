@@ -185,6 +185,16 @@ class ArgEquals:
 
 
 @dataclass
+class UsedTool:
+    """At least one call from `tools` (for a case where several tools legitimately answer, and no argument decides it)."""
+
+    tools: set[str]
+
+    def ok(self, calls: list[Call]) -> bool:
+        return any(c.tool in self.tools for c in calls)
+
+
+@dataclass
 class OnlyCountries:
     """No call may name a country outside `allowed` (the guard against inventing a referent)."""
 
