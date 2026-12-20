@@ -40,6 +40,28 @@ def test_ollama_provider_respects_local_llm_model_override(monkeypatch):
     assert llm.model_name == "qwen4-35b-a3b-ctx32k"
 
 
+def test_reasoning_effort_applies_to_glimmer_only_when_set(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", "low")
+    assert get_llm("muse-glimmer-1.5-ctx32k").reasoning_effort == "low"
+    # Opt-in: unset (or empty) leaves the model on its own default.
+    monkeypatch.delenv("LOCAL_LLM_REASONING_EFFORT")
+    assert get_llm("muse-glimmer-1.5-ctx32k").reasoning_effort is None
+    monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", "")
+    assert get_llm("muse-glimmer-1.5-ctx32k").reasoning_effort is None
+
+
+def test_reasoning_effort_never_reaches_other_local_models(monkeypatch):
+    # Scoped to the Glimmer family: Qwen 4 (the live model) and every other model keep the
+    # request they always had, whatever the variable says.
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", "low")
+    for model in ("qwen4-35b-a3b-ctx32k", "gpt-oss:20b-ctx32k", "qwen3.8-27b-ctx32k"):
+        assert get_llm(model).reasoning_effort is None
+    monkeypatch.setenv("LOCAL_LLM_MODEL", "qwen4-35b-a3b-ctx32k")
+    assert get_llm().reasoning_effort is None
+
+
 def test_unknown_provider_raises(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "not-a-real-provider")
     with pytest.raises(ValueError, match="Unknown LLM_PROVIDER"):

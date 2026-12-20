@@ -385,10 +385,11 @@ Qwen 4 row was re-run the same day on the same code.
 
 Ollama documents a reasoning effort for the model (`low`, `medium`, `high`, `xhigh`, default `xhigh`) and its
 OpenAI-compatible `/v1` endpoint honours `reasoning_effort` (a short test question used 140, 392, 614 and 626 completion
-tokens at the four levels). The sweep passed it through a **local, unmerged patch to `llm.py`** (an opt-in
-`LOCAL_LLM_REASONING_EFFORT` variable applied only to `muse-glimmer*` models, so every other model's request is unchanged).
-That patch is not in the repo: `get_llm()` as merged never sends a reasoning effort, so the Glimmer rows other than
-`xhigh` are not reproducible from `main`.
+tokens at the four levels). The sweep passed it through an opt-in `LOCAL_LLM_REASONING_EFFORT` variable in
+`get_llm()`, applied only to `muse-glimmer*` models, so every other model's request is unchanged. The sweep ran from a
+worktree carrying that change before it was merged; it is now in `main`, and the `low` and `medium` rows reproduce with
+`LOCAL_LLM_REASONING_EFFORT=low` (or `medium`) set next to `LOCAL_LLM_MODEL=muse-glimmer-1.5-ctx32k`. Nothing sets the
+variable in the deployed service, so a Glimmer chosen in the admin panel would still run at its `xhigh` default.
 
 | Model | Passed | Total time | Data-query avg | Starter-prompt avg | Slowest case |
 |---|---|---|---|---|---|

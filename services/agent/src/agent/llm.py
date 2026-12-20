@@ -84,13 +84,23 @@ def get_llm(model: str | None = None, *, provider: str | None = None) -> BaseCha
     if provider == "ollama":
         from langchain_openai import ChatOpenAI
 
+        resolved = model or os.environ.get("LOCAL_LLM_MODEL", DEFAULT_OLLAMA_MODEL)
+        extra = {}
+        # Muse Glimmer 1.5 defaults to "xhigh" reasoning, which made it ~4x slower than Qwen 4 on the
+        # battery; Ollama's /v1 endpoint honours `reasoning_effort` (low|medium|high|xhigh) for it.
+        # Opt-in and scoped to the Glimmer family, so every other local model's request is unchanged.
+        effort = os.environ.get("LOCAL_LLM_REASONING_EFFORT")
+        if effort and resolved.startswith("muse-glimmer"):
+            extra["reasoning_effort"] = effort
+
         return ChatOpenAI(
             base_url=os.environ.get("LOCAL_LLM_URL", DEFAULT_OLLAMA_URL),
             api_key=os.environ.get("LOCAL_LLM_API_KEY", "ollama"),
-            model=model or os.environ.get("LOCAL_LLM_MODEL", DEFAULT_OLLAMA_MODEL),
+            model=resolved,
             temperature=0.0,
             max_retries=0,
             timeout=OLLAMA_REQUEST_TIMEOUT_SECONDS,
+            **extra,
         )
 
     if provider != "anthropic":
