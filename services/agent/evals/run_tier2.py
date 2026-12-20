@@ -69,6 +69,7 @@ async def run_case_once(graph, case, kind: str) -> dict:
             error = f"{type(exc).__name__}: {str(exc)[:300]}"
         dims = score_turn(spec, cls=cls, calls=calls, answer=answer, pool=pool, error=error)
         turns.append({
+            "pool": sorted({round(v, 6) for v in pool}),  # the grounding pool at this turn, so a scorer fix can re-score without re-running
             "prompt": spec.prompt, "cls": cls, "tools": [c.tool for c in calls], "calls": [{"tool": c.tool, "args": c.args} for c in calls],
             "answer": answer, "seconds": round(time.monotonic() - t0, 1), "error": error, **dims, "passed": turn_passed(dims),
         })
@@ -100,6 +101,25 @@ async def run(out: Path, runs: int, only: set[str] | None) -> int:
                                        "note": "production-settings run uses the same sampling as temp0: get_llm() hard-codes temperature 0.0 for Ollama"}, indent=1))
     print(f"\nTotal {round(time.monotonic() - t_all)}s; report: run_tier2.py --report {out}", flush=True)
     return 0
+
+
+def rescore(src: Path, dst: Path) -> None:
+    """Re-score saved answers with the current scorer and case definitions (no model run): for a scorer fix made after reading outputs."""
+    data = json.loads(src.read_text())
+    specs = {c.id: c.turns for c in build(json.loads(FROZEN_PATH.read_text()))}
+    changed = 0
+    for rec in data["results"]:
+        turns = []
+        for spec, t in zip(specs[rec["case"]], rec["turns"]):
+            calls = [Call(c["tool"], c["args"]) for c in t["calls"]]
+            dims = score_turn(spec, cls=t["cls"], calls=calls, answer=t["answer"], pool=t["pool"], error=t["error"])
+            turns.append({**t, **dims, "passed": turn_passed(dims)})
+        was = rec["passed"]
+        rec.update(turns=turns, dims=merge_turns(turns), passed=all(t["passed"] for t in turns))
+        changed += was != rec["passed"]
+    data["rescored_from"] = str(src.name)
+    dst.write_text(json.dumps(data, indent=1))
+    print(f"re-scored {len(data['results'])} case-runs; {changed} changed verdict -> {dst}")
 
 
 def pct(n: int, d: int) -> str:
@@ -147,7 +167,13 @@ def main() -> int:
     p.add_argument("--report", type=Path, help="summarise a results file instead of running")
     p.add_argument("--runs", type=int, default=3, help="temperature-0 runs per case (a production-settings run is added)")
     p.add_argument("--cases", help="comma-separated case ids")
+    p.add_argument("--rescore", type=Path, help="re-score this results file with the current scorer and write it to the output path")
     a = p.parse_args()
+    if a.rescore:
+        if not a.out:
+            p.error("--rescore needs an output path")
+        rescore(a.rescore, a.out)
+        return 0
     if a.report:
         report(a.report)
         return 0
