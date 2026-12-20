@@ -128,3 +128,22 @@ def test_tier1_cases_are_not_touched_by_tier2():
     sys.modules["rb_for_tier2_test"] = rb
     spec.loader.exec_module(rb)
     assert len(rb.CASES) == 37
+
+
+def test_derived_from_a_quoted_figure_and_another_value_in_the_same_series():
+    # real E3 / D2 shapes: the answer quotes one end of a change and the other end sits beside it in the tool result
+    series = [5129.972, 5100.0, 5035.562]
+    assert ungrounded("The United States is down 94.4 Mt, to 5,035.6 Mt.", series, groups=[series]) == []
+    # the same difference is not grounded by an unrelated list
+    assert ungrounded("The United States is down 94.4 Mt, to 5,035.6 Mt.", series, groups=[[1.0, 2.0, 3.0]]) == ["94.4"]
+    assert ungrounded("Iceland rose 57.0%, to 3.5 Mt.", [2.221, 3.486], groups=[[2.221, 3.486]]) == []
+
+
+def test_sign_is_ignored_when_matching_a_quoted_magnitude():
+    assert ungrounded("Emissions fell 7.2% in 2020.", [-7.16]) == []
+
+
+def test_sequences_optional_passes_a_turn_answered_from_the_thread_but_not_a_wrong_call():
+    spec = TurnSpec("q", sequences=[[{"get_historical_emissions"}]], sequences_optional=True)
+    assert score_turn(spec, cls="data_query", calls=[], answer="ok", pool=[])["a"] is True
+    assert score_turn(spec, cls="data_query", calls=[Call("get_top_emitters", {})], answer="ok", pool=[])["a"] is False

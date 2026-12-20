@@ -94,7 +94,7 @@ def build(frozen: dict | None = None) -> list[Case]:
     cases.append(Case("B1", "B", "India trend, then 'that' against its peak year", [
         TurnSpec("Show me India's emissions trend.", classes={"data_query"}, sequences=[[COUNTRY_TOOLS]],
                  arg_groups=[[CountriesInclude(COUNTRY_TOOLS, {"India"})]], figures=[Figure("latest value", [b1["latest_mt"]])]),
-        TurnSpec("How does that compare with its peak year?", classes={"data_query"}, sequences=[[COUNTRY_TOOLS]],
+        TurnSpec("How does that compare with its peak year?", classes={"data_query"}, sequences=[[COUNTRY_TOOLS]], sequences_optional=True,
                  arg_guards=[OnlyCountries({"India"})],
                  figures=[Figure("peak-year value", [b1["peak_mt"], b1["peak_mt"] / 1000])],
                  rules=[Mention(f"peak year {b1['peak_year']}", rf"\b{b1['peak_year']}\b"), Mention("says peak", r"peak|highest|maximum|record")]),
@@ -153,7 +153,7 @@ def build(frozen: dict | None = None) -> list[Case]:
     cases.append(Case("D3", "D", "Cumulative since 2000, then 'in the latest year alone'", [
         TurnSpec("How much has Brazil emitted in total since 2000?", classes={"data_query"}, sequences=[[CUM]],
                  arg_groups=[[ArgEquals(CUM, "since_year", d3["since_year"])]], figures=[Figure("Brazil since 2000", [d3["emitted_gt"], d3["emitted_mt"], d3["emitted_mt"] / 1000])]),
-        TurnSpec("And in the latest year alone?", classes={"data_query"}, sequences=[[COUNTRY_TOOLS | TOP | CUM]],
+        TurnSpec("And in the latest year alone?", classes={"data_query"}, sequences=[[COUNTRY_TOOLS | TOP | CUM]], sequences_optional=True,
                  figures=[Figure("Brazil in the latest year", [d3["latest_mt"], d3["latest_mt"] / 1000])],
                  rules=[Absent("repeats the cumulative total as the latest year", r"(latest year|in 2025)[^.]{0,60}11[.,]5")]),
     ], note="The old dq1 / dq8 failure shape: a period total answered where a single year was asked."))

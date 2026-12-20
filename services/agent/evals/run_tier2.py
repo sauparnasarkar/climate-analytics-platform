@@ -32,7 +32,8 @@ sys.path.insert(0, str(HERE / "tier2"))
 from agent.graph import build_graph  # noqa: E402
 from agent.mcp_client import get_mcp_tools  # noqa: E402
 from cases import CATEGORIES, FROZEN_PATH, build  # noqa: E402
-from scoring import Call, collect_floats, merge_turns, score_turn, turn_passed  # noqa: E402
+from langchain_core.messages import ToolMessage  # noqa: E402
+from scoring import Call, collect_floats, collect_groups, merge_turns, score_turn, turn_passed  # noqa: E402
 
 TURN_TIMEOUT_SECONDS = 600
 
@@ -48,9 +49,22 @@ async def vintage_check(frozen: dict) -> dict:
     return {"frozen_generated_at": frozen_at, "live_generated_at": live, "matches": live == frozen_at}
 
 
-async def run_case_once(graph, case, kind: str) -> dict:
+def _tool_text(content) -> object:
+    """A ToolMessage's content as the model saw it (the capped, summarised view): JSON when it parses, else the text."""
+    if isinstance(content, list):
+        content = "".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in content)
+    try:
+        return json.loads(content)
+    except (TypeError, ValueError):
+        return content
+
+
+async def run_case_once(graph, case, kind: str, doc_floats: list[float]) -> dict:
     config = {"configurable": {"thread_id": f"t2-{case.id}-{uuid.uuid4().hex[:8]}"}}
-    pool: list[float] = []  # grounding is against every tool result seen in the thread so far
+    # Grounding is against everything the model was given in the thread: each full tool result, the capped view it actually saw
+    # (which carries labels such as "95% simulated interval"), and the numbers in the tool descriptions ("~40-country").
+    pool: list[float] = list(doc_floats)
+    groups: list[list[float]] = []
     turns = []
     t_case = time.monotonic()
     for spec in case.turns:
@@ -64,12 +78,20 @@ async def run_case_once(graph, case, kind: str) -> dict:
             calls = [Call(r.tool_name, dict(r.args)) for r in records]
             for r in records:
                 collect_floats(r.result, pool)
+                collect_groups(r.result, groups)
+            for m in result["messages"]:
+                if isinstance(m, ToolMessage):
+                    seen = _tool_text(m.content)
+                    collect_floats(seen, pool)
+                    collect_groups(seen, groups)
             answer = result["response_text"]
         except Exception as exc:  # noqa: BLE001 -- record, do not crash the run
             error = f"{type(exc).__name__}: {str(exc)[:300]}"
-        dims = score_turn(spec, cls=cls, calls=calls, answer=answer, pool=pool, error=error)
+        dims = score_turn(spec, cls=cls, calls=calls, answer=answer, pool=pool, error=error, groups=groups)
         turns.append({
-            "pool": sorted({round(v, 6) for v in pool}),  # the grounding pool at this turn, so a scorer fix can re-score without re-running
+            # the grounding pool and its numeric lists at this turn, so a scorer fix can re-score without re-running the model
+            "pool": sorted({round(v, 6) for v in pool}),
+            "groups": [list(g) for g in {tuple(round(v, 6) for v in g) for g in groups}],
             "prompt": spec.prompt, "cls": cls, "tools": [c.tool for c in calls], "calls": [{"tool": c.tool, "args": c.args} for c in calls],
             "answer": answer, "seconds": round(time.monotonic() - t0, 1), "error": error, **dims, "passed": turn_passed(dims),
         })
@@ -87,12 +109,15 @@ async def run(out: Path, runs: int, only: set[str] | None) -> int:
     if not vintage["matches"]:
         print(f"WARNING: data vintage differs from the frozen figures: {vintage}. Re-run tier2/freeze.py and read the diff.", flush=True)
     graph = await build_graph()
+    doc_floats: list[float] = []
+    for tool in await get_mcp_tools():
+        collect_floats(tool.description or "", doc_floats)
     schedule = [(f"temp0-{i + 1}") for i in range(runs)] + ["production-settings"]
     results: list[dict] = []
     t_all = time.monotonic()
     for case in cases:
         for kind in schedule:
-            rec = await run_case_once(graph, case, kind)
+            rec = await run_case_once(graph, case, kind, doc_floats)
             results.append(rec)
             d = rec["dims"]
             flag = "".join(f"{k}={'-' if d[k] is None else int(d[k])} " for k in "abcd")
@@ -112,7 +137,7 @@ def rescore(src: Path, dst: Path) -> None:
         turns = []
         for spec, t in zip(specs[rec["case"]], rec["turns"]):
             calls = [Call(c["tool"], c["args"]) for c in t["calls"]]
-            dims = score_turn(spec, cls=t["cls"], calls=calls, answer=t["answer"], pool=t["pool"], error=t["error"])
+            dims = score_turn(spec, cls=t["cls"], calls=calls, answer=t["answer"], pool=t["pool"], error=t["error"], groups=t.get("groups"))
             turns.append({**t, **dims, "passed": turn_passed(dims)})
         was = rec["passed"]
         rec.update(turns=turns, dims=merge_turns(turns), passed=all(t["passed"] for t in turns))

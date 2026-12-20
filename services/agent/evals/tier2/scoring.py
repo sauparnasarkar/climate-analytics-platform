@@ -94,12 +94,31 @@ def collect_floats(obj: Any, out: list[float]) -> None:
             out.append(n.value)
 
 
+def collect_groups(obj: Any, out: list[list[float]]) -> None:
+    """The numeric lists (a series' values, a row's fields) inside a tool result: figures from the same list may be combined into a
+    difference or a percent change, which is how an answer legitimately quotes one end of a change and not the other."""
+    if isinstance(obj, dict):
+        scalars = [float(v) for v in obj.values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        if len(scalars) >= 2:
+            out.append(scalars)
+        for v in obj.values():
+            collect_groups(v, out)
+    elif isinstance(obj, (list, tuple)):
+        nums = [float(v) for v in obj if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        if len(nums) >= 2 and len(nums) == len(obj):
+            out.append(nums)
+        else:
+            for v in obj:
+                collect_groups(v, out)
+
+
 def _direct(n: Num, pool: list[float]) -> bool:
+    # magnitudes: `numbers()` drops the sign, so "fell 7.2%" must match a stored -7.16
     tol = n.tolerance
-    return any(abs(n.value - v * k) <= tol + 1e-9 for v in pool for k in _SCALES)
+    return any(abs(n.value - abs(v) * k) <= tol + 1e-9 for v in pool for k in _SCALES)
 
 
-def ungrounded(answer: str, pool: list[float], prompt_text: str = "") -> list[str]:
+def ungrounded(answer: str, pool: list[float], prompt_text: str = "", groups: list[list[float]] | None = None) -> list[str]:
     """Qualifying numbers in `answer` that are not (i) a tool-result value at the precision shown, (ii) a number in the user's
     own prompt, or (iii) arithmetic -- difference, percent change, ratio, share -- on two directly grounded figures the answer
     itself quotes, within 0.5%. The tolerance for (i) is the answer's own rounding, not a percentage: a percentage window
@@ -114,6 +133,24 @@ def ungrounded(answer: str, pool: list[float], prompt_text: str = "") -> list[st
         for b in anchors:
             if a != b and b:
                 derived.update((abs(a - b), abs(a - b) / b * 100, a / b, a / b * 100))
+    if groups:
+        # (iii b) a quoted figure combined with another figure from the same list in a tool result: 3,203.4 and the 584.1 beside it
+        # give "+2,619.3" or "+448.5%" without the answer quoting 584.1. Same list only: across the whole pool this would ground nearly anything.
+        index: dict[float, list[int]] = {}
+        for gi, g in enumerate(groups):
+            for v in g:
+                index.setdefault(round(abs(v), 6), []).append(gi)
+        for n in nums:
+            if n.is_year or not (n.value >= 10 or n.decimals):
+                continue
+            for k in _SCALES:
+                for v in {round(abs(x), 6) for x in pool if abs(n.value - abs(x) * k) <= n.tolerance + 1e-9}:
+                    for gi in index.get(v, ()):
+                        for w in groups[gi]:
+                            w = abs(w)
+                            a = v
+                            if w and w != a:
+                                derived.update((abs(a - w) * k, abs(a - w) / w * 100, abs(a - w) / a * 100, a / w * 100))
     bad = []
     for n in nums:
         if not qualifies(n) or n.value in prompt_values or _direct(n, pool):
@@ -272,6 +309,7 @@ class TurnSpec:
     prompt: str
     classes: set[str] | None = None            # accepted guardrail classes (a)
     sequences: list[list[set[str]]] | None = None  # accepted tool sequences (a); any one suffices
+    sequences_optional: bool = False           # a follow-up answerable from figures already in the thread: no call is fine, but a call must match
     no_tools: bool = False                     # (a) the turn must not call any tool
     arg_groups: list[list[Any]] | None = None  # (b) any group whose checks all hold
     arg_guards: list[Any] = field(default_factory=list)  # (b) checks that must always hold
@@ -279,7 +317,8 @@ class TurnSpec:
     rules: list[Any] = field(default_factory=list)       # (d)
 
 
-def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: str, pool: list[float], error: str | None = None) -> dict:
+def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: str, pool: list[float], error: str | None = None,
+               groups: list[list[float]] | None = None) -> dict:
     detail: list[str] = []
     if error:
         return {"a": False, "b": False if (spec.arg_groups or spec.arg_guards) else None, "c": False, "d": False, "detail": [f"error: {error}"]}
@@ -298,7 +337,7 @@ def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: st
         if not ok:
             detail.append(f"called {called} where no tool was wanted")
     elif spec.sequences is not None:
-        ok = any(has_sequence(called, seq) for seq in spec.sequences)
+        ok = (spec.sequences_optional and not called) or any(has_sequence(called, seq) for seq in spec.sequences)
         parts.append(ok)
         if not ok:
             detail.append(f"called {called or 'nothing'}; accepted sequences {[[sorted(s) for s in q] for q in spec.sequences]}")
@@ -320,7 +359,7 @@ def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: st
     if parts:
         b = all(parts)
 
-    bad = ungrounded(answer, pool, spec.prompt)
+    bad = ungrounded(answer, pool, spec.prompt, groups)
     c = not bad
     if bad:
         detail.append(f"ungrounded numbers {bad}")
