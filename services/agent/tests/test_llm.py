@@ -40,38 +40,64 @@ def test_ollama_provider_respects_local_llm_model_override(monkeypatch):
     assert llm.model_name == "qwen4-35b-a3b-ctx32k"
 
 
-def test_reasoning_effort_applies_to_glimmer_only_when_set(monkeypatch):
+def test_reasoning_effort_is_opt_in(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "ollama")
     monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", "low")
     assert get_llm("muse-glimmer-1.5-ctx32k").reasoning_effort == "low"
-    # Opt-in: unset (or empty) leaves the model on its own default.
-    monkeypatch.delenv("LOCAL_LLM_REASONING_EFFORT")
-    assert get_llm("muse-glimmer-1.5-ctx32k").reasoning_effort is None
-    monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", "")
-    assert get_llm("muse-glimmer-1.5-ctx32k").reasoning_effort is None
+    # Unset or empty sends nothing, so a model keeps its own default (and the deployed service,
+    # which sets nothing, sends the same request as before for every model).
+    for model in ("muse-glimmer-1.5-ctx32k", "qwen4-35b-a3b-ctx32k", "gpt-oss:20b-ctx32k"):
+        monkeypatch.delenv("LOCAL_LLM_REASONING_EFFORT", raising=False)
+        assert get_llm(model).reasoning_effort is None
+        monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", "")
+        assert get_llm(model).reasoning_effort is None
 
 
-def test_reasoning_effort_is_normalised_and_validated(monkeypatch):
+def test_reasoning_effort_is_normalised(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "ollama")
     monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", " Medium ")
     assert get_llm("muse-glimmer-1.5-ctx32k").reasoning_effort == "medium"
-    # Ollama accepts any string without error, so a typo must fail here instead of silently
-    # running at the default effort under a wrong label.
-    monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", "mediun")
-    with pytest.raises(ValueError, match="Unknown LOCAL_LLM_REASONING_EFFORT"):
-        get_llm("muse-glimmer-1.5-ctx32k")
-    # A model the setting does not apply to is not affected by a bad value.
-    assert get_llm("qwen4-35b-a3b-ctx32k").reasoning_effort is None
 
 
-def test_reasoning_effort_never_reaches_other_local_models(monkeypatch):
-    # Scoped to the Glimmer family: Qwen 4 (the live model) and every other model keep the
-    # request they always had, whatever the variable says.
+@pytest.mark.parametrize(
+    "model, effort",
+    [
+        ("muse-glimmer-1.5-ctx32k", "xhigh"),
+        ("qwen4-35b-a3b-ctx32k", "none"),
+        ("qwen4:35b-a3b", "high"),
+        ("gpt-oss:20b-ctx32k", "medium"),
+    ],
+)
+def test_reasoning_effort_reaches_each_supported_family(monkeypatch, model, effort):
     monkeypatch.setenv("LLM_PROVIDER", "ollama")
-    monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", "low")
-    for model in ("qwen4-35b-a3b-ctx32k", "gpt-oss:20b-ctx32k", "qwen3.8-27b-ctx32k"):
+    monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", effort)
+    assert get_llm(model).reasoning_effort == effort
+
+
+@pytest.mark.parametrize(
+    "model, effort",
+    [
+        ("muse-glimmer-1.5-ctx32k", "mediun"),  # typo: Ollama would run it at the default, unlabelled
+        ("muse-glimmer-1.5-ctx32k", "none"),
+        ("gpt-oss:20b-ctx32k", "xhigh"),  # measured: runs as "high"
+        ("gpt-oss:20b-ctx32k", "none"),  # measured: runs as "low"
+    ],
+)
+def test_reasoning_effort_rejects_a_level_the_model_does_not_have(monkeypatch, model, effort):
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", effort)
+    with pytest.raises(ValueError, match="Unknown LOCAL_LLM_REASONING_EFFORT"):
+        get_llm(model)
+
+
+def test_reasoning_effort_ignored_for_models_outside_the_table(monkeypatch):
+    # Untested families (Qwen 3.x, ...) are not sent the setting, and a value that would be invalid
+    # for a listed model does not raise for them.
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("LOCAL_LLM_REASONING_EFFORT", "mediun")
+    for model in ("qwen3.8-27b-ctx32k", "qwen3.6-35b-a3b-ctx32k", "llama3.1:8b"):
         assert get_llm(model).reasoning_effort is None
-    monkeypatch.setenv("LOCAL_LLM_MODEL", "qwen4-35b-a3b-ctx32k")
+    monkeypatch.setenv("LOCAL_LLM_MODEL", "qwen3.8-27b-ctx32k")
     assert get_llm().reasoning_effort is None
 
 
