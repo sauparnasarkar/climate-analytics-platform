@@ -70,6 +70,14 @@ DEFAULT_MODEL = "claude-sonnet-5"
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434/v1"
 DEFAULT_OLLAMA_MODEL = "qwen4-35b-a3b-ctx32k"
 OLLAMA_REQUEST_TIMEOUT_SECONDS = 150
+# Model-name prefix -> the reasoning efforts that model actually distinguishes (measured on the
+# Mac Studio, 2026-12-20: completion tokens per level). Adding a model is one row plus a test.
+# gpt-oss has three levels: "none" ran as "low" and "xhigh" as "high", so neither is accepted.
+REASONING_EFFORTS = {
+    "muse-glimmer": ("low", "medium", "high", "xhigh"),
+    "qwen4": ("none", "low", "medium", "high", "xhigh"),
+    "gpt-oss": ("low", "medium", "high"),
+}
 
 
 def get_llm(model: str | None = None, *, provider: str | None = None) -> BaseChatModel:
@@ -84,13 +92,30 @@ def get_llm(model: str | None = None, *, provider: str | None = None) -> BaseCha
     if provider == "ollama":
         from langchain_openai import ChatOpenAI
 
+        resolved = model or os.environ.get("LOCAL_LLM_MODEL", DEFAULT_OLLAMA_MODEL)
+        extra = {}
+        # Opt-in reasoning effort, sent as `reasoning_effort` on Ollama's /v1 endpoint. Only for the
+        # model families in REASONING_EFFORTS, each checked against its own levels: Ollama accepts
+        # any string for any model without error (a typo just runs at the default), so an
+        # unchecked value would mislabel a sweep. Unset (the default, and in the deployed service)
+        # sends nothing, so every model keeps the request it always had.
+        effort = os.environ.get("LOCAL_LLM_REASONING_EFFORT", "").strip().lower()
+        levels = next((v for prefix, v in REASONING_EFFORTS.items() if resolved.startswith(prefix)), None)
+        if effort and levels is not None:
+            if effort not in levels:
+                raise ValueError(
+                    f"Unknown LOCAL_LLM_REASONING_EFFORT {effort!r} for {resolved!r} -- expected one of {', '.join(levels)}"
+                )
+            extra["reasoning_effort"] = effort
+
         return ChatOpenAI(
             base_url=os.environ.get("LOCAL_LLM_URL", DEFAULT_OLLAMA_URL),
             api_key=os.environ.get("LOCAL_LLM_API_KEY", "ollama"),
-            model=model or os.environ.get("LOCAL_LLM_MODEL", DEFAULT_OLLAMA_MODEL),
+            model=resolved,
             temperature=0.0,
             max_retries=0,
             timeout=OLLAMA_REQUEST_TIMEOUT_SECONDS,
+            **extra,
         )
 
     if provider != "anthropic":

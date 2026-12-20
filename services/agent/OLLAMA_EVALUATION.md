@@ -385,10 +385,28 @@ Qwen 4 row was re-run the same day on the same code.
 
 Ollama documents a reasoning effort for the model (`low`, `medium`, `high`, `xhigh`, default `xhigh`) and its
 OpenAI-compatible `/v1` endpoint honours `reasoning_effort` (a short test question used 140, 392, 614 and 626 completion
-tokens at the four levels). The sweep passed it through a **local, unmerged patch to `llm.py`** (an opt-in
-`LOCAL_LLM_REASONING_EFFORT` variable applied only to `muse-glimmer*` models, so every other model's request is unchanged).
-That patch is not in the repo: `get_llm()` as merged never sends a reasoning effort, so the Glimmer rows other than
-`xhigh` are not reproducible from `main`.
+tokens at the four levels). The sweep passed it through an opt-in `LOCAL_LLM_REASONING_EFFORT` variable in
+`get_llm()`. The sweep ran from a worktree carrying that change before it was merged; it is now in `main`, and the `low` and
+`medium` rows reproduce with `LOCAL_LLM_REASONING_EFFORT=low` (or `medium`) set next to
+`LOCAL_LLM_MODEL=muse-glimmer-1.5-ctx32k`. Nothing sets the variable in the deployed service, so a Glimmer chosen in the
+admin panel would still run at its `xhigh` default.
+
+The variable applies only to the model families in `REASONING_EFFORTS` (`llm.py`), each checked against its own levels,
+because Ollama returns 200 for any `reasoning_effort` string on any model (a typo or an unsupported level just runs at the
+default). A short two-step arithmetic question, temperature 0, completion tokens per level on the Studio (2026-12-20,
+Ollama 0.40.25; one request each, so only the pattern is meaningful):
+
+| Model | none | low | medium | high | xhigh | Levels accepted |
+|---|---|---|---|---|---|---|
+| `muse-glimmer-1.5` | not tried | 140 | 392 | 614 | 626 | low, medium, high, xhigh |
+| `qwen4-35b-a3b-ctx32k` | 47 | 239 | 362 | 369 | 299 | none, low, medium, high, xhigh |
+| `gpt-oss:20b-ctx32k` | 258 | 258 | 427 | 748 | 748 | low, medium, high |
+
+Qwen 4 responds to the setting: `none` switches its thinking off, and it answered wrongly both times it was asked (2036, then
+2041) where low to xhigh all reached 2035, the correct year. Token counts moved by a few percent between two runs of the same
+request even at temperature 0 (Qwen 4 `low` 239 then 246, `medium` 362 then 344). gpt-oss has three real levels (`none` ran as `low` and `xhigh` as `high`), so neither is accepted for it.
+Other families (Qwen 3.x and so on) were not tested and are sent nothing. Adding one is a row in the table and a test. **The
+Qwen 4 battery rows in this document ran without the setting, at its default.**
 
 | Model | Passed | Total time | Data-query avg | Starter-prompt avg | Slowest case |
 |---|---|---|---|---|---|
