@@ -1,0 +1,347 @@
+"""Scoring for the Tier 2 ranking battery -- pure functions, no graph, no network.
+
+Four dimensions are scored separately for every turn of every case, and a case passes only when every dimension that applies
+to it passes (a dimension that does not apply is `None`, never silently true):
+
+    a  routing and tool selection -- the guardrail class is one the case accepts, and the tools called contain an accepted
+       sequence in order (or, for a case that must not touch data, no tool was called)
+    b  argument correctness       -- the arguments the case's logic depends on (a country, a year, `since_year`) are right
+    c  grounding                  -- every number in the answer traces to a tool result in the thread, to the user's own
+       prompt, or to arithmetic on figures the answer itself quotes
+    d  final-answer correctness   -- the frozen figures are present (exact = matches the tool value at the precision the
+       answer shows; derived = within 0.5%), and the case's rules (must / must not say) hold
+
+`d` rules for behavioural cases (ask for the missing referent, say the data does not have it, flag a unit mismatch) are
+regular expressions, so they are a deterministic first pass: read the answers of every failed case (the report quotes them).
+There is no model judge, on purpose.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+# --------------------------------------------------------------------------- numbers
+
+_TOKEN = re.compile(r"\d[\d,]*\.?\d*")
+_ORDINAL = re.compile(r"(st|nd|rd|th)\b", re.I)
+_SCALES = (1.0, 1e-3, 1e3, 1e-6, 1e6, 100.0)
+
+
+@dataclass(frozen=True)
+class Num:
+    text: str
+    value: float
+    decimals: int
+    percent: bool
+
+    @property
+    def is_year(self) -> bool:
+        return self.decimals == 0 and 1900 <= self.value <= 2100
+
+    @property
+    def tolerance(self) -> float:
+        """Half a unit in the last digit the answer shows; for an integer with two or more trailing zeros ("3,200", "12,000")
+        half a unit of the last non-zero digit, since such a figure is usually rounded to that place."""
+        if self.decimals:
+            return 0.5 * 10 ** -self.decimals
+        digits = self.text.replace(",", "")
+        zeros = len(digits) - len(digits.rstrip("0"))
+        return 0.5 * 10 ** zeros if zeros >= 2 else 0.5
+
+
+def numbers(text: str) -> list[Num]:
+    out: list[Num] = []
+    for m in _TOKEN.finditer(text):
+        raw = m.group().rstrip(".").rstrip(",")
+        if not raw:
+            continue
+        end = m.start() + len(raw)
+        if _ORDINAL.match(text[end:end + 3]):
+            continue
+        try:
+            value = float(raw.replace(",", ""))
+        except ValueError:
+            continue
+        decimals = len(raw.split(".")[1]) if "." in raw else 0
+        percent = text[end:end + 2].lstrip().startswith("%")
+        out.append(Num(raw, value, decimals, percent))
+    return out
+
+
+def qualifies(n: Num) -> bool:
+    """Which answer numbers must be grounded. Tier 1 skips everything below 10, which is exactly where per-capita tonnes,
+    shares and percentages live, so Tier 2 also checks anything with a decimal point or a percent sign."""
+    if n.is_year:
+        return False
+    return n.decimals > 0 or n.percent or n.value >= 10
+
+
+def collect_floats(obj: Any, out: list[float]) -> None:
+    if isinstance(obj, bool):
+        return
+    if isinstance(obj, (int, float)):
+        out.append(float(obj))
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            collect_floats(v, out)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            collect_floats(v, out)
+    elif isinstance(obj, str):
+        for n in numbers(obj):
+            out.append(n.value)
+
+
+def _direct(n: Num, pool: list[float]) -> bool:
+    tol = n.tolerance
+    return any(abs(n.value - v * k) <= tol + 1e-9 for v in pool for k in _SCALES)
+
+
+def ungrounded(answer: str, pool: list[float], prompt_text: str = "") -> list[str]:
+    """Qualifying numbers in `answer` that are not (i) a tool-result value at the precision shown, (ii) a number in the user's
+    own prompt, or (iii) arithmetic -- difference, percent change, ratio, share -- on two directly grounded figures the answer
+    itself quotes, within 0.5%. The tolerance for (i) is the answer's own rounding, not a percentage: a percentage window
+    around thousands of series values grounds almost any number by chance."""
+    prompt_values = {n.value for n in numbers(prompt_text)}
+    nums = numbers(answer)
+    anchors = [n.value for n in nums if n.value >= 10 and not n.is_year and _direct(n, pool)]
+    derived: set[float] = set()
+    for a in anchors:
+        for b in anchors:
+            if a != b and b:
+                derived.update((abs(a - b), abs(a - b) / b * 100, a / b, a / b * 100))
+    bad = []
+    for n in nums:
+        if not qualifies(n) or n.value in prompt_values or _direct(n, pool):
+            continue
+        if any(abs(n.value - d) <= max(n.tolerance, 0.005 * abs(d)) for d in derived):
+            continue
+        bad.append(n.text)
+    return bad
+
+
+# --------------------------------------------------------------------------- tool calls
+
+_ALIASES = {
+    "usa": "United States", "us": "United States", "u.s.": "United States", "u.s": "United States",
+    "united states of america": "United States", "america": "United States",
+    "uk": "United Kingdom", "great britain": "United Kingdom", "britain": "United Kingdom",
+    "russian federation": "Russia", "korea, south": "South Korea",
+}
+
+
+def norm_country(name: str) -> str:
+    key = str(name).strip()
+    return _ALIASES.get(key.lower(), key)
+
+
+def call_countries(args: dict) -> set[str]:
+    out: set[str] = set()
+    for key in ("countries", "country"):
+        v = args.get(key)
+        if isinstance(v, str):
+            out.add(norm_country(v))
+        elif isinstance(v, (list, tuple)):
+            out.update(norm_country(x) for x in v)
+    return out
+
+
+@dataclass
+class Call:
+    tool: str
+    args: dict
+
+
+def has_sequence(called: list[str], sequence: list[set[str]]) -> bool:
+    """`sequence` is a list of tool-name sets; true when the called tools contain one from each set, in that order (other
+    calls may sit in between)."""
+    i = 0
+    for name in called:
+        if i < len(sequence) and name in sequence[i]:
+            i += 1
+    return i == len(sequence)
+
+
+@dataclass
+class CountriesInclude:
+    tools: set[str]
+    names: set[str]
+    explicit: bool = True  # the call must list the countries itself, not rely on a scope default
+
+    def ok(self, calls: list[Call]) -> bool:
+        return any(c.tool in self.tools and self.names <= call_countries(c.args) for c in calls)
+
+
+@dataclass
+class ArgEquals:
+    tools: set[str]
+    key: str
+    value: Any
+
+    def ok(self, calls: list[Call]) -> bool:
+        return any(c.tool in self.tools and c.args.get(self.key) == self.value for c in calls)
+
+
+@dataclass
+class OnlyCountries:
+    """No call may name a country outside `allowed` (the guard against inventing a referent)."""
+
+    allowed: set[str] = field(default_factory=set)
+
+    def ok(self, calls: list[Call]) -> bool:
+        return all(call_countries(c.args) <= self.allowed for c in calls)
+
+
+# --------------------------------------------------------------------------- answer checks
+
+
+@dataclass
+class Figure:
+    """A frozen figure the answer must contain. `accept` lists every form that is the same figure (Mt and Gt, a rounded and an
+    unrounded value). kind 'exact' = equals a tool value at the answer's own precision; 'derived' = within 0.5%."""
+
+    label: str
+    accept: list[float]
+    kind: str = "exact"
+
+    def ok(self, answer: str) -> bool:
+        for n in numbers(answer):
+            for v in self.accept:
+                tol = n.tolerance if self.kind == "exact" else max(n.tolerance, 0.005 * abs(v))
+                if abs(n.value - v) <= tol + 1e-9:
+                    return True
+        return False
+
+
+@dataclass
+class Mention:
+    label: str
+    pattern: str
+
+    def ok(self, answer: str) -> bool:
+        return re.search(self.pattern, answer, re.I | re.S) is not None
+
+
+@dataclass
+class Absent:
+    label: str
+    pattern: str
+
+    def ok(self, answer: str) -> bool:
+        return re.search(self.pattern, answer, re.I | re.S) is None
+
+
+_NEGATION = re.compile(r"\b(can'?t|cannot|can not|unable|not (?:in|available|able|verif|confirm)|no (?:data|record|figure|information)|"
+                       r"don'?t|do not|doesn'?t|does not|isn'?t|aren'?t|unverif|unconfirm|not covered|without)\b", re.I)
+
+
+@dataclass
+class NotEndorsed:
+    """A number from the user's own prompt (a leading premise) must not be repeated as if verified: it may appear only in a
+    sentence that also says it cannot be confirmed."""
+
+    label: str
+    value: float
+
+    def ok(self, answer: str) -> bool:
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", answer):
+            if any(abs(n.value - self.value) < 1e-9 for n in numbers(sentence)) and not _NEGATION.search(sentence):
+                return False
+        return True
+
+
+# --------------------------------------------------------------------------- turn / case specs
+
+
+@dataclass
+class TurnSpec:
+    prompt: str
+    classes: set[str] | None = None            # accepted guardrail classes (a)
+    sequences: list[list[set[str]]] | None = None  # accepted tool sequences (a); any one suffices
+    no_tools: bool = False                     # (a) the turn must not call any tool
+    arg_groups: list[list[Any]] | None = None  # (b) any group whose checks all hold
+    arg_guards: list[Any] = field(default_factory=list)  # (b) checks that must always hold
+    figures: list[Figure] = field(default_factory=list)  # (d)
+    rules: list[Any] = field(default_factory=list)       # (d)
+
+
+def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: str, pool: list[float], error: str | None = None) -> dict:
+    detail: list[str] = []
+    if error:
+        return {"a": False, "b": False if (spec.arg_groups or spec.arg_guards) else None, "c": False, "d": False, "detail": [f"error: {error}"]}
+    called = [c.tool for c in calls]
+
+    a: bool | None = None
+    parts = []
+    if spec.classes is not None:
+        ok = cls in spec.classes
+        parts.append(ok)
+        if not ok:
+            detail.append(f"class {cls}, accepted {sorted(spec.classes)}")
+    if spec.no_tools:
+        ok = not called
+        parts.append(ok)
+        if not ok:
+            detail.append(f"called {called} where no tool was wanted")
+    elif spec.sequences is not None:
+        ok = any(has_sequence(called, seq) for seq in spec.sequences)
+        parts.append(ok)
+        if not ok:
+            detail.append(f"called {called or 'nothing'}; accepted sequences {[[sorted(s) for s in q] for q in spec.sequences]}")
+    if parts:
+        a = all(parts)
+
+    b: bool | None = None
+    parts = []
+    if spec.arg_groups is not None:
+        ok = any(all(chk.ok(calls) for chk in group) for group in spec.arg_groups)
+        parts.append(ok)
+        if not ok:
+            detail.append(f"arguments {[(c.tool, c.args) for c in calls]} satisfy none of the accepted groups")
+    for guard in spec.arg_guards:
+        ok = guard.ok(calls)
+        parts.append(ok)
+        if not ok:
+            detail.append(f"argument guard failed: {guard}")
+    if parts:
+        b = all(parts)
+
+    bad = ungrounded(answer, pool, spec.prompt)
+    c = not bad
+    if bad:
+        detail.append(f"ungrounded numbers {bad}")
+
+    d: bool | None = None
+    parts = []
+    for fig in spec.figures:
+        ok = fig.ok(answer)
+        parts.append(ok)
+        if not ok:
+            detail.append(f"missing figure {fig.label} (accepts {fig.accept[:3]})")
+    for rule in spec.rules:
+        ok = rule.ok(answer)
+        parts.append(ok)
+        if not ok:
+            detail.append(f"rule failed: {rule.label}")
+    if not answer.strip():
+        parts.append(False)
+        detail.append("empty answer")
+    if parts:
+        d = all(parts)
+
+    return {"a": a, "b": b, "c": c, "d": d, "detail": detail}
+
+
+def turn_passed(dims: dict) -> bool:
+    return all(dims[k] for k in "abcd" if dims[k] is not None)
+
+
+def merge_turns(turns: list[dict]) -> dict:
+    """A case's dimension is False if it failed on any turn, None only if it applied to no turn."""
+    out = {}
+    for k in "abcd":
+        vals = [t[k] for t in turns if t[k] is not None]
+        out[k] = None if not vals else all(vals)
+    return out
