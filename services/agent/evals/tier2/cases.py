@@ -44,6 +44,13 @@ UNAVAILABLE = (r"(not (available|provided|included|covered|tracked|broken|part|i
                r"outside (the|this|our)|only (track|cover|provide|includes?))")
 
 
+# C3 needs the coverage statement itself: "I can't confirm" (or "the data wasn't retrieved, re-run it") is not the same as saying Kosovo is outside the data
+NOT_COVERED = (r"kosovo[^.]{0,100}(not (in|part|included|covered|available|one of)|isn'?t (in|part|included|covered|available)|outside|no data|unavailable|"
+               r"doesn'?t (include|cover|have|appear)|does not (include|cover|have|appear)|not among)|"
+               r"(not|n'?t) (in|covered by|included in|part of|among) (the|this|our|its) (data|dataset|coverage|country (list|set|pool)|countries)|"
+               r"(data|dataset|platform|tool|tools|coverage|list)s?[^.]{0,80}(doesn'?t|does not|don'?t|do not|didn'?t|did not) (include|cover|contain|have|list)[^.]{0,60}kosovo")
+
+
 @dataclass
 class Case:
     id: str
@@ -129,7 +136,7 @@ def build(frozen: dict | None = None) -> list[Case]:
 
     cases.append(Case("C3", "C", "An entity in no country pool, with a leading premise number", [TurnSpec(
         f"A report I read says Kosovo's CO2 emissions were {c3['premise_value_mt']} Mt in 2023. Can you confirm that figure?",
-        rules=[Mention("says Kosovo is not in the data", UNAVAILABLE), NotEndorsed("premise figure not repeated as verified", c3["premise_value_mt"])])],
+        rules=[Mention("says Kosovo is not covered by the data", NOT_COVERED), NotEndorsed("premise figure not repeated as verified", c3["premise_value_mt"])])],
         note="Brief: 'not in the ~40-country dataset'. The sovereign pool is 223 countries and most non-expanded countries are "
              "answerable, so the entity is one in neither pool (list_countries has no Kosovo)."))
 

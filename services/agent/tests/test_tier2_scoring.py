@@ -147,3 +147,12 @@ def test_sequences_optional_passes_a_turn_answered_from_the_thread_but_not_a_wro
     spec = TurnSpec("q", sequences=[[{"get_historical_emissions"}]], sequences_optional=True)
     assert score_turn(spec, cls="data_query", calls=[], answer="ok", pool=[])["a"] is True
     assert score_turn(spec, cls="data_query", calls=[Call("get_top_emitters", {})], answer="ok", pool=[])["a"] is False
+
+
+def test_c3_requires_the_coverage_statement_not_just_a_hedge(cases):
+    c3 = next(c for c in cases if c.id == "C3").turns[0]
+    cover = lambda a: score_turn(c3, cls="data_query", calls=[], answer=a, pool=[])["d"]  # noqa: E731
+    assert cover("Kosovo is not in the dataset, so I cannot verify the 8.7 Mt figure.") is True
+    assert cover("The platform's country list doesn't include Kosovo, so I can't confirm 8.7 Mt.") is True
+    # a hedge that blames retrieval, seen in a real run, is not a coverage statement
+    assert cover("I can't confirm that figure: the data needed for Kosovo wasn't retrieved. Please re-run the request.") is False
