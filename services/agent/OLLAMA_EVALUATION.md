@@ -2,13 +2,14 @@
 
 **Status:** local experiment, not a settled decision. The live model is whichever one is selected in the admin panel;
 since 2026-12-09 that is the local `qwen4-35b-a3b-ctx32k`. The latest results, on the Mac Studio, are under
-"Mac Studio re-evaluation (2026-11-04)" and "Qwen 4 35B-A3B (2026-12-09)". The earlier sections describe the Mac Mini trial of `qwen2.5:14b-ctx8k` and
+"Mac Studio re-evaluation (2026-11-04)", "Qwen 4 35B-A3B (2026-12-09)" and "Muse Glimmer 1.5 and a Qwen 4 re-run (2026-12-20)". The earlier sections describe the Mac Mini trial of `qwen2.5:14b-ctx8k` and
 are kept as history. See `LLM_PROVIDER=ollama` in [`src/agent/llm.py`](src/agent/llm.py) for the switch itself.
 
 **Models removed from the Mac Studio (2026-12-09):** every `qwen2.5` model (`qwen2.5:14b` and its `-ctx8k`, `-ctx12k` and `-ctx32k`
 variants, and `qwen2.5-coder:7b`), `gpt-oss:120b` (and `-ctx32k`), `inkling-2-mini` (and `-ctx32k`) and `llama3.1:8b`. The results
 for them below are a record of what was measured and are not re-runnable without pulling the models again. The models still
-installed are the `qwen4`, `qwen3.6`, `qwen3.8` and `gpt-oss:20b` families.
+installed are the `qwen4`, `qwen3.6`, `qwen3.8` and `gpt-oss:20b` families. Since 2026-12-20 that also includes `muse-glimmer-1.5`
+and `muse-glimmer-1.5-ctx32k`, installed for the evaluation below and not offered in the admin panel.
 
 ## Why
 
@@ -371,6 +372,61 @@ runs each per model:
 After: Brazil 218.7 to 496.7 Mt (+278.0, +127.2%), India 584.1 to 3,203.4 Mt (+2,619.3, +448.5%), which match the OWID
 data. Sonnet 5 missed it too, so this was not a local-model fault. A "since 2005" change (Germany) and a total question
 ("how much has Brazil emitted since 1990", still the cumulative-share tool) also answered correctly, two runs each.
+
+## Muse Glimmer 1.5 and a Qwen 4 re-run (2026-12-20)
+
+Meta's Muse Glimmer 1.5 (30B dense, 32.5B parameters as Ollama reports it, NVFP4 on the MLX runner, 19 GB on disk and
+in memory, Apache 2.0, text and image input, tool calling, 1M-token context) reached Ollama on 2026-12-20 as the library
+entry `muse-glimmer-1.5` (a separate entry from `muse-glimmer`, which is still the 1.0 build). It requires Ollama 0.40.25, so
+the Studio was upgraded from 0.40.24 (the Ollama app restarted twice doing so, and the keepalive job reloaded Qwen 4). It
+was served as `muse-glimmer-1.5-ctx32k` (`num_ctx 32768`, built from the library tag like the other local models) and run
+through the same in-process 37-case battery, temperature 0, one run per row, against the same `5aa598f` code and data. The
+Qwen 4 row was re-run the same day on the same code.
+
+Ollama documents a reasoning effort for the model (`low`, `medium`, `high`, `xhigh`, default `xhigh`) and its
+OpenAI-compatible `/v1` endpoint honours `reasoning_effort` (a short test question used 140, 392, 614 and 626 completion
+tokens at the four levels). The sweep passed it through a **local, unmerged patch to `llm.py`** (an opt-in
+`LOCAL_LLM_REASONING_EFFORT` variable applied only to `muse-glimmer*` models, so every other model's request is unchanged).
+That patch is not in the repo: `get_llm()` as merged never sends a reasoning effort, so the Glimmer rows other than
+`xhigh` are not reproducible from `main`.
+
+| Model | Passed | Total time | Data-query avg | Starter-prompt avg | Slowest case |
+|---|---|---|---|---|---|
+| **`qwen4-35b-a3b-ctx32k`** (re-run 2026-12-20) | **37/37** | **300 s** | **12.6 s** | **15.4 s** | 26.1 s (`dq11`) |
+| `qwen4-35b-a3b-ctx32k` (2026-12-09, above) | 35/37 | 351 s | 15.2 s | 19.8 s | 30.3 s |
+| `muse-glimmer-1.5-ctx32k`, low effort | 37/37 | 405 s | 17.6 s | 24.2 s | 38.0 s (`dq1`) |
+| `muse-glimmer-1.5-ctx32k`, medium effort | 37/37 | 732 s | 29.3 s | 37.2 s | 56.9 s (`dq9`) |
+| `muse-glimmer-1.5-ctx32k`, xhigh (default) | 37/37 | 1410 s | 57.5 s | 71.9 s | 115.2 s (`dq9`) |
+
+Data-query average covers 11 cases, starter-prompt average 6. On every run, all 20 guardrail cases were classified
+correctly with no tools run, no case errored or timed out, and `ungrounded` was empty on all 37, so no figure in any answer is
+absent from the tool results.
+
+**Qwen 4's pass count moved because the battery did, not the model.** The 2026-12-09 misses were `dq1` and `dq8`. `dq1` now
+also accepts `get_country_cumulative_share` and `dq8` accepts only `get_historical_emissions` (see the sections above and
+below), and the prompt fix for `dq8` shipped on 2026-12-11. The re-run passes both. The 2026-12-09 and 2026-12-20 rows are
+therefore not on identical case definitions, and the 2026-12-20 Qwen 4 time is also on a newer Ollama (0.40.25, against 0.40.21).
+
+**Grounding spot-check (`dq1`, `dq8`), identical across all five runs.** `dq1` called `get_country_cumulative_share`: China
+226.7 GtCO2 and the USA 143.2 over 2000-2025, out of a World total of 868.7. `dq8` called `get_historical_emissions`: Brazil
+218.7 Mt in 1990 to 496.7 Mt in 2025, +278.0 Mt, +127.2%. As in the Qwen 4 section, only these two answers were read in full.
+
+**Reading it.**
+
+- Glimmer's default reasoning effort is the problem for this agent: at `xhigh` it is 4.7x Qwen 4's re-run time (opinion
+  questions alone take about 35 s). Lowering the effort keeps 37/37 and cuts the time by 3.5x.
+- Qwen 4 is still the faster model at every Glimmer effort level: Glimmer at `low` is 1.35x its total time and 1.4x its
+  data-query average. Both are single runs, so a gap of that size is not far from run-to-run noise; it has not been measured.
+- Glimmer is the smaller one in memory (19 GB against about 25-30 GB for Qwen 4 with the model loaded), and Ollama's own
+  benchmark table puts it well ahead of Qwen 4 on coding and general agentic benchmarks (Artificial Analysis Intelligence
+  Index 34 against 25, DeepSWE 74.1 against 63.0). Those are Ollama's published figures, not measured here, and none of them is
+  this agent's guardrail and tool-use task.
+- **Not decided.** Glimmer is not in `ALLOWED_CHOICES` and the live model is unchanged (Qwen 4). Adding it as a selectable
+  option, and a fixed low-effort entry for it, would each be a separate change. A second `low` run would be the next thing to
+  look at before treating its 37/37 as stable.
+
+Raw results are on the Studio at `~/ClaudeWorkspace/eval-results/`: `results-muse15.json` (xhigh), `results-muse15-low.json`,
+`results-muse15-medium.json` and `results-qwen4-rerun-20261220.json`, outside the repo.
 
 ## Reproducing the battery
 
