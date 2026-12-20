@@ -43,6 +43,12 @@ def test_ungrounded_allows_arithmetic_on_the_answers_own_grounded_figures_and_pr
     assert ungrounded("Road transport is about 20% of Germany's emissions.", POOL) == ["20"]
 
 
+def test_derived_figures_can_be_built_from_gigatonne_scale_anchors():
+    # real D1 answer: 3.20 Gt and 0.58 Gt are rescaled tool values (3203.4, 584.1), and 2.62 is their difference
+    assert ungrounded("3,203.4 Mt is 3.20 Gt; the 1990 figure of 584.1 Mt is 0.58 Gt, so the rise is about 2.62 Gt.", POOL) == []
+    assert ungrounded("3,203.4 Mt is 3.20 Gt; the 1990 figure of 584.1 Mt is 0.58 Gt, so the rise is about 2.9 Gt.", POOL) == ["2.9"]
+
+
 def test_has_sequence_is_ordered_and_allows_gaps():
     assert has_sequence(["list_countries", "a", "b"], [{"a"}, {"b"}])
     assert not has_sequence(["b", "a"], [{"a"}, {"b"}])

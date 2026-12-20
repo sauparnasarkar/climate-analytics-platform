@@ -106,7 +106,9 @@ def ungrounded(answer: str, pool: list[float], prompt_text: str = "") -> list[st
     around thousands of series values grounds almost any number by chance."""
     prompt_values = {n.value for n in numbers(prompt_text)}
     nums = numbers(answer)
-    anchors = [n.value for n in nums if n.value >= 10 and not n.is_year and _direct(n, pool)]
+    # anchors: the answer's own directly grounded figures -- every one >= 10, and any with a decimal point (so Gt-scale figures
+    # such as 3.20 and 0.58 can anchor a derived 2.62); bare small integers (ranks, counts) never anchor
+    anchors = [n.value for n in nums if (n.value >= 10 or n.decimals) and not n.is_year and _direct(n, pool)]
     derived: set[float] = set()
     for a in anchors:
         for b in anchors:
