@@ -1,6 +1,7 @@
 """Error reasons and failure notes (SPEC.md §15.17). The error strings are the ones services/mcp-server returns."""
 
 import json
+from pathlib import Path
 
 import pytest
 from langchain_core.messages import AIMessage
@@ -87,3 +88,50 @@ async def test_the_reason_reaches_the_answer_step_without_a_tool_name():
     payload = json.loads(llm.structured_calls[-1][1][-1].content)
     assert payload["tool_errors"] == [KOSOVO_REASON]
     assert not any("transient" in n or "partial data" in n for n in result["scope_notes"])
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "`limit` applies to a ranking only; omit it when passing `countries` (a series).",
+        "Unknown scope 'bogus' -- use 'featured', 'expanded' or 'sovereign'.",
+        "'Canada' exists but is outside 'featured' scope — retry with a broader scope.",
+        "`countries` is an empty list. Omit the argument to use a scope's default pool, or name at least one country.",
+        "The data service rejected this request (422): gas: Input should be 'co2'",
+        "Climate data is currently unavailable: no detail given",
+        "a message added to the server later",
+    ],
+)
+async def test_a_message_written_for_the_model_is_not_passed_on(message):
+    calls = [_failed(f"{PREFIX}: {message}")]
+    reasons, unexplained = triage_failures(calls)
+    assert reasons == [] and unexplained == calls
+    out = await ui_selection_node(AgentState(current_query="q", tool_calls=calls), llm=None)
+    assert any("partial data" in n for n in out["scope_notes"]) and not any(message in n for n in out["scope_notes"])
+
+
+@pytest.mark.parametrize(
+    "message, shown",
+    [
+        (
+            "'Korea' is not among the countries in this dataset. Call list_countries to see which countries are covered. It could mean any of these, so ask for the one intended by its full name: North Korea, South Korea.",
+            "'Korea' is not among the countries in this dataset. It could mean any of these: North Korea, South Korea.",
+        ),
+        ("No data for year 1899. Available years: 1990-2025.", "No data for year 1899. Available years: 1990-2025."),
+        ("No country shares are published for 1849, the year before since_year; see the coverage in the response notes.", "No country shares are published for 1849."),
+    ],
+)
+def test_what_the_data_covers_is_passed_on_in_plain_words(message, shown):
+    assert triage_failures([_failed(f"{PREFIX}: {message}")]) == ([shown], [])
+
+
+def test_the_allowed_wordings_are_the_servers_own():
+    src = "\n".join(p.read_text() for p in (Path(__file__).resolve().parents[2] / "mcp-server" / "src").rglob("*.py"))
+    for fragment in (
+        "is not among the countries in this dataset. Call list_countries to see which countries are covered.",
+        " Closest name in the dataset: ",
+        " It could mean any of these, so ask for the one intended by its full name: ",
+        "No data for year {year}. Available years: ",
+        "No country shares are published for {since_year - 1}, the year before since_year; see the coverage in the response notes.",
+    ):
+        assert fragment in src, fragment
