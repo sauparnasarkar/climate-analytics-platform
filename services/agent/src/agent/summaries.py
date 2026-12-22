@@ -310,6 +310,11 @@ def _movers(rows: list) -> list[dict]:
     ]
 
 
+def percent_ranking_scope(r: dict) -> str:
+    """The percentage ranking's minimum size, in words: the title and the answer's summary both state it (root SPEC §5.39)."""
+    return f"countries that emitted at least {r.get('min_start_mt') or 0:g} Mt in {r.get('baseline_year')}"
+
+
 def _change_summary(r: dict) -> dict | None:
     if r.get("increased_count") is None and not r.get("top_increases"):
         return None
@@ -322,7 +327,7 @@ def _change_summary(r: dict) -> dict | None:
         "decreased_count": r.get("decreased_count"),
         "top_increases": _movers(r.get("top_increases")),
         "top_decreases": _movers(r.get("top_decreases")),
-    }
+    } | ({"ranking": f"by percentage change, among the {r.get('countries_ranked')} {percent_ranking_scope(r)}"} if r.get("rank_by") == "percent" else {})
 
 
 def _gas_by_decade_summary(r: dict) -> dict | None:

@@ -139,15 +139,27 @@ async def get_forecast_comparison(countries: list[str] | None = None, scope: str
 
 
 @mcp.tool()
-async def get_emissions_change_summary(scope: str = "sovereign", top_n: int = 10) -> dict:
-    """How many countries increased vs. decreased CO2 emissions since 1990, plus the
-    biggest movers in each direction, ranked by absolute Mt change. Composed from
+async def get_emissions_change_summary(
+    scope: str = "sovereign", top_n: int = 10, start_year: int = 1990, rank_by: str = "absolute"
+) -> dict:
+    """How many countries increased vs. decreased CO2 emissions between `start_year` and the
+    latest year, plus the biggest movers in each direction. Composed from
     /historical/change-summary -- returns real counts and a bounded top-N list regardless
     of scope size, not a full per-country time series.
 
     USE THIS instead of get_historical_emissions whenever the question is shaped like "how
     many countries increased/decreased", "which countries cut emissions the most", or
-    "biggest gainers/decliners since 1990" -- across many or all countries.
+    "biggest gainers/decliners since YYYY" -- across many or all countries.
+
+    `start_year` (default 1990) is the year the latest one is compared with. ALWAYS pass it when
+    the question names a period: "since 2000" is start_year=2000. "Last year" / "in the latest
+    year" is the year BEFORE the latest year with data; if you are not sure which that is, the
+    error for a year out of range says. The default answers "since 1990" only -- never give
+    since-1990 changes as an answer about last year.
+    `rank_by` is 'absolute' (Mt, default) or 'percent' -- use 'percent' for "largest percentage
+    increase/decrease". The percentage ranking covers only countries that emitted at least
+    `min_start_mt` in the start year: say so when you quote it. The counts cover every country.
+
     get_historical_emissions returns one full time series per country with no way to reduce
     that to a count; passing it every sovereign country to answer a counting question
     returns an oversized, unreduced payload that has to be read off a chart by eye. This
@@ -159,8 +171,16 @@ async def get_emissions_change_summary(scope: str = "sovereign", top_n: int = 10
     """
     if scope not in ("featured", "expanded", "sovereign"):
         raise ToolError(f"scope must be 'featured', 'expanded', or 'sovereign', got '{scope}'")
+    if rank_by not in ("absolute", "percent"):
+        raise ToolError(f"rank_by must be 'absolute' or 'percent', got '{rank_by}'")
     client = get_client()
-    return await client.get("/historical/change-summary", params={"scope": scope, "top_n": top_n})
+    body = await client.get(
+        "/historical/change-summary", params={"scope": scope, "top_n": top_n, "start_year": start_year, "rank_by": rank_by}
+    )
+    # An older API ignores parameters it does not know and answers for 1990 in Mt: never pass that off as the answer to another question.
+    if body.get("baseline_year") != start_year or body.get("rank_by", "absolute") != rank_by:
+        raise ToolError("The climate API does not support this start year or ranking yet; only changes since 1990 ranked by Mt are available.")
+    return body
 
 
 @mcp.tool()

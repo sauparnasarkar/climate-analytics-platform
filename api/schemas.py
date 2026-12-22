@@ -30,6 +30,11 @@ class MoverRow(BaseModel):
     pct_change: Optional[float]
 
 
+class ChangeSummaryRow(MoverRow):
+    # `co2_1990` (from MoverRow) is filled only when the start year is 1990; `co2_start` always is.
+    co2_start: Optional[float]
+
+
 class EmissionsChangeSummaryResponse(BaseModel):
     # A summary, not one row per country -- response size must stay bounded regardless of
     # `scope` size (sovereign is ~209 countries). `top_increases`/`top_decreases` reuse
@@ -44,8 +49,11 @@ class EmissionsChangeSummaryResponse(BaseModel):
     increased_count: int
     decreased_count: int
     unchanged_count: int
-    top_increases: list[MoverRow]
-    top_decreases: list[MoverRow]
+    rank_by: Literal["absolute", "percent"]
+    min_start_mt: Optional[float]  # the percentage ranking's minimum, in the start year; None for the ranking in Mt, which has none
+    countries_ranked: int  # the counts above always cover every country with data
+    top_increases: list[ChangeSummaryRow]
+    top_decreases: list[ChangeSummaryRow]
 
 
 class OverviewTierMetrics(BaseModel):
