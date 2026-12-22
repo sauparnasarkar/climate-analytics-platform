@@ -1,6 +1,6 @@
 {
  "vintage": {
-  "retrieved_at": "2026-12-22T19:42:36+00:00",
+  "retrieved_at": "2026-12-22T20:52:55+00:00",
   "api_generated_at": "2026-12-10T14:42:25+00:00",
   "latest_year": 2025,
   "annual_series_starts": 1990,
@@ -127,6 +127,10 @@
      "country": "Taiwan",
      "yoy_pct": -4.694
     },
+    "most_fell_mt": {
+     "country": "Russia",
+     "change_mt": -21.799
+    },
     "most_rose": {
      "country": "Bangladesh",
      "yoy_pct": 10.492
@@ -144,6 +148,10 @@
     "most_fell": {
      "country": "Botswana",
      "yoy_pct": -18.084
+    },
+    "most_fell_mt": {
+     "country": "Russia",
+     "change_mt": -21.799
     },
     "most_rose": {
      "country": "New Caledonia",

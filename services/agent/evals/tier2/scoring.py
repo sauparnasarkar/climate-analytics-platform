@@ -329,6 +329,8 @@ class Winner:
     def ok(self, answer: str) -> bool:
         text = answer.replace("*", "")
         said = set()
+        if re.match(rf"\W*(in {self.year},?\s+)?(it was\s+)?(the\s+)?({self.winner})\s*([,.:;(\u2013\u2014-]|$)", text, re.I):
+            said.add("w")  # a direct answer: "Canada, narrowly: 568.3 Mt against 567.8 Mt"
         for sentence in re.split(r"(?<=[.!?])\s+|\n+|;", text):
             years = {int(y) for y in re.findall(r"\b((?:19|20)\d\d)(?!\d)", sentence)}
             if years - {self.year}:
