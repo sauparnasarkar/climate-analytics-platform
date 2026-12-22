@@ -1,0 +1,665 @@
+{
+ "data_sha256": "300fb68fe6b0d514ed7f5cf773df77d7e24a495438d84b76e2f39eba1584a0f7",
+ "output": {
+  "sovereign-2024": {
+   "absolute": {
+    "scope": "sovereign",
+    "baseline_year": 2024,
+    "latest_year": 2025,
+    "country_pool_size": 223,
+    "countries_with_data": 220,
+    "increased_count": 142,
+    "decreased_count": 69,
+    "unchanged_count": 9,
+    "rank_by": "absolute",
+    "min_start_mt": null,
+    "countries_ranked": 220,
+    "top_increases": [
+     {
+      "country": "United States",
+      "co2_1990": null,
+      "co2_latest": 5035.562,
+      "absolute_change": 123.84199999999964,
+      "pct_change": 2.521357080615337,
+      "co2_start": 4911.72
+     },
+     {
+      "country": "Indonesia",
+      "co2_1990": null,
+      "co2_latest": 821.803,
+      "absolute_change": 29.88499999999999,
+      "pct_change": 3.773749302326755,
+      "co2_start": 791.918
+     },
+     {
+      "country": "India",
+      "co2_1990": null,
+      "co2_latest": 3203.406,
+      "absolute_change": 27.853999999999814,
+      "pct_change": 0.8771388407432728,
+      "co2_start": 3175.552
+     }
+    ],
+    "top_decreases": [
+     {
+      "country": "Russia",
+      "co2_1990": null,
+      "co2_latest": 1766.671,
+      "absolute_change": -21.798999999999978,
+      "pct_change": -1.2188630505404048,
+      "co2_start": 1788.47
+     },
+     {
+      "country": "Taiwan",
+      "co2_1990": null,
+      "co2_latest": 250.102,
+      "absolute_change": -12.318000000000012,
+      "pct_change": -4.694001981556288,
+      "co2_start": 262.42
+     },
+     {
+      "country": "Colombia",
+      "co2_1990": null,
+      "co2_latest": 96.067,
+      "absolute_change": -10.221000000000004,
+      "pct_change": -9.616325455366555,
+      "co2_start": 106.288
+     }
+    ]
+   },
+   "percent": {
+    "scope": "sovereign",
+    "baseline_year": 2024,
+    "latest_year": 2025,
+    "country_pool_size": 223,
+    "countries_with_data": 220,
+    "increased_count": 142,
+    "decreased_count": 69,
+    "unchanged_count": 9,
+    "rank_by": "percent",
+    "min_start_mt": 5.0,
+    "countries_ranked": 134,
+    "top_increases": [
+     {
+      "country": "Zimbabwe",
+      "co2_1990": null,
+      "co2_latest": 17.348,
+      "absolute_change": 2.1409999999999982,
+      "pct_change": 14.079042546195819,
+      "co2_start": 15.207
+     },
+     {
+      "country": "Zambia",
+      "co2_1990": null,
+      "co2_latest": 11.838,
+      "absolute_change": 1.2359999999999989,
+      "pct_change": 11.658177702320307,
+      "co2_start": 10.602
+     },
+     {
+      "country": "Mauritania",
+      "co2_1990": null,
+      "co2_latest": 5.813,
+      "absolute_change": 0.6040000000000001,
+      "pct_change": 11.595315799577657,
+      "co2_start": 5.209
+     }
+    ],
+    "top_decreases": [
+     {
+      "country": "Botswana",
+      "co2_1990": null,
+      "co2_latest": 6.928,
+      "absolute_change": -1.5300000000000002,
+      "pct_change": -18.089382832821,
+      "co2_start": 8.458
+     },
+     {
+      "country": "Armenia",
+      "co2_1990": null,
+      "co2_latest": 6.384,
+      "absolute_change": -1.2799999999999994,
+      "pct_change": -16.701461377870555,
+      "co2_start": 7.664
+     },
+     {
+      "country": "Equatorial Guinea",
+      "co2_1990": null,
+      "co2_latest": 6.079,
+      "absolute_change": -0.7940000000000005,
+      "pct_change": -11.552451622290128,
+      "co2_start": 6.873
+     }
+    ]
+   }
+  },
+  "expanded-2024": {
+   "absolute": {
+    "scope": "expanded",
+    "baseline_year": 2024,
+    "latest_year": 2025,
+    "country_pool_size": 39,
+    "countries_with_data": 39,
+    "increased_count": 25,
+    "decreased_count": 14,
+    "unchanged_count": 0,
+    "rank_by": "absolute",
+    "min_start_mt": null,
+    "countries_ranked": 39,
+    "top_increases": [
+     {
+      "country": "United States",
+      "co2_1990": null,
+      "co2_latest": 5035.562,
+      "absolute_change": 123.84199999999964,
+      "pct_change": 2.521357080615337,
+      "co2_start": 4911.72
+     },
+     {
+      "country": "Indonesia",
+      "co2_1990": null,
+      "co2_latest": 821.803,
+      "absolute_change": 29.88499999999999,
+      "pct_change": 3.773749302326755,
+      "co2_start": 791.918
+     },
+     {
+      "country": "India",
+      "co2_1990": null,
+      "co2_latest": 3203.406,
+      "absolute_change": 27.853999999999814,
+      "pct_change": 0.8771388407432728,
+      "co2_start": 3175.552
+     }
+    ],
+    "top_decreases": [
+     {
+      "country": "Russia",
+      "co2_1990": null,
+      "co2_latest": 1766.671,
+      "absolute_change": -21.798999999999978,
+      "pct_change": -1.2188630505404048,
+      "co2_start": 1788.47
+     },
+     {
+      "country": "Taiwan",
+      "co2_1990": null,
+      "co2_latest": 250.102,
+      "absolute_change": -12.318000000000012,
+      "pct_change": -4.694001981556288,
+      "co2_start": 262.42
+     },
+     {
+      "country": "Japan",
+      "co2_1990": null,
+      "co2_latest": 960.245,
+      "absolute_change": -9.375999999999976,
+      "pct_change": -0.9669757565069215,
+      "co2_start": 969.621
+     }
+    ]
+   },
+   "percent": {
+    "scope": "expanded",
+    "baseline_year": 2024,
+    "latest_year": 2025,
+    "country_pool_size": 39,
+    "countries_with_data": 39,
+    "increased_count": 25,
+    "decreased_count": 14,
+    "unchanged_count": 0,
+    "rank_by": "percent",
+    "min_start_mt": 5.0,
+    "countries_ranked": 39,
+    "top_increases": [
+     {
+      "country": "Bangladesh",
+      "co2_1990": null,
+      "co2_latest": 115.91,
+      "absolute_change": 11.00699999999999,
+      "pct_change": 10.492550260717035,
+      "co2_start": 104.903
+     },
+     {
+      "country": "Nigeria",
+      "co2_1990": null,
+      "co2_latest": 142.289,
+      "absolute_change": 9.790999999999997,
+      "pct_change": 7.389545502573622,
+      "co2_start": 132.498
+     },
+     {
+      "country": "Kazakhstan",
+      "co2_1990": null,
+      "co2_latest": 310.004,
+      "absolute_change": 19.253000000000043,
+      "pct_change": 6.621817293835634,
+      "co2_start": 290.751
+     }
+    ],
+    "top_decreases": [
+     {
+      "country": "Taiwan",
+      "co2_1990": null,
+      "co2_latest": 250.102,
+      "absolute_change": -12.318000000000012,
+      "pct_change": -4.694001981556288,
+      "co2_start": 262.42
+     },
+     {
+      "country": "Philippines",
+      "co2_1990": null,
+      "co2_latest": 169.215,
+      "absolute_change": -5.329999999999984,
+      "pct_change": -3.0536537855567243,
+      "co2_start": 174.545
+     },
+     {
+      "country": "Thailand",
+      "co2_1990": null,
+      "co2_latest": 256.467,
+      "absolute_change": -7.732000000000028,
+      "pct_change": -2.926581856857909,
+      "co2_start": 264.199
+     }
+    ]
+   }
+  },
+  "expanded-2000": {
+   "absolute": {
+    "scope": "expanded",
+    "baseline_year": 2000,
+    "latest_year": 2025,
+    "country_pool_size": 39,
+    "countries_with_data": 39,
+    "increased_count": 27,
+    "decreased_count": 12,
+    "unchanged_count": 0,
+    "rank_by": "absolute",
+    "min_start_mt": null,
+    "countries_ranked": 39,
+    "top_increases": [
+     {
+      "country": "China",
+      "co2_1990": null,
+      "co2_latest": 12417.493,
+      "absolute_change": 8758.588,
+      "pct_change": 239.37730003921936,
+      "co2_start": 3658.905
+     },
+     {
+      "country": "India",
+      "co2_1990": null,
+      "co2_latest": 3203.406,
+      "absolute_change": 2243.594,
+      "pct_change": 233.7534850574904,
+      "co2_start": 959.812
+     },
+     {
+      "country": "Indonesia",
+      "co2_1990": null,
+      "co2_latest": 821.803,
+      "absolute_change": 539.052,
+      "pct_change": 190.64547959158412,
+      "co2_start": 282.751
+     }
+    ],
+    "top_decreases": [
+     {
+      "country": "United States",
+      "co2_1990": null,
+      "co2_latest": 5035.562,
+      "absolute_change": -983.5420000000004,
+      "pct_change": -16.340339027204053,
+      "co2_start": 6019.104
+     },
+     {
+      "country": "Germany",
+      "co2_1990": null,
+      "co2_latest": 573.466,
+      "absolute_change": -325.50800000000004,
+      "pct_change": -36.20883362588907,
+      "co2_start": 898.974
+     },
+     {
+      "country": "Japan",
+      "co2_1990": null,
+      "co2_latest": 960.245,
+      "absolute_change": -298.48799999999994,
+      "pct_change": -23.71336891938163,
+      "co2_start": 1258.733
+     }
+    ]
+   },
+   "percent": {
+    "scope": "expanded",
+    "baseline_year": 2000,
+    "latest_year": 2025,
+    "country_pool_size": 39,
+    "countries_with_data": 39,
+    "increased_count": 27,
+    "decreased_count": 12,
+    "unchanged_count": 0,
+    "rank_by": "percent",
+    "min_start_mt": 5.0,
+    "countries_ranked": 39,
+    "top_increases": [
+     {
+      "country": "Vietnam",
+      "co2_1990": null,
+      "co2_latest": 374.687,
+      "absolute_change": 320.612,
+      "pct_change": 592.9024503005086,
+      "co2_start": 54.075
+     },
+     {
+      "country": "Bangladesh",
+      "co2_1990": null,
+      "co2_latest": 115.91,
+      "absolute_change": 88.90899999999999,
+      "pct_change": 329.28039702233247,
+      "co2_start": 27.001
+     },
+     {
+      "country": "China",
+      "co2_1990": null,
+      "co2_latest": 12417.493,
+      "absolute_change": 8758.588,
+      "pct_change": 239.37730003921936,
+      "co2_start": 3658.905
+     }
+    ],
+    "top_decreases": [
+     {
+      "country": "Ukraine",
+      "co2_1990": null,
+      "co2_latest": 138.765,
+      "absolute_change": -146.89800000000002,
+      "pct_change": -51.42353052372901,
+      "co2_start": 285.663
+     },
+     {
+      "country": "United Kingdom",
+      "co2_1990": null,
+      "co2_latest": 319.884,
+      "absolute_change": -249.14999999999998,
+      "pct_change": -43.78472991069074,
+      "co2_start": 569.034
+     },
+     {
+      "country": "France",
+      "co2_1990": null,
+      "co2_latest": 255.347,
+      "absolute_change": -152.84099999999998,
+      "pct_change": -37.44377590718002,
+      "co2_start": 408.188
+     }
+    ]
+   }
+  },
+  "sovereign-2000": {
+   "absolute": {
+    "scope": "sovereign",
+    "baseline_year": 2000,
+    "latest_year": 2025,
+    "country_pool_size": 223,
+    "countries_with_data": 220,
+    "increased_count": 162,
+    "decreased_count": 57,
+    "unchanged_count": 1,
+    "rank_by": "absolute",
+    "min_start_mt": null,
+    "countries_ranked": 220,
+    "top_increases": [
+     {
+      "country": "China",
+      "co2_1990": null,
+      "co2_latest": 12417.493,
+      "absolute_change": 8758.588,
+      "pct_change": 239.37730003921936,
+      "co2_start": 3658.905
+     },
+     {
+      "country": "India",
+      "co2_1990": null,
+      "co2_latest": 3203.406,
+      "absolute_change": 2243.594,
+      "pct_change": 233.7534850574904,
+      "co2_start": 959.812
+     },
+     {
+      "country": "Indonesia",
+      "co2_1990": null,
+      "co2_latest": 821.803,
+      "absolute_change": 539.052,
+      "pct_change": 190.64547959158412,
+      "co2_start": 282.751
+     }
+    ],
+    "top_decreases": [
+     {
+      "country": "United States",
+      "co2_1990": null,
+      "co2_latest": 5035.562,
+      "absolute_change": -983.5420000000004,
+      "pct_change": -16.340339027204053,
+      "co2_start": 6019.104
+     },
+     {
+      "country": "Germany",
+      "co2_1990": null,
+      "co2_latest": 573.466,
+      "absolute_change": -325.50800000000004,
+      "pct_change": -36.20883362588907,
+      "co2_start": 898.974
+     },
+     {
+      "country": "Japan",
+      "co2_1990": null,
+      "co2_latest": 960.245,
+      "absolute_change": -298.48799999999994,
+      "pct_change": -23.71336891938163,
+      "co2_start": 1258.733
+     }
+    ]
+   },
+   "percent": {
+    "scope": "sovereign",
+    "baseline_year": 2000,
+    "latest_year": 2025,
+    "country_pool_size": 223,
+    "countries_with_data": 220,
+    "increased_count": 162,
+    "decreased_count": 57,
+    "unchanged_count": 1,
+    "rank_by": "percent",
+    "min_start_mt": 5.0,
+    "countries_ranked": 111,
+    "top_increases": [
+     {
+      "country": "Vietnam",
+      "co2_1990": null,
+      "co2_latest": 374.687,
+      "absolute_change": 320.612,
+      "pct_change": 592.9024503005086,
+      "co2_start": 54.075
+     },
+     {
+      "country": "Mongolia",
+      "co2_1990": null,
+      "co2_latest": 41.7,
+      "absolute_change": 34.267,
+      "pct_change": 461.0117045607427,
+      "co2_start": 7.433
+     },
+     {
+      "country": "Ghana",
+      "co2_1990": null,
+      "co2_latest": 25.594,
+      "absolute_change": 20.171,
+      "pct_change": 371.9527936566476,
+      "co2_start": 5.423
+     }
+    ],
+    "top_decreases": [
+     {
+      "country": "Curacao",
+      "co2_1990": null,
+      "co2_latest": 1.589,
+      "absolute_change": -3.4520000000000004,
+      "pct_change": -68.47847649275937,
+      "co2_start": 5.041
+     },
+     {
+      "country": "Denmark",
+      "co2_1990": null,
+      "co2_latest": 24.356,
+      "absolute_change": -29.951,
+      "pct_change": -55.15126963374887,
+      "co2_start": 54.307
+     },
+     {
+      "country": "Ukraine",
+      "co2_1990": null,
+      "co2_latest": 138.765,
+      "absolute_change": -146.89800000000002,
+      "pct_change": -51.42353052372901,
+      "co2_start": 285.663
+     }
+    ]
+   }
+  },
+  "sovereign-1990": {
+   "absolute": {
+    "scope": "sovereign",
+    "baseline_year": 1990,
+    "latest_year": 2025,
+    "country_pool_size": 223,
+    "countries_with_data": 214,
+    "increased_count": 159,
+    "decreased_count": 55,
+    "unchanged_count": 0,
+    "rank_by": "absolute",
+    "min_start_mt": null,
+    "countries_ranked": 214,
+    "top_increases": [
+     {
+      "country": "China",
+      "co2_1990": 2488.302,
+      "co2_latest": 12417.493,
+      "absolute_change": 9929.191,
+      "pct_change": 399.0348036532543,
+      "co2_start": 2488.302
+     },
+     {
+      "country": "India",
+      "co2_1990": 584.082,
+      "co2_latest": 3203.406,
+      "absolute_change": 2619.324,
+      "pct_change": 448.45141606829185,
+      "co2_start": 584.082
+     },
+     {
+      "country": "Indonesia",
+      "co2_1990": 157.38,
+      "co2_latest": 821.803,
+      "absolute_change": 664.423,
+      "pct_change": 422.17753208794005,
+      "co2_start": 157.38
+     }
+    ],
+    "top_decreases": [
+     {
+      "country": "Russia",
+      "co2_1990": 2548.709,
+      "co2_latest": 1766.671,
+      "absolute_change": -782.0379999999998,
+      "pct_change": -30.683691233483295,
+      "co2_start": 2548.709
+     },
+     {
+      "country": "Ukraine",
+      "co2_1990": 706.526,
+      "co2_latest": 138.765,
+      "absolute_change": -567.761,
+      "pct_change": -80.35953383173442,
+      "co2_start": 706.526
+     },
+     {
+      "country": "Germany",
+      "co2_1990": 1054.796,
+      "co2_latest": 573.466,
+      "absolute_change": -481.33000000000004,
+      "pct_change": -45.63252041152982,
+      "co2_start": 1054.796
+     }
+    ]
+   },
+   "percent": {
+    "scope": "sovereign",
+    "baseline_year": 1990,
+    "latest_year": 2025,
+    "country_pool_size": 223,
+    "countries_with_data": 214,
+    "increased_count": 159,
+    "decreased_count": 55,
+    "unchanged_count": 0,
+    "rank_by": "percent",
+    "min_start_mt": 5.0,
+    "countries_ranked": 102,
+    "top_increases": [
+     {
+      "country": "Vietnam",
+      "co2_1990": 21.486,
+      "co2_latest": 374.687,
+      "absolute_change": 353.201,
+      "pct_change": 1643.8657730615287,
+      "co2_start": 21.486
+     },
+     {
+      "country": "Qatar",
+      "co2_1990": 11.428,
+      "co2_latest": 98.061,
+      "absolute_change": 86.63300000000001,
+      "pct_change": 758.0766538326917,
+      "co2_start": 11.428
+     },
+     {
+      "country": "Bangladesh",
+      "co2_1990": 14.328,
+      "co2_latest": 115.91,
+      "absolute_change": 101.582,
+      "pct_change": 708.9754327191513,
+      "co2_start": 14.328
+     }
+    ],
+    "top_decreases": [
+     {
+      "country": "Moldova",
+      "co2_1990": 36.788,
+      "co2_latest": 5.522,
+      "absolute_change": -31.266,
+      "pct_change": -84.98967054474285,
+      "co2_start": 36.788
+     },
+     {
+      "country": "Ukraine",
+      "co2_1990": 706.526,
+      "co2_latest": 138.765,
+      "absolute_change": -567.761,
+      "pct_change": -80.35953383173442,
+      "co2_start": 706.526
+     },
+     {
+      "country": "Estonia",
+      "co2_1990": 36.906,
+      "co2_latest": 7.545,
+      "absolute_change": -29.360999999999997,
+      "pct_change": -79.55616972849943,
+      "co2_start": 36.906
+     }
+    ]
+   }
+  }
+ }
+}

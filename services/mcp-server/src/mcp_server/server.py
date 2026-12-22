@@ -111,8 +111,8 @@ detail as get_forecast, just for many countries in one call. "Projection"/"forec
 scenario language means the single ETS statistical trajectory (the get_forecast family); route
 to the scenario tools (the get_scenario_projection family) only when the question explicitly
 invokes scenarios, policy pathways, or BAU/Moderate/Aggressive. For "how many countries
-increased/decreased" or "biggest movers since 1990" questions, use
-get_emissions_change_summary -- it returns real counts and a bounded top-N list computed
+increased/decreased" or "biggest movers" questions, since any year or in the latest year alone,
+use get_emissions_change_summary (pass start_year) -- it returns real counts and a bounded top-N list computed
 server-side, not a per-country series you'd have to eyeball or count yourself.
 
 Climate-context tools serve global observed indicators and derived relationships from the
