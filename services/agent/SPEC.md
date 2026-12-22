@@ -1404,7 +1404,11 @@ A turn that calls no tool is judged by the countries its answer names.
 - with nothing left, the answer is fixed text offering to look up countries the visitor names, and the model is not asked;
 - the finished text is checked, and replaced by the same fixed text if it names a country outside.
 
-A country the visitor names in the question ("compare Africa with China") is always allowed. Where usage differs (Turkey, Egypt, the Caucasus), both readings are.
+A country the visitor names in the question ("compare Africa with China") is always allowed.
+
+**The fixed text**: "There is no single figure for Africa here, only figures for individual countries. Tell me which countries in Africa you are interested in, and I can show theirs."
+
+**Where membership comes from.** Subregions are the UN Statistics Division's (M49); every country in the dataset was compared with the published table on 2026-12-22. The UN places neither Taiwan (here in East Asia) nor Antarctica (in no region). The EU, G7, G20, OECD, BRICS and ASEAN are their member countries at that date, kept up by hand; BRICS includes Saudi Arabia, which its presidencies count although it has not confirmed. "The Middle East", "Central Europe" and "Scandinavia" have no official list and are this service's own choice. A borderline country is in every region commonly said to hold it: Egypt in Africa and the Middle East, Russia in Europe and Asia, Turkey in Europe, Asia and the Middle East, Cyprus and Georgia in Europe and Asia.
 
 **A turn that only read the country list** answers with the agent step's own closing text, like a turn that called no tool. The answer step doesn't see the list, so for "Kosovo" it said only that no figure came back and offered another year (live tests, 2026-12-22).
 
@@ -1423,3 +1427,5 @@ From the live tests of the change summary (root SPEC §5.39): of two runs of "Wh
 The classifier has no fallback: guessing a class could let an opinion question through, so that turn ends with the usual error message.
 
 **A name the local model cannot copy.** Qwen 4 writes "Taiwan" as "Taiwain" or "Taiw an", or ends the answer at "Taiw": seven of ten answers to "Which country fell most last year?" (2026-12-22). It does so with a bare prompt too, with or without structured output, and copies "TAIWAN" correctly. `spelling.py` gives the answer step that form and puts the name back in what the reader sees.
+
+`evals/run_names.py` checks every candidate model for this directly, without the agent, whose workaround would hide it: 24 disputed or sensitive names, each with and without the output schema, and with `--all` every country in the dataset. It is run before Tier 1 and Tier 2 and is part of neither: Tier 1 stays at 37 cases and the Tier 2 scorer and cases are unchanged.
