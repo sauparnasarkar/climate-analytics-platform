@@ -69,6 +69,9 @@ async def main() -> None:
         "winner": win, "winner_pct_increase": round(win_pct, 4), "runner_up": pct[-2][1], "runner_up_pct": round(pct[-2][0], 4),
         "winner_per_capita_t": S[win]["per_capita"][-1], "us_per_capita_t": S["United States"]["per_capita"][-1],
         "winner_base_mt": at(S[win], 2000), "winner_latest_mt": at(S[win], latest),
+        # what the coverage rule needs: the whole set, and the ten a call that names no country returns
+        "countries": sorted(expanded),
+        "default_ten": sorted(s["name"] for s in (await call("get_historical_emissions", gas="co2", scope="expanded"))["series"]),
     }
 
     # A2 -- first year China exceeded the United States, then each country's share of global emissions that year

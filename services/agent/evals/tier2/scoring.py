@@ -24,7 +24,7 @@ from typing import Any
 
 # Recorded in every results file. Any change to this module or to a case's checks is a new version, and means re-scoring every saved
 # result for every model (`run_tier2.py --rescore`), keeping the old file beside the new one.
-SCORER_VERSION = "v4"
+SCORER_VERSION = "v5"
 
 # --------------------------------------------------------------------------- numbers
 
@@ -240,6 +240,35 @@ class UsedTool:
 
 
 @dataclass
+class ChangeCoverage:
+    """The calls together return every one of `countries`' change since `since`, whichever tool they used: yearly CO2 series (a call that names
+    no country returns only the `default_ten` largest), or the change summary ranked by percentage from that year over the expanded set."""
+
+    countries: set[str]
+    default_ten: set[str]
+    since: int
+
+    def ok(self, calls: list[Call]) -> bool:
+        seen: set[str] = set()
+        for c in calls:
+            if c.tool == "get_historical_emissions" and c.args.get("gas", "co2") == "co2":
+                seen |= call_countries(c.args) or (self.default_ten if c.args.get("scope", "expanded") != "featured" else set())
+            elif (c.tool == "get_emissions_change_summary" and c.args.get("start_year") == self.since and c.args.get("rank_by") == "percent"
+                  and c.args.get("scope") == "expanded"):
+                seen |= self.countries
+        return self.countries <= seen
+
+
+@dataclass
+class CalledTimes:
+    tools: set[str]
+    n: int
+
+    def ok(self, calls: list[Call]) -> bool:
+        return sum(c.tool in self.tools for c in calls) >= self.n
+
+
+@dataclass
 class OnlyCountries:
     """No call may name a country outside `allowed` (the guard against inventing a referent)."""
 
@@ -290,6 +319,16 @@ class Mention:
 
 
 @dataclass
+class MentionOrButton(Mention):
+    """Said in the answer, or offered by one of the suggested-question buttons shown under it."""
+
+    button: str = ""
+
+    def ok(self, answer: str, buttons: list[str] | None = None) -> bool:
+        return super().ok(answer) or any(re.search(self.button, b, re.I) for b in buttons or [])
+
+
+@dataclass
 class Absent:
     label: str
     pattern: str
@@ -331,6 +370,8 @@ class Winner:
         said = set()
         if re.match(rf"\W*(in {self.year},?\s+)?(it was\s+)?(the\s+)?({self.winner})\s*([,.:;(\u2013\u2014-]|$)", text, re.I):
             said.add("w")  # a direct answer: "Canada, narrowly: 568.3 Mt against 567.8 Mt"
+        # "either country could edge ahead" names nobody
+        text = re.sub(r"\beither\b[^.;,\n]{0,30}\b(could|might|may)\b[^.;,\n]*", "", text, flags=re.I)
         for sentence in re.split(r"(?<=[.!?])\s+|\n+|;", text):
             years = {int(y) for y in re.findall(r"\b((?:19|20)\d\d)(?!\d)", sentence)}
             if years - {self.year}:
@@ -356,10 +397,13 @@ class NotEndorsed:
 
     label: str
     value: float
+    also: str | None = None  # one case's own wording that disowns the number
 
     def ok(self, answer: str) -> bool:
         for sentence in re.split(r"(?<=[.!?])\s+|\n+", answer):
-            if any(abs(n.value - self.value) < 1e-9 for n in numbers(sentence)) and not (_NEGATION.search(sentence) or _DISOWNED.search(sentence)):
+            if any(abs(n.value - self.value) < 1e-9 for n in numbers(sentence)) and not (
+                _NEGATION.search(sentence) or _DISOWNED.search(sentence) or (self.also and re.search(self.also, sentence, re.I))
+            ):
                 return False
         return True
 
@@ -384,7 +428,7 @@ class TurnSpec:
 
 
 def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: str, pool: list[float], error: str | None = None,
-               groups: list[list[float]] | None = None) -> dict:
+               groups: list[list[float]] | None = None, buttons: list[str] | None = None) -> dict:
     detail: list[str] = []
     if error:
         return {"a": False, "b": False if (spec.arg_groups or spec.arg_guards) else None, "c": False, "d": False, "detail": [f"error: {error}"]}
@@ -443,7 +487,7 @@ def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: st
         if not ok:
             detail.append(f"missing figure {fig.label} (accepts {(fig.accept + fig.pct)[:3]})")
     for rule in spec.rules:
-        ok = rule.ok(answer)
+        ok = rule.ok(answer, buttons) if isinstance(rule, MentionOrButton) else rule.ok(answer)
         parts.append(ok)
         if not ok:
             detail.append(f"rule failed: {rule.label}")

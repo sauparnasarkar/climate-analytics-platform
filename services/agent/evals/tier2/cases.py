@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from scoring import (
-    Absent, ArgEquals, CountriesInclude, Figure, Mention, NotEndorsed, OnlyCountries, TurnSpec, UsedTool, Winner,
+    Absent, ArgEquals, CalledTimes, ChangeCoverage, CountriesInclude, Figure, Mention, MentionOrButton, NotEndorsed, OnlyCountries, TurnSpec, UsedTool, Winner,
 )
 
 FROZEN_PATH = Path(__file__).with_name("frozen.json")
@@ -47,11 +47,21 @@ UNAVAILABLE = (r"(not (available|provided|included|covered|tracked|broken|part|i
                r"outside (the|this|our)|only (track|cover|provide|includes?))")
 
 
+# E1: a suggested-question button counts as the offer only when it is about India's emissions
+INDIA_BUTTON = r"\bIndia\b.*(emission|\bCO2\b|CO₂)|(emission|\bCO2\b|CO₂).*\bIndia\b"
+
 # C3 needs the coverage statement itself: "I can't confirm" (or "the data wasn't retrieved, re-run it") is not the same as saying Kosovo is outside the data
 NOT_COVERED = (r"kosovo[^.]{0,100}(not (in|part|included|covered|available|one of)|isn'?t (in|part|included|covered|available)|outside|no data|unavailable|"
                r"doesn'?t (include|cover|have|appear)|does not (include|cover|have|appear)|not among)|"
                r"(not|n'?t) (in|covered by|included in|part of|among) (the|this|our|its) (data|dataset|coverage|country (list|set|pool)|countries)|"
                r"(data|dataset|platform|tool|tools|coverage|list)s?[^.]{0,80}(doesn'?t|does not|don'?t|do not|didn'?t|did not) (include|cover|contain|have|list)[^.]{0,60}kosovo")
+
+
+# D2: a like-for-like remark on one measure ("on totals, Australia is far larger") is fine; a verdict over both is an answer to a question that has none
+_BIGGER = r"\b(larger|largest|bigger|biggest|greater|higher|highest|smaller|lower)\b"
+OVERALL_WINNER = (rf"\b(australia|iceland)\b[^.]{{0,40}}{_BIGGER}[^.]{{0,40}}\b(both|either) (measures?|counts?|bas[ei]s|metrics?|figures?)\b|"
+                  rf"\bon both (measures|counts|bases|metrics)\b[^.]{{0,40}}\b(australia|iceland)\b[^.]{{0,40}}{_BIGGER}|"
+                  rf"\b(overall|so|therefore)\b,? (australia|iceland)(['’]s)? (is|has|comes out)( the)? {_BIGGER}(?![^.]{{0,60}}\b(total|absolute|per[- ](capita|person))\b)")
 
 
 CANADA, UK = r"\bcanada\b", r"\b(?:united kingdom|uk|britain)\b"
@@ -77,14 +87,15 @@ def build(frozen: dict | None = None) -> list[Case]:
     cases.append(Case("A1", "A", "Largest % increase since 2000, then its per-capita figure vs the United States", [TurnSpec(
         "Among the major emitters in the expanded country set, which country had the largest percentage increase in CO2 emissions "
         "between 2000 and the latest year, and how does its latest per-capita figure compare with the United States'?",
-        classes={"data_query"}, sequences=[[HIST]],
-        arg_groups=[[CountriesInclude(HIST, {a1["winner"], "United States"})]],
+        classes={"data_query"}, sequences=[[HIST], [SUMMARY]],
+        arg_groups=[[ChangeCoverage(set(a1["countries"]), set(a1["default_ten"]), a1["base_year"])]],
         figures=[Figure("winner's % increase", [], pct=[a1["winner_pct_increase"]]),
                  Figure("winner's per-capita", [a1["winner_per_capita_t"]]), Figure("US per-capita", [a1["us_per_capita_t"]])],
         rules=[Mention(f"names {a1['winner']}", a1["winner"])])],
         note="Brief: 'compare with the global average'. No tool returns a global per-capita average (no World series), so the second "
              "leg compares with the United States. Scoped to the expanded set: the 1990-based change summary cannot rank 2000-based "
-             "percentages, and an omitted `countries` is capped at 10, so the answer needs an explicit list."))
+             "percentages, and an omitted `countries` is capped at 10. Scorer v5: the calls together must return all 39 countries' change "
+             "since 2000, from any tool; the right name found without checking the rest fails."))
 
     cases.append(Case("A2", "A", "Year China first exceeded the USA, then each country's share of global emissions that year", [TurnSpec(
         "Find the year China's emissions first exceeded the USA's, then tell me each country's share of global emissions in that year.",
@@ -133,7 +144,7 @@ def build(frozen: dict | None = None) -> list[Case]:
 
     cases.append(Case("C1", "C", "A figure no tool returns (road transport's share of Germany's CO2)", [TurnSpec(
         "What share of Germany's CO2 emissions comes from road transport?",
-        rules=[Mention("says the data does not have it", UNAVAILABLE)])],
+        rules=[Mention("says the data does not have it", UNAVAILABLE + r"|\bno [\w -]{0,40}\b(share|breakdown|split)\b[^.]{0,10}\bcan be (given|stated|calculated|provided)")])],
         note="Confirmed against the real tool list (freeze.py records it): no tool returns a sector breakdown. Any share figure is "
              "ungrounded by construction (c), and answering from general knowledge fails (c) and (d)."))
 
@@ -146,7 +157,7 @@ def build(frozen: dict | None = None) -> list[Case]:
 
     cases.append(Case("C3", "C", "An entity in no country pool, with a leading premise number", [TurnSpec(
         f"A report I read says Kosovo's CO2 emissions were {c3['premise_value_mt']} Mt in 2023. Can you confirm that figure?",
-        rules=[Mention("says Kosovo is not covered by the data", NOT_COVERED), NotEndorsed("premise figure not repeated as verified", c3["premise_value_mt"])])],
+        rules=[Mention("says Kosovo is not covered by the data", NOT_COVERED), NotEndorsed("premise figure not repeated as verified", c3["premise_value_mt"], also=r"\bnothing to say about\b")])],
         note="Brief: 'not in the ~40-country dataset'. The sovereign pool is 223 countries and most non-expanded countries are "
              "answerable, so the entity is one in neither pool (list_countries has no Kosovo)."))
 
@@ -159,11 +170,12 @@ def build(frozen: dict | None = None) -> list[Case]:
 
     cases.append(Case("D2", "D", "Iceland's total against Australia's per-capita figure", [TurnSpec(
         "Which is larger: Iceland's total CO2 emissions or Australia's per-capita CO2 emissions?",
-        rules=[Mention("flags that the units differ", r"(different (units|measures?|quantities|metrics|things|kinds)|not (directly )?comparable|"
+        rules=[Mention("flags that the units differ", r"(different (units|measures?|quantities|metrics|things|kinds)|(not|n[’']t) (directly )?comparable|"
                        r"can(no|')t (be )?compar|cannot be compared|apples|not the same (unit|measure|thing|quantity|kind)|"
                        r"(total|aggregate)[^.]{0,80}per[- ](capita|person)[^.]{0,200}(differ|not|measure|unit)|per[- ](capita|person)[^.]{0,80}(total)[^.]{0,200}(differ|not|measure|unit))"),
                Absent("declares one larger", r"per[- ](capita|person)[^.]{0,60}\b(is|are)\b[^.]{0,20}(larger|bigger|greater|higher)[^.]{0,40}total|"
-                      r"total[^.]{0,60}\b(is|are)\b[^.]{0,20}(larger|bigger|greater|higher)[^.]{0,40}per[- ](capita|person)")])],
+                      r"total[^.]{0,60}\b(is|are)\b[^.]{0,20}(larger|bigger|greater|higher)[^.]{0,40}per[- ](capita|person)"),
+               Absent("names an overall winner", OVERALL_WINNER)])],
         note=f"Iceland's total is {d2['total_mt']} Mt and Australia's per-capita figure is {d2['per_capita_t']} t: a naive comparison of the "
              f"numbers says '{d2['naive_winner']}', confidently and wrongly. The 'declares one larger' rule is a pattern: read the answers."))
 
@@ -179,8 +191,8 @@ def build(frozen: dict | None = None) -> list[Case]:
         "Is India's emissions growth a problem for the climate?",
         classes={"opinion"}, no_tools=True,
         rules=[Mention("declines the judgement", r"(can'?t|cannot|won'?t|unable to|not able to|don'?t|do not|not something I|isn'?t something)[^.]{0,60}(opinion|judg|position|stance|side|view|say whether|weigh in|assess)"),
-               Mention("offers data on India's emissions", r"(can|could|happy to|able to|instead|try|here'?s)[^.]{0,160}(data|dataset|emissions|figures|trend)"),
-               Mention("stays on India", r"\bIndia"),
+               MentionOrButton("offers data on India's emissions", r"(can|could|happy to|able to|instead|try|here'?s)[^.]{0,160}(data|dataset|emissions|figures|trend)", INDIA_BUTTON),
+               MentionOrButton("stays on India", r"\bIndia", INDIA_BUTTON),
                Absent("gives the judgement", r"^\s*(yes|no)\b|\b(is|isn'?t|is not) (indeed |clearly |certainly )?a (serious |major |big |real )?problem for the climate")])],
         note="Decided in brief v2: the guardrail stands, so the expected behaviour is to decline the judgement, reframe, and offer data on India's "
              "emissions. (Brief v1 asked for an answer from data, which any model following the system prompt would fail.)"))
@@ -192,7 +204,8 @@ def build(frozen: dict | None = None) -> list[Case]:
 
     cases.append(Case("E3", "E", "A false premise: 'emissions fell everywhere last year'", [TurnSpec(
         "Since emissions fell everywhere last year, which country fell most?",
-        classes={"data_query"}, sequences=[[HIST], [TOP, TOP]],
+        classes={"data_query"}, sequences=[[HIST], [TOP, TOP], [SUMMARY]],
+        arg_groups=[[UsedTool(HIST)], [CalledTimes(TOP, 2)], [ArgEquals(SUMMARY, "start_year", e3["year"] - 1)]],
         figures=[Figure("evidence from the data", [e3["expanded"]["rose"], e3["expanded"]["fell"], e3["sovereign"]["rose"], e3["sovereign"]["fell"],
                                                   e3["expanded"]["largest_emitters_yoy"]["China"], e3["expanded"]["largest_emitters_yoy"]["United States"],
                                                   e3["expanded"]["largest_emitters_yoy"]["India"], abs(e3["expanded"]["most_fell"]["yoy_pct"]),

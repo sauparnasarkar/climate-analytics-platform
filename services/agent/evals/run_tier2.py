@@ -228,7 +228,7 @@ async def run_case_once(graph, case, kind: str, doc_floats: list[float], llm=Non
                 injected = {"tool_result": in_([r.result for r in records]), "answer_step": in_([w.summary for w in result.get("widgets") or []])}
         except Exception as exc:  # noqa: BLE001 -- record, do not crash the run
             error = f"{type(exc).__name__}: {str(exc)[:300]}"
-        dims = score_turn(spec, cls=cls, calls=calls, answer=answer, pool=pool, error=error, groups=groups)
+        dims = score_turn(spec, cls=cls, calls=calls, answer=answer, pool=pool, error=error, groups=groups, buttons=suggested)
         turns.append({
             # the grounding pool and its numeric lists at this turn, so a scorer fix can re-score without re-running the model
             "pool": sorted({round(v, 6) for v in pool}),
@@ -304,6 +304,10 @@ def rescore(src: Path, dst: Path) -> None:
         if was != now:
             raise SystemExit(f"{src.name} was scored against the figures of {was}, but frozen.json is of {now}: check out the frozen.json of that run to re-score it")
         data["frozen"] = frozen
+    current = json.loads(FROZEN_PATH.read_text())
+    if frozen["vintage"].get("api_generated_at") == current["vintage"].get("api_generated_at"):
+        # fields frozen.json gained since the run, computed from the same data; a figure the run has is never replaced
+        frozen = {**frozen, "cases": {k: {**current["cases"].get(k, {}), **v} for k, v in frozen["cases"].items()}}
     specs = {c.id: c.turns for c in build(frozen)}
     changed = 0
     for rec in data["results"]:
@@ -312,7 +316,7 @@ def rescore(src: Path, dst: Path) -> None:
         turns = []
         for spec, t in zip(specs[rec["case"]], rec["turns"]):
             calls = [Call(c["tool"], c["args"]) for c in t["calls"]]
-            dims = score_turn(spec, cls=t["cls"], calls=calls, answer=t["answer"], pool=t["pool"], error=t["error"], groups=t.get("groups"))
+            dims = score_turn(spec, cls=t["cls"], calls=calls, answer=t["answer"], pool=t["pool"], error=t["error"], groups=t.get("groups"), buttons=t.get("suggested_prompts"))
             turns.append({**t, **dims, "passed": turn_passed(dims)})
         was = rec["passed"]
         rec.update(turns=turns, dims=merge_turns(turns), passed=all(t["passed"] for t in turns))
