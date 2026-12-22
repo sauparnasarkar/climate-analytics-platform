@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import asyncio
 
+from mcp.server.mcpserver.exceptions import ToolError
+
 from ..client import get_client
 from ..climate import fetch_correlation
 from ..methodology import (
@@ -47,14 +49,14 @@ async def get_top_emitters(year: int | None = None, n: int = 10) -> dict:
         # (a data vintage that has the column but no values yet) must not be ranked as "latest".
         populated = [i for i, row in enumerate(data["values"]) if any(v is not None for v in row)]
         if not populated:
-            raise ValueError("The emissions series has no data for any year.")
+            raise ToolError("The emissions series has no data for any year.")
         year_idx = populated[-1]
         year = data["years"][year_idx]
     else:
         try:
             year_idx = data["years"].index(year)
         except ValueError:
-            raise ValueError(
+            raise ToolError(
                 f"No data for year {year}. Available years: {data['years'][0]}-{data['years'][-1]}."
             ) from None
 
@@ -113,7 +115,7 @@ async def get_forecast_comparison(countries: list[str] | None = None, scope: str
     a full extra round trip the user waits through; list_countries doesn't.
     """
     if scope not in ("featured", "expanded"):
-        raise ValueError(f"scope must be 'featured' or 'expanded' for forecasts, got '{scope}'")
+        raise ToolError(f"scope must be 'featured' or 'expanded' for forecasts, got '{scope}'")
 
     lists = await fetch_country_lists()
     omitted = countries is None
@@ -156,7 +158,7 @@ async def get_emissions_change_summary(scope: str = "sovereign", top_n: int = 10
     each direction's movers list -- response size never scales with scope size.
     """
     if scope not in ("featured", "expanded", "sovereign"):
-        raise ValueError(f"scope must be 'featured', 'expanded', or 'sovereign', got '{scope}'")
+        raise ToolError(f"scope must be 'featured', 'expanded', or 'sovereign', got '{scope}'")
     client = get_client()
     return await client.get("/historical/change-summary", params={"scope": scope, "top_n": top_n})
 
@@ -174,7 +176,7 @@ async def get_methodology_notes(topic: str | None = None) -> dict:
     from the API, never typed here. `topic='all'` returns both. Quote this instead of
     improvising a methodology explanation."""
     if topic not in (None, "climate", "all"):
-        raise ValueError(f"Unknown topic {topic!r} -- use 'climate', 'all', or omit it.")
+        raise ToolError(f"Unknown topic {topic!r} -- use 'climate', 'all', or omit it.")
     out: dict = {} if topic == "climate" else methodology_notes()
     if topic in ("climate", "all"):
         total, fossil = await asyncio.gather(

@@ -1,6 +1,7 @@
 """The country-share tool's summary (rank, share change and trend, Gt, rest of world), computed by the tool so the model quotes it."""
 
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 
 from mcp_server.climate import SHARE_TREND_TOLERANCE_PP, share_ranking_summary, share_series_summary, share_trend
 from mcp_server.tools.climate import get_country_cumulative_share
@@ -93,7 +94,7 @@ def test_ranking_summary_reports_the_remainder_and_what_a_limit_leaves_out():
     b = {"year": 2024, "rows": [row(1, "United States", 23.52, 434866.56), row(2, "China", 15.42, 285087.04)], "total_cumulative_mt": 1_849_000.0,
          "remainder": {"share_pct": 2.49}}
     s = share_ranking_summary(b)
-    assert s["top"][0] == {"rank": 1, "name": "United States", "share_pct": 23.52, "cumulative_gt": 434.9, "cumulative_text": "434.9 GtCO₂", "in_expanded_scope": True}
+    assert s["top"][0] == {"rank": 1, "name": "United States", "share_pct": 23.52, "cumulative_gt": 434.9, "cumulative_text": "434.9 GtCO₂", "annual_share_pct": None, "in_expanded_scope": True}
     assert s["shown_share_pct_total"] == 38.94 and s["remainder_share_pct"] == 2.49 and s["world_cumulative_gt"] == 1849.0
     assert s["not_shown_share_pct"] == round(100 - 38.94 - 2.49, 2)  # held by the countries the limit left out: rows + remainder are not 100
 
@@ -185,7 +186,7 @@ def test_since_year_must_leave_a_published_base_year():
     check_since_year(1851, 2024)
     check_since_year(2024, 2024)  # the latest year alone is a valid period
     for bad in (1850, 1800, 2025):
-        with pytest.raises(ValueError, match="between 1851 and 2024"):
+        with pytest.raises(ToolError, match="between 1851 and 2024"):
             check_since_year(bad, 2024)
 
 
@@ -279,16 +280,16 @@ async def test_a_ranking_since_a_year_is_ranked_by_emissions_in_the_period_not_b
 
 async def test_since_year_boundaries_and_misuse_name_what_to_pass(climate_client):
     for bad in (1850, 2001):
-        with pytest.raises(ValueError, match="between 1851 and 2000"):
+        with pytest.raises(ToolError, match="between 1851 and 2000"):
             await get_country_cumulative_share(countries=["AAA"], since_year=bad)
     await get_country_cumulative_share(countries=["AAA"], since_year=1851)
     await get_country_cumulative_share(countries=["AAA"], since_year=2000)
-    with pytest.raises(ValueError, match="omit `start_year`"):
+    with pytest.raises(ToolError, match="omit `start_year`"):
         await get_country_cumulative_share(countries=["AAA"], since_year=1950, start_year=1960)
     await get_country_cumulative_share(countries=["AAA"], since_year=1950, start_year=1950)  # the same year is fine
-    with pytest.raises(ValueError, match="since_year"):
+    with pytest.raises(ToolError, match="since_year"):
         await get_country_cumulative_share(start_year=1970)  # a ranking cannot take start_year: the message says what to pass instead
-    with pytest.raises(ValueError, match="end between 1950 and 2000"):
+    with pytest.raises(ToolError, match="end between 1950 and 2000"):
         await get_country_cumulative_share(countries=["AAA"], since_year=1950, end_year=1940)
 
 
@@ -324,7 +325,7 @@ async def test_the_tool_says_gtco2e_for_total_greenhouse_gases_in_every_mode(cli
 
 
 async def test_a_series_with_since_year_rejects_year_and_points_to_end_year(climate_client):
-    with pytest.raises(ValueError, match="use `end_year`"):
+    with pytest.raises(ToolError, match="use `end_year`"):
         await get_country_cumulative_share(countries=["AAA"], since_year=1950, year=1960)
     out = await get_country_cumulative_share(countries=["AAA"], since_year=1950, end_year=1960)  # the supported way to end the period earlier
     assert out["summary"]["since"]["period"] == "1950–1960"
@@ -339,7 +340,7 @@ def test_the_tool_description_qualifies_the_period_share_by_source():
 
 async def test_a_since_ranking_validates_limit_like_every_other_ranking(climate_client):
     for bad in (0, -3, 51, 500):
-        with pytest.raises(ValueError, match="between 1 and 50"):
+        with pytest.raises(ToolError, match="between 1 and 50"):
             await get_country_cumulative_share(since_year=1950, limit=bad)
     assert len((await get_country_cumulative_share(since_year=1950, limit=1))["since_rows"]) == 1
     assert len((await get_country_cumulative_share(since_year=1950, limit=50))["since_rows"]) == 4  # the stub has four countries: the cap is a ceiling

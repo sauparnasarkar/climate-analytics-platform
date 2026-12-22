@@ -1,4 +1,5 @@
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 
 from mcp_server.resolution import CountryResolutionError
 from mcp_server.tools.forecasts import get_forecast, get_forecast_summary, get_model_comparison
@@ -84,7 +85,7 @@ async def test_get_forecast_summary_sorts_when_rows_fit_under_cap(monkeypatch):
 
 
 async def test_get_forecast_summary_rejects_an_unknown_rank_column(api_client):
-    with pytest.raises(ValueError, match="rank_by must be one of"):
+    with pytest.raises(ToolError, match="rank_by must be one of"):
         await get_forecast_summary(scope="featured", rank_by="forecast_2099")
 
 

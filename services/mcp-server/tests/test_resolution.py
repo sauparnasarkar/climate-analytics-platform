@@ -1,4 +1,5 @@
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 
 from mcp_server.resolution import (
     MAX_COUNTRIES,
@@ -23,8 +24,8 @@ def test_close_typo_auto_resolves():
     assert resolve_country("Chinaa", LISTS) == "China"
 
 
-def test_low_confidence_match_raises_with_suggestion():
-    with pytest.raises(CountryResolutionError, match="did you mean"):
+def test_low_confidence_match_raises_not_in_dataset():
+    with pytest.raises(CountryResolutionError, match="not among the countries in this dataset"):
         resolve_country("Freedonia", LISTS)
 
 
@@ -38,8 +39,8 @@ def test_within_scope_passes():
     assert resolve_country("Germany", LISTS, scope="expanded") == "Germany"
 
 
-def test_unknown_scope_raises_value_error():
-    with pytest.raises(ValueError):
+def test_unknown_scope_raises_a_tool_error():
+    with pytest.raises(ToolError):
         resolve_country("China", LISTS, scope="bogus")
 
 

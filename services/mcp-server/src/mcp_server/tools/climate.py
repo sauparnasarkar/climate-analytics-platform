@@ -9,6 +9,8 @@ added. Capping what the *model* sees is the agent's job (agent SPEC.md §15.4), 
 
 from __future__ import annotations
 
+from mcp.server.mcpserver.exceptions import ToolError
+
 from ..climate import (
     SHARE_SUMMARY_UNITS,
     check_since_year,
@@ -66,7 +68,7 @@ async def get_temperature_anomaly(
     emissions data. This is an observed global quantity: never attribute it to any single
     country, and do not present it as proof that emissions caused a given change."""
     if reference not in TEMPERATURE_REFERENCES:
-        raise ValueError(
+        raise ToolError(
             f"Unknown reference {reference!r} -- use one of: {', '.join(sorted(TEMPERATURE_REFERENCES))}."
         )
     body = await fetch_correlation(
@@ -315,16 +317,16 @@ async def get_country_cumulative_share(
     World total'. PRIMAP-hist has no world aggregate, so its shares
     are of its own country sum (they sum to 100, no `remainder`): say 'share of PRIMAP-hist's total'."""
     if countries is not None and not countries:
-        raise ValueError("`countries` is an empty list; omit it for a ranking, or name at least one country.")
+        raise ToolError("`countries` is an empty list; omit it for a ranking, or name at least one country.")
     if countries and limit is not None:
-        raise ValueError("`limit` applies to a ranking only; omit it when passing `countries` (a series).")
+        raise ToolError("`limit` applies to a ranking only; omit it when passing `countries` (a series).")
     if since_year is not None and countries and year is not None:
-        raise ValueError("`year` does not apply to a series; with `since_year` use `end_year` to end the period earlier.")
+        raise ToolError("`year` does not apply to a series; with `since_year` use `end_year` to end the period earlier.")
     if since_year is not None and countries and start_year is not None and start_year != since_year:
-        raise ValueError("`since_year` already sets where a series starts; omit `start_year` (or pass the same year).")
+        raise ToolError("`since_year` already sets where a series starts; omit `start_year` (or pass the same year).")
     if not countries and (start_year is not None or end_year is not None):
         # The API rejects these for a ranking; a live answer lost its data to that failed call. Say what to pass instead, so a retry succeeds.
-        raise ValueError(
+        raise ToolError(
             "`start_year`/`end_year` choose the years of a SERIES (pass `countries`). For a ranking of what was emitted since a year pass `since_year` "
             "(for example since_year=1970); for a ranking as of one year pass `year`."
         )
@@ -361,17 +363,17 @@ async def _share_since(params: dict, countries: list[str] | None, since_year: in
     country's amount in the period; a series is the usual series from `since_year` plus the `since` block, a ranking is the period ranking in `since_rows`."""
     if limit is not None and not 1 <= limit <= 50:
         # the ranking is sliced here, not by the API (which validates `limit` to 1-50 for every other ranking): a zero, negative or oversized limit must not slip through
-        raise ValueError(f"`limit` must be between 1 and 50; got {limit}.")
+        raise ToolError(f"`limit` must be between 1 and 50; got {limit}.")
     latest = await fetch_correlation("country-share", {**params, "all_countries": True})
     end = year if (not countries and year is not None) else (end_year if countries and end_year is not None else None)
     check_since_year(since_year, latest["year"])
     if end is not None and (end < since_year or end > latest["year"]):
-        raise ValueError(f"The period must end between {since_year} and {latest['year']}; got {end}.")
+        raise ToolError(f"The period must end between {since_year} and {latest['year']}; got {end}.")
     end_ranking = latest if end in (None, latest["year"]) else await fetch_correlation("country-share", {**params, "all_countries": True, "year": end})
     end_year_used = end_ranking["year"]
     base = await fetch_correlation("country-share", {**params, "all_countries": True, "year": since_year - 1})
     if not base.get("rows"):
-        raise ValueError(f"No country shares are published for {since_year - 1}, the year before since_year; see the coverage in the response notes.")
+        raise ToolError(f"No country shares are published for {since_year - 1}, the year before since_year; see the coverage in the response notes.")
     rows, world_emitted = period_rows(end_ranking, base)
     owid = bool(end_ranking.get("remainder"))
     if countries:
@@ -415,7 +417,7 @@ async def get_scenario_temperature(scenarios: list[str] | None = None, line: str
         try:
             names = [SCENARIO_NAMES[s.strip().lower()] for s in scenarios]
         except KeyError as exc:
-            raise ValueError(f"Unknown scenario {exc.args[0]!r} -- use any of: BAU, Moderate, Aggressive.") from None
+            raise ToolError(f"Unknown scenario {exc.args[0]!r} -- use any of: BAU, Moderate, Aggressive.") from None
     body = await fetch_correlation("scenario-temperature", {"scenario": names, "line": line})
     # step_check is the pipeline's internal per-country QA record (~16 KB), not answer material.
     body.get("base", {}).pop("step_check", None)

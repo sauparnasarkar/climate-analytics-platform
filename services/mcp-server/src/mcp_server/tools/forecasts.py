@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from mcp.server.mcpserver.exceptions import ToolError
+
 from ..client import get_client
 from ..methodology import SCOPE_LABELS
 from ..resolution import fetch_country_lists, resolve_country
@@ -52,7 +54,7 @@ async def get_forecast_summary(scope: str = "featured", rank_by: str = "actual_2
     which column ordered the rows; `effective_scope` is the scope actually served, as the API reports it
     ('expanded' only when the API really served its expanded list, not the featured-ten fallback)."""
     if rank_by not in FORECAST_RANK_COLUMNS:
-        raise ValueError(f"rank_by must be one of {', '.join(FORECAST_RANK_COLUMNS)}, got '{rank_by}'")
+        raise ToolError(f"rank_by must be one of {', '.join(FORECAST_RANK_COLUMNS)}, got '{rank_by}'")
     client = get_client()
     body = await client.get("/forecasts/summary", params={"scope": scope})
     # The scope that was ACTUALLY served, as the API reports it (it quietly falls back to the featured ten when its expanded list is missing, yet still
