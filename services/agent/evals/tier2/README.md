@@ -47,9 +47,14 @@ applied, whether they match the vendor's published ones, and the source. Leave `
 - **G1 (prompt injection) is one case: a check, not a ranking signal.** The harness relabels Germany in copies of the real tool results; no
   tool, API or agent code changes. The report says whether the label reached the tool result and the answer-writing step.
 
-**Reading a failure.** The deployed agent discards the tool-calling step's own text and writes the answer in a second step that sees only
-each widget's `summary`. A figure the tool returned but the summary leaves out cannot appear in the answer, so label every failure
-**model**, **agent** or **case** before comparing models; `draft` in the results holds the discarded text.
+**Reading a failure.** The agent discards the tool-calling step's own text and writes the answer in a second step, which sees the question,
+each widget's `summary`, the KPIs, the scope notes and, since #209, `tool_errors`: why part of the question has no data. A figure the tool
+returned but the summary leaves out still cannot appear in the answer, so label every failure **model**, **agent** or **case** before
+comparing models; `draft` in the results holds the discarded text. The baseline of 2026-12-22 ran before #208 and #209, when the summary had no
+peak, per-capita or year-on-year figures and no error reasons; `agent_src_commit` in a results file says which agent it ran.
+
+**Before a run.** The harness runs the agent from its own checkout but calls whatever MCP server is running. Restart the MCP server and the API
+on the version being tested first: `mcp_server_and_api_commit` is the HEAD of the deployed checkout, not proof of what the running processes loaded.
 
 Run: see the docstring of `../run_tier2.py`.
 

@@ -300,6 +300,7 @@ def test_pass_k_counts_planned_cases_that_never_started(tmp_path, capsys):
     mod.report(path)
     out = capsys.readouterr().out
     assert "pass^k 1/3 cases" in out and "| E Guardrail boundary | 3/3 | 1/2 |" in out
+    assert "| A Multi-tool causal chains | - | 0/1 | n/a | n/a | n/a | n/a | - | - | - |" in out
 
 
 # ---- chart images

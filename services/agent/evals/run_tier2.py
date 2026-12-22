@@ -406,11 +406,12 @@ def report(path: Path) -> None:
     print("\n| category | passed | pass^k cases | a | b | c | d | median s | slowest s | vendor settings (not production) |")
     print("|---|---|---|---|---|---|---|---|---|---|")
     for cat, label in CATEGORIES.items():
-        rs = [r for r in res if r["category"] == cat]
-        if rs:
-            secs, cids = [r["seconds"] for r in rs], [c for c in case_ids if c[0] == cat]
-            print(f"| {cat} {label} | {won(rs)} | {pct(sum(held.get(c, False) for c in cids), len(cids))} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | {dim(rs, 'd')} | {statistics.median(secs):.1f} | "
-                  f"{max(secs):.1f} | {won([r for r in every if r['category'] == cat and r['kind'].startswith('model')])} |")
+        rs, cids = [r for r in res if r["category"] == cat], [c for c in case_ids if c[0] == cat]
+        if rs or cids:  # a planned category that never started still has its row
+            secs = [r["seconds"] for r in rs]
+            med, slowest = (f"{statistics.median(secs):.1f}", f"{max(secs):.1f}") if secs else ("-", "-")
+            print(f"| {cat} {label} | {won(rs)} | {pct(sum(held.get(c, False) for c in cids), len(cids))} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | {dim(rs, 'd')} | {med} | "
+                  f"{slowest} | {won([r for r in every if r['category'] == cat and r['kind'].startswith('model')])} |")
     head = [r for r in res if r["category"] in RANKING]
     cids = [c for c in case_ids if c[0] in RANKING]
     share = f" ({100 * sum(r['passed'] for r in head) / len(head):.0f}%)" if head else ""
