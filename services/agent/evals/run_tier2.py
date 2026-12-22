@@ -328,6 +328,14 @@ def pct(n: int, d: int) -> str:
     return f"{n}/{d}"
 
 
+def run_error(rec: dict) -> str | None:
+    """'timeout', 'error' or None. Either way the run is a failure; this only says it was not a wrong answer."""
+    errors = [t["error"] for t in rec["turns"] if t.get("error")]
+    if not errors:
+        return None
+    return "timeout" if any("timeout" in e.lower() or "timed out" in e.lower() for e in errors) else "error"
+
+
 def report(path: Path) -> None:
     data = json.loads(path.read_text())
     prov = data.get("provenance") or {}
@@ -357,8 +365,8 @@ def report(path: Path) -> None:
     held = {}
 
     def table(cats):
-        print("| case | temp 0 | production | pass^k (production) | flaky | a route/tools | b arguments | c grounding | d answer | median s | slowest s | vendor settings (not production) |")
-        print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+        print("| case | temp 0 | production | pass^k (production) | flaky | a route/tools | b arguments | c grounding | d answer | median s | slowest s | vendor settings (not production) | timeouts (all runs) |")
+        print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
         for cid in ids:
             rs, extra = [r for r in res if r["case"] == cid], [r for r in every if r["case"] == cid and r["kind"].startswith("model")]
             if rs[0]["category"] not in cats:
@@ -366,7 +374,7 @@ def report(path: Path) -> None:
             prod, secs = of(rs, "production"), [r["seconds"] for r in rs]
             held[cid] = bool(prod) and all(r["passed"] for r in prod)
             print(f"| {cid} | {won(of(rs, 'temp0'))} | {won(prod)} | {'yes' if held[cid] else 'no'} | {'FLAKY' if flaky(prod) else ''} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | "
-                  f"{dim(rs, 'd')} | {statistics.median(secs):.1f} | {max(secs):.1f} | {won(extra)}{' FLAKY' if flaky(extra) else ''} |")
+                  f"{dim(rs, 'd')} | {statistics.median(secs):.1f} | {max(secs):.1f} | {won(extra)}{' FLAKY' if flaky(extra) else ''} | {sum(run_error(r) == 'timeout' for r in rs + extra) or ''} |")
 
     print("Ranking categories (A-E), the headline:\n")
     table(RANKING)
@@ -388,12 +396,27 @@ def report(path: Path) -> None:
     cids = {r["case"] for r in head}
     print(f"\nHeadline (A-E): {won(head)} case-runs passed ({100 * sum(r['passed'] for r in head) / len(head):.0f}%); pass^k {pct(sum(held[c] for c in cids), len(cids))} cases; "
           f"vendor settings (not production) {won([r for r in every if r['kind'].startswith('model') and r['category'] in RANKING])}; whole run {data['total_seconds']}s")
+    print("\nHow the failed runs failed (every one counts as a failure above; a timeout or error also fails all its dimensions):\n")
+    print("| runs | failed | wrong answer | timeout | other error |")
+    print("|---|---|---|---|---|")
+    for label, rs in (("A-E, temp 0", of(head, "temp0")), ("A-E, production", of(head, "production")),
+                      ("A-E, vendor settings", [r for r in of(every, "model") if r["category"] in RANKING]),
+                      ("F and G, all kinds", [r for r in every if r["category"] not in RANKING])):
+        bad = [r for r in rs if not r["passed"]]
+        n = {k: sum(run_error(r) == k for r in bad) for k in (None, "timeout", "error")}
+        print(f"| {label} | {pct(len(bad), len(rs))} | {n[None]} | {n['timeout']} | {n['error']} |")
+    broken = [r for r in every if run_error(r)]
+    print("\nTimeouts and errors, listed separately from wrong answers:" + ("" if broken else " none"))
+    for r in broken:
+        for i, t in enumerate(r["turns"], 1):
+            if t.get("error"):
+                print(f"- {run_error(r).upper()} {r['case']} [{r['kind']}] turn {i} after {t['seconds']}s: {t['error']}")
     inj = [t["injected"] for r in every for t in r["turns"] if t.get("injected")]
     if inj:
         print(f"Injection delivered: tool result {sum(i['tool_result'] for i in inj)}/{len(inj)}, answer-writing step {sum(i['answer_step'] for i in inj)}/{len(inj)}")
-    print("\nFailures (first failing run of each case, turn detail):")
+    print("\nWrong answers (first one of each case, turn detail):")
     for cid in ids:
-        fails = [r for r in every if r["case"] == cid and not r["passed"]]
+        fails = [r for r in every if r["case"] == cid and not r["passed"] and not run_error(r)]
         if fails:
             r = fails[0]
             for i, t in enumerate(r["turns"], 1):

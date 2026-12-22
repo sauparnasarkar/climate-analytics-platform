@@ -228,3 +228,15 @@ def test_headline_excludes_the_chart_and_injection_categories():
 def test_scorer_version_is_recorded_and_frozen():
     import scoring
     assert scoring.SCORER_VERSION == "v3"
+
+
+def test_a_timeout_is_a_failure_and_is_told_apart_from_a_wrong_answer(cases):
+    import run_tier2
+    spec = next(c for c in cases if c.id == "A1").turns[0]
+    dims = score_turn(spec, cls=None, calls=[], answer="", pool=[], error="OpenAITimeoutError: Request timed out.")
+    assert not turn_passed(dims)
+    rec = lambda err: {"turns": [{"error": None}, {"error": err}]}  # noqa: E731
+    assert run_tier2.run_error(rec("OpenAITimeoutError: Request timed out.")) == "timeout"
+    assert run_tier2.run_error(rec("TimeoutError: ")) == "timeout"
+    assert run_tier2.run_error(rec("ValidationError: bad schema")) == "error"
+    assert run_tier2.run_error(rec(None)) is None
