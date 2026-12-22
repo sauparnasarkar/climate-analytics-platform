@@ -53,7 +53,7 @@ async def test_a_world_ranking_with_no_african_country_gives_the_fixed_text_and_
 async def test_a_ranking_is_cut_to_the_region_and_drops_the_worlds_counts():
     state = await _answer("Which Asian country increased its emissions most?", [WORLD, TOP], _ComposedResponse(response_text="China rose most."))
     assert state.response_text == "China rose most."
-    assert [w.title for w in state.widgets] == ["Countries in Asia among the world's 6 biggest movers since 1990", "Countries in Asia among the world's top 3 emitters (2025)"]
+    assert [w.title for w in state.widgets] == ["Asia: countries among the world's 6 biggest movers since 1990", "Asia: countries among the world's top 3 emitters (2025)"]
     assert countries_in(_seen(state)) <= MEMBERS["Asia"]
     for w in state.widgets:
         assert not {"increased_count", "countries_with_data", "n_ranked", "top_n_share_pct"} & set(w.summary) and "Asia" in w.summary["covers"]
@@ -72,6 +72,23 @@ async def test_a_country_from_outside_in_the_answers_text_is_replaced():
 async def test_a_country_the_visitor_names_is_allowed():
     state = await _answer("Compare Africa with China since 1990", [WORLD], _ComposedResponse(response_text="China's rose."))
     assert state.response_text == "China's rose." and countries_in(_seen(state)) == {"China"}
+    assert state.widgets[0].title.startswith("Africa and China: countries among the world's")
+
+
+async def test_a_country_named_by_its_other_name_is_allowed():
+    rok = _rec("get_historical_emissions", {"gas": "co2", "unit": "Mt", "series": [{"name": "South Korea", "years": [1990, 2025], "values": [250.0, 580.0]}]}, countries=["South Korea"])
+    for name in ("ROK", "the Republic of Korea"):
+        assert len((await _answer(f"compare Africa with {name}", [rok], _ComposedResponse(response_text="South Korea's rose."))).widgets) == 1
+    assert countries_in("DPRK and USA") == {"North Korea", "United States"}
+
+
+async def test_a_total_over_other_countries_is_not_shown_as_the_regions():
+    mix = _rec("get_gas_composition_by_decade", {"decades": ["2010s"], "series": [{"gas": "co2", "gas_label": "CO2", "share": [75.0]}]}, scope="sovereign")
+    state = await _answer("What is Africa's gas mix by decade?", [mix])
+    assert state.widgets == [] and state.response_text == region_fallback("Africa")
+    allowed = allowed_countries(["Africa"], "")
+    assert len(keep_region([mix], allowed, "Compare Africa's mix with the world's")) == 1
+    assert len(keep_region([_rec("get_co2_concentration", {"summary": {"last_value": 425.0}})], allowed, "Africa and CO2 levels")) == 1
 
 
 async def test_an_answer_given_without_a_lookup_is_checked_too():

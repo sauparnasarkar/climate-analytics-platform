@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .assumptions import _SAME_COUNTRY
 from .state import ToolCallRecord, WidgetSpec
 
 _SUBREGIONS = {
@@ -74,7 +75,9 @@ _ALIASES = {
     "democratic republic of the congo": "Democratic Republic of Congo", "republic of the congo": "Congo", "swaziland": "Eswatini", "türkiye": "Turkey", "burma": "Myanmar",
     "cabo verde": "Cape Verde", "timor-leste": "East Timor", "uae": "United Arab Emirates", "holland": "Netherlands",
 }
-_BY_NAME = {**{c.casefold(): c for c in COUNTRIES}, **_ALIASES}
+_BY_NAME = {c.casefold(): c for c in COUNTRIES}
+# "us" is left to _US below, which needs capitals: "tell us".
+_BY_NAME |= _ALIASES | {alias: _BY_NAME[name] for alias, name in _SAME_COUNTRY.items() if alias != "us"}
 _NAME = re.compile(rf"(?<!\w)(?:{'|'.join(re.escape(n) for n in sorted(_BY_NAME, key=len, reverse=True))})(?!\w)", re.I)
 _US = re.compile(r"(?<!\w)US(?!\w)")  # capitals only: "tell us"
 _ROW_NAME = ("country", "name", "entity")
@@ -82,6 +85,12 @@ _ROW_NAME = ("country", "name", "entity")
 # since its totals and shares were worked out with them.
 _RANKINGS = ("get_top_emitters", "get_emissions_change_summary")
 _CUTTABLE = (*_RANKINGS, "get_historical_emissions")
+# About the planet or the method, and labelled so: fine beside a region's figures. Any other result that names no country is a total over some set of
+# countries (the gas mix of all sovereign countries, a scenario for the featured ten), which a reader would take for the region's.
+_WORLDWIDE = (
+    "get_co2_concentration", "get_temperature_anomaly", "get_emissions_temperature_relationship", "get_scenario_temperature", "get_correlation_metadata", "get_methodology_notes", "list_countries",
+)
+_WORLD = re.compile(r"\b(?:world|global)", re.I)
 
 
 def countries_in(text: str) -> set[str]:
@@ -92,6 +101,20 @@ def countries_in(text: str) -> set[str]:
 def allowed_countries(regions: list[str], query: str) -> frozenset[str]:
     """The named regions' countries, and any the visitor named themselves ("compare Africa with China")."""
     return frozenset().union(*(MEMBERS[r] for r in regions)) | countries_in(query)
+
+
+def region_label(regions: list[str], query: str) -> str:
+    """What a cut result covers, in words: the regions, then any country outside them that the visitor named."""
+    names = [*regions, *sorted(countries_in(query) - frozenset().union(*(MEMBERS[r] for r in regions)))]
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def _names_a_country(value: Any) -> bool:
+    if isinstance(value, dict):
+        return any(k in COUNTRIES or _names_a_country(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(_names_a_country(v) for v in value)
+    return isinstance(value, str) and value in COUNTRIES
 
 
 def _row_country(row: Any) -> str | None:
@@ -110,11 +133,14 @@ def _outsiders(value: Any, allowed: frozenset[str]) -> bool:
     return isinstance(value, str) and value in COUNTRIES and value not in allowed
 
 
-def keep_region(records: list[ToolCallRecord], allowed: frozenset[str]) -> list[tuple[ToolCallRecord, bool]]:
+def keep_region(records: list[ToolCallRecord], allowed: frozenset[str], query: str = "") -> list[tuple[ToolCallRecord, bool]]:
     """`records` without the countries outside `allowed`, each with whether it was cut. A result with nothing left is dropped. Never changes the input."""
     kept = []
     for record in records:
-        if not isinstance(record.result, dict) or "error" in record.result or not _outsiders([record.result, record.args], allowed):
+        failed = isinstance(record.result, dict) and "error" in record.result
+        if not failed and record.tool_name not in _WORLDWIDE and not _WORLD.search(query) and not _names_a_country([record.result, record.args]):
+            continue
+        if not isinstance(record.result, dict) or failed or not _outsiders([record.result, record.args], allowed):
             kept.append((record, False))
             continue
         if record.tool_name not in _CUTTABLE:
@@ -134,16 +160,16 @@ def label_cut(widget: WidgetSpec, record: ToolCallRecord, original: ToolCallReco
     """Title and summary of a widget whose countries were cut to a region: the tool's own ones describe the whole world."""
     r = record.result
     if record.tool_name == "get_top_emitters":
-        widget.title = f"Countries in {region} among the world's top {len(original.result.get('emitters') or [])} emitters ({r.get('year')})"
+        widget.title = f"{region}: countries among the world's top {len(original.result.get('emitters') or [])} emitters ({r.get('year')})"
     elif record.tool_name == "get_emissions_change_summary":
         n = sum(len(original.result.get(k) or []) for k in ("top_increases", "top_decreases"))
-        widget.title = f"Countries in {region} among the world's {n} biggest movers since {r.get('baseline_year')}"
+        widget.title = f"{region}: countries among the world's {n} biggest movers since {r.get('baseline_year')}"
     else:
-        widget.title = f"Historical emissions – countries in {region}"
+        widget.title = f"Historical emissions – {region}"
     if widget.summary and record.tool_name in _RANKINGS:
         world = ("n_ranked", "top_n_share_pct", "total_mt", "top_n", "countries_with_data", "increased_count", "decreased_count")
         widget.summary = {k: v for k, v in widget.summary.items() if k not in world} | {
-            "covers": f"only the countries in {region} that are among the world's biggest; other countries in {region} are not shown"
+            "covers": f"{region}, and only the countries that are among the world's biggest; other countries in the region are not shown"
         }
 
 

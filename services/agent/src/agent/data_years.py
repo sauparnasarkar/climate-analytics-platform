@@ -55,7 +55,8 @@ def last_year_note(query: str, year: int | None, records: list[ToolCallRecord]) 
     """The fixed sentence saying which years "last year" was read as."""
     m = _LAST_YEAR.search(query)
     ok = [r for r in records if isinstance(r.result, dict) and "error" not in r.result]
-    if m is None or year is None or not ok:
-        return None
-    compared = any(r.tool_name == TOOL and r.result.get("baseline_year") == year - 1 for r in ok)
+    starts = [r.result.get("baseline_year") for r in ok if r.tool_name == TOOL]
+    if m is None or year is None or not ok or (starts and year - 1 not in starts):
+        return None  # the last case: the changes looked up run from another year, so this sentence would not describe them
+    compared = bool(starts)
     return f"“{m.group().capitalize()}” is taken as {year}, the latest year in the data{f', compared with {year - 1}' if compared else ''}."

@@ -54,7 +54,7 @@ from .follow_ups import follow_up_links
 from .kpis import build_kpis, scenario_lead
 from .data_years import LatestYear, last_year_note, year_prompt
 from .llm import get_llm
-from .regions import allowed_countries, countries_in, keep_region, label_cut, region_fallback
+from .regions import allowed_countries, countries_in, keep_region, label_cut, region_fallback, region_label
 from .mcp_client import get_mcp_tools
 from .payload_cap import cap_for_model
 from .progress_labels import progress_label
@@ -465,7 +465,7 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
     # SPEC.md §15.18: a question about a region is answered with that region's countries only. `records` is what everything the reader sees is built from.
     regions = named_regions(state.current_query)
     allowed = allowed_countries(regions, state.current_query)
-    kept = keep_region(state.tool_calls, allowed) if regions else [(r, False) for r in state.tool_calls]
+    kept = keep_region(state.tool_calls, allowed, state.current_query) if regions else [(r, False) for r in state.tool_calls]
     records = [r for r, _ in kept]
     originals = {id(r): next(o for o in state.tool_calls if o.tool_name == r.tool_name and o.args == r.args) for r, was_cut in kept if was_cut}
     for record in records:
@@ -491,7 +491,7 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
             widget = build_widget(record, state.current_query)
             if widget is not None:
                 if id(record) in originals:
-                    label_cut(widget, record, originals[id(record)], _joined(regions))
+                    label_cut(widget, record, originals[id(record)], region_label(regions, state.current_query))
                 widgets.append(widget)
 
     scope_notes = state.scope_notes
