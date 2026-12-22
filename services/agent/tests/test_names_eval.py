@@ -27,3 +27,14 @@ def test_the_questions_cover_the_sensitive_names_and_with_all_every_country():
     assert set(run_names.IN_DATASET) <= COUNTRIES and not set(run_names.NOT_IN_DATASET) & COUNTRIES
     assert COUNTRIES <= {n for names, _ in run_names.questions(True) for n in names}
     assert '"country": "Taiwan"' in run_names.payload(asked[0][0])  # as the data spells it: the agent's workaround is not applied
+
+
+@pytest.mark.parametrize("workaround, sent, bad", [(True, "TAIWAN", []), (False, "Taiwan", ["Taiwan"])])
+async def test_the_workaround_is_applied_only_when_asked(workaround, sent, bad):
+    from langchain_core.messages import AIMessage
+
+    from .fakes import ScriptedChatModel
+
+    llm = ScriptedChatModel([AIMessage("Germany and TAIWAN fell.")])
+    got = await run_names.ask(llm, ["Germany", "Taiwan"], False, workaround)
+    assert f'"country": "{sent}"' in llm.last_messages[-1].content and got["problems"] == bad
