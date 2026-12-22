@@ -15,6 +15,8 @@ from .state import ToolCallRecord
 logger = logging.getLogger(__name__)
 
 TOOL = "get_emissions_change_summary"
+# The results the sentence can describe: yearly emissions. Not the country list, notes on method, or a temperature series, which has its own latest year.
+_YEARLY = (TOOL, "get_top_emitters", "get_historical_emissions", "get_country_profile", "get_country_cumulative_share")
 TTL_SECONDS = 3600  # the data is refreshed monthly, while the agent keeps running
 RETRY_SECONDS = 60
 _LAST_YEAR = re.compile(r"\b(?:(last|past|previous|this) year)\b(?! (?:of|in|with|for) )", re.I)
@@ -54,7 +56,7 @@ def year_prompt(year: int) -> str:
 def last_year_note(query: str, year: int | None, records: list[ToolCallRecord]) -> str | None:
     """The fixed sentence saying which years "last year" was read as."""
     m = _LAST_YEAR.search(query)
-    ok = [r for r in records if isinstance(r.result, dict) and "error" not in r.result]
+    ok = [r for r in records if r.tool_name in _YEARLY and isinstance(r.result, dict) and "error" not in r.result]
     starts = [r.result.get("baseline_year") for r in ok if r.tool_name == TOOL]
     if m is None or year is None or not ok or (starts and year - 1 not in starts) or any(isinstance(r.result.get("year"), int) and r.result["year"] != year for r in ok):
         return None  # the last two: what was looked up is from other years, so this sentence would not describe it
