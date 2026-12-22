@@ -1,4 +1,5 @@
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 
 from mcp_server.resolution import CountryResolutionError
 from mcp_server.tools.scenarios import (
@@ -19,7 +20,7 @@ async def test_get_scenario_projection_global_view_ignores_country(api_client):
 
 
 async def test_get_scenario_projection_single_view_without_country_raises_upfront(api_client):
-    with pytest.raises(ValueError, match="country is required"):
+    with pytest.raises(ToolError, match="country is required"):
         await get_scenario_projection(view="single", country=None)
 
 

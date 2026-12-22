@@ -84,7 +84,7 @@ no retry/backoff if `api/` isn't up yet when a tool call goes out.
 Both transports have been exercised end-to-end against a real running `api/` and real
 `data/` CSVs (not just the fixture-based test suite): all 12 tools list correctly, the
 country-resolution guard both auto-resolves typos and produces real fuzzy suggestions
-(`"Atlantis"` → `"did you mean: Albania?"`), and the `SPEC.md` §3.2 trimming/`scope_note`
+(`"Atlantis"` → `"'Atlantis' is not among the countries in this dataset…"`), and the `SPEC.md` §3.2 trimming/`scope_note`
 behavior produces correct, real counts (e.g. `"Showing 10 of 215 countries..."` for
 `get_historical_emissions(scope="sovereign")`, where 215 — not the raw 218-country sovereign
 list — is correct: it's the count of countries with actual CO₂ data once the wrapped API's

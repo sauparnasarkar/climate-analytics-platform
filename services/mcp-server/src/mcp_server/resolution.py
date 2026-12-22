@@ -3,32 +3,78 @@
 The wrapped API takes plain OWID-canonical country-name strings and silently drops anything
 that doesn't match -- fine for a chart with an empty series, worse for an LLM agent that has
 no way to notice the drop. This module gives every tool that accepts a country/countries
-argument a chance to self-correct instead: exact match, then a confident fuzzy match, then an
-explicit error with a suggestion, then (distinct from all three) a "real country, wrong scope"
-error once a resolved name turns out to sit outside the tool's scope.
+argument a chance to self-correct instead: exact match (ignoring case) or a common other name,
+then a confident fuzzy match, then an explicit "not among the countries in this dataset" error,
+with a suggestion only where one is plausible, then (distinct from all of these) a "real country,
+wrong scope" error once a resolved name turns out to sit outside the tool's scope.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
+from mcp.server.mcpserver.exceptions import ToolError
 from rapidfuzz import fuzz, process
+from rapidfuzz.distance import OSA
 
 from .client import get_client
 
-# Score (0-100) above which a fuzzy match is confident enough to auto-resolve without asking.
-# Below this, the same best match is surfaced only as a suggestion inside the error message.
+# A fuzzy score (0-100) must be ABOVE this to auto-resolve without asking. Not "at least": WRatio gives exactly 90
+# to any name that is merely contained in a longer one, so "Africa" resolved to Central African Republic and
+# "Korea" to North Korea, silently, while this was inclusive.
 AUTO_RESOLVE_THRESHOLD = 90
+
+# Other names in everyday use that no spelling comparison can connect to OWID's name. Without them the error below would tell a
+# visitor that the USA is not in the dataset. One unambiguous country each ("America" and "Korea" are not here); a target missing from the
+# pool being searched is ignored.
+ALIASES = {
+    "usa": "United States",
+    "us": "United States",
+    "u.s.": "United States",
+    "u.s.a.": "United States",
+    "united states of america": "United States",
+    "uk": "United Kingdom",
+    "u.k.": "United Kingdom",
+    "britain": "United Kingdom",
+    "great britain": "United Kingdom",
+    "uae": "United Arab Emirates",
+    "russian federation": "Russia",
+    "czech republic": "Czechia",
+    "holland": "Netherlands",
+    "the netherlands": "Netherlands",
+    "burma": "Myanmar",
+    "ivory coast": "Cote d'Ivoire",
+    "côte d'ivoire": "Cote d'Ivoire",
+    "swaziland": "Eswatini",
+    "türkiye": "Turkey",
+    "turkiye": "Turkey",
+    "viet nam": "Vietnam",
+    "timor-leste": "East Timor",
+    "drc": "Democratic Republic of Congo",
+    "dr congo": "Democratic Republic of Congo",
+}
+
+# Regions and blocs: out of scope for every tool, and never worth a suggestion ("Africa" is not a misspelling of South Africa).
+REGIONS = {
+    "africa", "sub-saharan africa", "north africa", "asia", "southeast asia", "south asia", "central asia", "europe", "european union", "eu", "oceania",
+    "north america", "south america", "latin america", "central america", "middle east", "the middle east", "caribbean", "scandinavia", "world", "the world",
+}
+_FILLER = {"the", "of", "republic", "and"}
 
 # Longest `countries` list accepted, mirroring api/params.py's MAX_LIST_VALUES. Bounds the fuzzy
 # matching here and the one-request-per-country fan-out in get_forecast_comparison.
 MAX_COUNTRIES = 250
 
+# Most names a not-in-dataset error lists; a word shared by more countries than this identifies none of them.
+MAX_SUGGESTIONS = 4
 
-class CountryResolutionError(Exception):
+
+class CountryResolutionError(ToolError):
     """Raised when a country argument can't be confidently resolved, or resolves to a real
     country outside the requested/tool's scope. The message is meant to be read directly by
-    the calling agent, per SPEC.md §3.1 -- it should always suggest a next step."""
+    the calling agent, per SPEC.md §3.1 -- it should always suggest a next step. A ToolError
+    because the SDK withholds the message of any other exception from the model."""
 
 
 @dataclass(frozen=True)
@@ -43,7 +89,7 @@ class CountryLists:
         try:
             return {"featured": self.featured, "expanded": self.expanded, "sovereign": self.sovereign}[scope]
         except KeyError:
-            raise ValueError(f"Unknown scope '{scope}'") from None
+            raise CountryResolutionError(f"Unknown scope '{scope}' -- use 'featured', 'expanded' or 'sovereign'.") from None
 
 
 def check_country_count(names: list[str]) -> None:
@@ -80,6 +126,47 @@ def resolve_countries(names: list[str], lists: CountryLists, scope: str | None =
     return list(dict.fromkeys(resolve_country(name, lists, scope=scope) for name in names))
 
 
+def _suggestions(name: str, universe: list[str]) -> list[str]:
+    """Names `name` could plausibly stand for: every name that contains all its words ("Korea" -> both Koreas), else the nearest within one
+    typing slip (two for a name of six letters or more). Edit distance, not a similarity score: a score rates "South America" closer to South
+    Africa (88) than "Chnia" to China (80)."""
+    key = name.strip().casefold()
+    if key in REGIONS:
+        return []
+    words = set(re.findall(r"\w+", key)) - _FILLER
+    containing = [c for c in universe if words and words <= set(re.findall(r"\w+", c.casefold()))]
+    if containing:
+        return containing if len(containing) <= MAX_SUGGESTIONS else []
+    limit = 2 if len(key) >= 6 else 1
+    near = [(d, c) for c in universe if (d := OSA.distance(key, c.casefold())) <= limit]
+    best = min((d for d, _ in near), default=None)
+    return [c for d, c in near if d == best][:MAX_SUGGESTIONS]
+
+
+def match_country(name: str, universe: list[str]) -> str:
+    """`name` as spelled in `universe`, or a CountryResolutionError. The error says the name is not in the dataset, never that the place does
+    not exist: the model repeats it to visitors."""
+    key = name.strip().casefold()
+    by_key = {c.casefold(): c for c in universe}
+    if name in universe:
+        return name
+    if key in by_key:
+        return by_key[key]
+    if ALIASES.get(key) in universe:
+        return ALIASES[key]
+    if key not in REGIONS:
+        match = process.extractOne(name, universe, scorer=fuzz.WRatio)
+        if match is not None and match[1] > AUTO_RESOLVE_THRESHOLD:
+            return match[0]
+    message = f"'{name}' is not among the countries in this dataset. Call list_countries to see which countries are covered."
+    found = _suggestions(name, universe)
+    if len(found) == 1:
+        message += f" Closest name in the dataset: {found[0]}."
+    elif found:
+        message += f" It could mean any of these, so ask for the one intended by its full name: {', '.join(found)}."
+    raise CountryResolutionError(message)
+
+
 async def fetch_country_lists() -> CountryLists:
     """Fetch the current country lists (list_countries' own data source) for tools that
     need to resolve a country argument. No caching -- one HTTP round trip per call, matching
@@ -104,16 +191,7 @@ def resolve_country(name: str, lists: CountryLists, scope: str | None = None) ->
     """
     universe = lists.sovereign or sorted({*lists.expanded, *lists.featured})
 
-    if name in universe:
-        resolved = name
-    else:
-        match = process.extractOne(name, universe, scorer=fuzz.WRatio)
-        if match is None:
-            raise CountryResolutionError(f"No match for '{name}' in the known country list.")
-        candidate, score, _ = match
-        if score < AUTO_RESOLVE_THRESHOLD:
-            raise CountryResolutionError(f"No match for '{name}' — did you mean: {candidate}?")
-        resolved = candidate
+    resolved = match_country(name, universe)
 
     if scope is not None:
         pool = lists.pool(scope)

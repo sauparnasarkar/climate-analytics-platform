@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 
 from api.routers.correlation import FAILURE_TEXT
 
@@ -79,7 +80,7 @@ async def test_temperature_native_reference_has_no_offset(climate_client):
 
 
 async def test_temperature_unknown_reference_names_the_valid_ones(climate_client):
-    with pytest.raises(ValueError, match="1850-1900.*1951-1980"):
+    with pytest.raises(ToolError, match="1850-1900.*1951-1980"):
         await get_temperature_anomaly(reference="1990")
 
 
@@ -210,7 +211,7 @@ async def test_share_series_resolves_iso3_and_names_and_summarises(climate_clien
 
 
 async def test_share_unknown_country_is_an_explicit_resolution_error(climate_client):
-    with pytest.raises(CountryResolutionError, match="No match for 'Zzyzx"):
+    with pytest.raises(CountryResolutionError, match="'Zzyzxland' is not among the countries in this dataset"):
         await get_country_cumulative_share(countries=["Zzyzxland"])
 
 
@@ -256,7 +257,7 @@ async def test_scenario_names_are_case_insensitive_and_unknown_ones_rejected(cli
     body = await get_scenario_temperature(scenarios=["aggressive"], line="headline")
     assert body["selected_scenarios"] == ["Aggressive"]
     assert body["summary"]["final_year_by_scenario"]["Aggressive"]["fossil_only_level_c"] is None
-    with pytest.raises(ValueError, match="BAU, Moderate, Aggressive"):
+    with pytest.raises(ToolError, match="BAU, Moderate, Aggressive"):
         await get_scenario_temperature(scenarios=["Extreme"])
 
 
@@ -282,7 +283,7 @@ async def test_methodology_climate_topic_reads_live_figures_not_typed_ones(clima
 async def test_methodology_all_merges_and_unknown_topic_is_rejected(climate_client):
     body = await get_methodology_notes(topic="all")
     assert "forecasting_methodology" in body and "headline_derivation" in body
-    with pytest.raises(ValueError, match="Unknown topic"):
+    with pytest.raises(ToolError, match="Unknown topic"):
         await get_methodology_notes(topic="weather")
 
 
@@ -355,9 +356,9 @@ async def test_empty_ranking_is_unavailable_not_zero(climate_client):
 
 async def test_share_mode_mismatched_arguments_are_rejected_not_dropped(climate_client):
     code = (await get_country_cumulative_share())["rows"][0]["country"]
-    with pytest.raises(ValueError, match="since_year"):  # a ranking + a series-only argument: caught here, naming what to pass (the API's 422 lost a live answer its data)
+    with pytest.raises(ToolError, match="since_year"):  # a ranking + a series-only argument: caught here, naming what to pass (the API's 422 lost a live answer its data)
         await get_country_cumulative_share(start_year=1900)
-    with pytest.raises(ValueError, match="`limit` applies to a ranking only"):
+    with pytest.raises(ToolError, match="`limit` applies to a ranking only"):
         await get_country_cumulative_share(countries=[code], limit=5)  # series + ranking-only argument
 
 
@@ -369,7 +370,7 @@ async def test_ar6_comparison_only_on_the_preindustrial_owid_fits(climate_client
 
 
 async def test_share_empty_countries_list_is_rejected_not_treated_as_a_ranking(climate_client):
-    with pytest.raises(ValueError, match="empty list"):
+    with pytest.raises(ToolError, match="empty list"):
         await get_country_cumulative_share(countries=[])
 
 

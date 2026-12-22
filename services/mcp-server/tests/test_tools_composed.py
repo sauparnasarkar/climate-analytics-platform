@@ -1,4 +1,5 @@
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 
 from api.tests.conftest import owid_raw_change_summary_df, owid_raw_world_map_series_df
 from mcp_server.resolution import CountryResolutionError
@@ -32,7 +33,7 @@ async def test_get_top_emitters_respects_n(bare_api_client, data_dir):
 
 async def test_get_top_emitters_unknown_year_raises(bare_api_client, data_dir):
     owid_raw_world_map_series_df().to_csv(data_dir / "owid-co2-data.csv", index=False)
-    with pytest.raises(ValueError, match="No data for year 1899"):
+    with pytest.raises(ToolError, match="No data for year 1899"):
         await get_top_emitters(year=1899)
 
 
@@ -63,7 +64,7 @@ async def test_get_forecast_comparison_out_of_scope_explicit_country_raises(api_
 
 
 async def test_get_forecast_comparison_rejects_sovereign_scope(api_client):
-    with pytest.raises(ValueError, match="scope must be 'featured' or 'expanded'"):
+    with pytest.raises(ToolError, match="scope must be 'featured' or 'expanded'"):
         await get_forecast_comparison(scope="sovereign")
 
 
@@ -93,7 +94,7 @@ async def test_get_emissions_change_summary_default_scope_is_sovereign(bare_api_
 async def test_get_emissions_change_summary_invalid_scope_raises_before_any_http_call():
     # No api_client/bare_api_client fixture -- the validation must happen before get_client()
     # is ever called, matching get_forecast_comparison's own scope-validation test.
-    with pytest.raises(ValueError, match="scope must be 'featured', 'expanded', or 'sovereign'"):
+    with pytest.raises(ToolError, match="scope must be 'featured', 'expanded', or 'sovereign'"):
         await get_emissions_change_summary(scope="global")
 
 

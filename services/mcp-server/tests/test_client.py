@@ -1,3 +1,9 @@
+import httpx
+import pytest
+
+from mcp_server.client import ApiRejectedError
+
+
 async def test_get_hits_the_in_process_api_app(api_client):
     body = await api_client.get("/countries")
     assert set(body.keys()) == {"featured", "expanded", "sovereign"}
@@ -11,11 +17,8 @@ async def test_get_drops_none_valued_params(api_client):
 
 
 async def test_get_raises_on_4xx(api_client):
-    import httpx
-
-    try:
+    with pytest.raises(ApiRejectedError, match="404.*Unknown country: Nowhereland"):
         await api_client.get("/countries/Nowhereland/profile")
-    except httpx.HTTPStatusError as exc:
-        assert exc.response.status_code == 404
-    else:
-        raise AssertionError("expected HTTPStatusError for an unknown country")
+    # the raw error stays available to a caller with its own wording
+    with pytest.raises(httpx.HTTPStatusError):
+        await api_client.get("/countries/Nowhereland/profile", explain_rejections=False)
