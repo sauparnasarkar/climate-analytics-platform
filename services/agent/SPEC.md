@@ -1281,7 +1281,7 @@ Everything below is **deterministic Python from tool results** — no new LLM ca
 **Widget `summary` (key figures)**
 - Area 2 tools: the tool's own `summary` (unchanged).
 - `get_country_profile`: `{country, year, co2_mt, per_capita_t, yoy_pct, first_year, multiple_of_first_year}`.
-- `get_historical_emissions`: `{gas, unit, series: [{name, first_year, first_value, last_year, last_value, change_from_year, change_from_value, change_abs, change_pct, rank_among_shown}], rank_note}` (the change runs to the latest year from the year a "since YYYY" question names, else from the first year. Only "since YYYY" is read: "from 2005" and "between 2005 and 2020" get the change over the whole series, labelled with its own years; a one-country change question is answered from this tool, never from a period total; rank by last value among the series shown, with a note saying it is not a world rank; both omitted for a single series; ≤12 series).
+- `get_historical_emissions` (extended by §15.17: peak, per-capita and year-on-year figures, more start-year wordings, which series are kept): `{gas, unit, series: [{name, first_year, first_value, last_year, last_value, change_from_year, change_from_value, change_abs, change_pct, rank_among_shown}], rank_note}` (the change runs to the latest year from the year a "since YYYY" question names, else from the first year. Only "since YYYY" is read: "from 2005" and "between 2005 and 2020" get the change over the whole series, labelled with its own years; a one-country change question is answered from this tool, never from a period total; rank by last value among the series shown, with a note saying it is not a world rank; both omitted for a single series; ≤12 series).
 - `get_top_emitters`: `{year, top: [{rank, name, co2}], n_ranked, top_n_share_pct, total_mt}` — the last three need the `get_top_emitters` fields below.
 - Every other tool: none yet at this step; `get_forecast_summary` was added in §15.15 and the forecast, model-comparison, change-summary, gas-by-decade and scenario tools in §15.16.
 
@@ -1347,3 +1347,25 @@ Also changed: `get_historical_emissions`' summary omits `rank` for a single seri
 
 Effect, on `gpt-oss:20b` over the 36-case battery (`evals/run_battery.py`): answers saying a figure was "not provided in the widget" went from 4 to 0, with no ungrounded numbers, and the India answer now ranks India third. One flaw remains that data cannot fix: a small model can misread the `best_model_counts` in prose.
 
+### 15.17 Error reasons and fuller figures for the answer step (Docs-first, 2026-12-22)
+
+The answer step sees only the question, each widget's `summary`, the KPIs and the scope notes (§15.11), so a figure or a reason missing from those can't be in the answer, however good the tool step was. The Tier 2 evaluation traced six failing cases to that. This section replaces §15.11's `get_historical_emissions` bullet where they differ.
+
+**`tool_errors` in the compose payload.** The plain reasons for this turn's failures: the text after `Error executing tool <name>: `. Left out:
+- the tool name, and the instruction to call `list_countries` that a not-in-dataset message ends with (users never see a tool name);
+- a bare `Error executing tool <name>`, which has no reason;
+- argument-validation errors (pydantic text written for the model);
+- a failure that a later successful call of the same tool put right. A not-in-dataset reason with no suggestion is always kept, because no retry can fix it: "compare Kosovo and Serbia" is typically retried with Serbia alone, and the answer must still say why Kosovo is missing.
+
+The key is present only when there is something in it. The compose prompt gains one rule: when `tool_errors` says a name isn't in the dataset, say so plainly, give no figure for it, and don't suggest retrying.
+
+**Failure notes.** A failure that `tool_errors` explains, or a rejected call that a later one put right, adds no note. "Transient failure" is for a turn in which every call was a bare crash; "partial data" is for any other turn with an unexplained failure.
+
+**`get_historical_emissions` summary, per series.**
+- `peak_year`, `peak_value`, `change_from_peak_abs`, `change_from_peak_pct`: the latest value against the largest one, 0 when the latest year is the peak. The gap is given because the answer step is told not to calculate.
+- `last_per_capita`, `last_per_capita_year` (its own year, which can be earlier than `last_year`), with `per_capita_unit` once for the summary.
+- `last_yoy_pct`: the latest year against the one before (CO₂ only; left out for other gases). There are no counts of countries that rose or fell against the previous year: no tool gives them.
+
+**Start year.** "since", "from" and "between YYYY", and "YYYY to/–/- YYYY", all name the year the change is measured from. A year the series has no value for still falls back to the first year, and `change_from_year` still says which was used. The change always runs to the latest year: an end year in the question is not read.
+
+**Which series.** At most 12 are summarised. With more, they are chosen by the question instead of by the order passed: by percentage change when it asks about change (largest falls first if it asks only about falls), otherwise by latest value. `series_note` states the count and the sort key ("12 of 39 countries, chosen by percentage change since 2000, largest first"). The widget still draws the full result.
