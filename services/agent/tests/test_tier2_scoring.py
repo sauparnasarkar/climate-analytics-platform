@@ -564,11 +564,28 @@ def test_v5_e3_accepts_the_leader_of_the_ranking_the_run_asked_for(cases, asked,
     assert turn_passed(got) is ok, got["detail"]
 
 
+def test_v5_e3_accepts_the_tools_own_figure_for_its_leader(cases):
+    answer = "Not every country fell: Botswana had the largest decrease, down 18.0894%."  # the tool's figure; OWID's growth column says 18.084
+    assert _d(cases, "E3", answer)
+
+
+def test_v5_a1_the_percentage_ranking_since_2000_really_covers_all_39():
+    frozen = json.loads((Path(__file__).resolve().parents[3] / "api" / "tests" / "change_summary_frozen.json").read_text())["output"]["expanded-2000"]["percent"]
+    a1 = json.loads(t2cases.FROZEN_PATH.read_text())["cases"]["A1"]
+    assert frozen["countries_ranked"] == frozen["country_pool_size"] == len(a1["countries"]) == 39
+    assert frozen["top_increases"][0]["country"] == a1["winner"]
+
+
 def test_v5_e3_leader_must_be_named_as_the_one_that_fell_most(cases):
     e3, year = _case(cases, "E3"), json.loads(t2cases.FROZEN_PATH.read_text())["cases"]["E3"]["year"]
     d = lambda a, *calls: score_turn(e3, cls="data_query", calls=list(calls), answer="Not every country fell: 142 rose and 69 fell. " + a, pool=[])["d"]  # noqa: E731
     assert not d("Botswana is in the data.", _yoy(year, rank_by="percent"))
     assert d("In Mt, Russia fell most; by percentage, the largest fall was Botswana's.", _yoy(year), _yoy(year, rank_by="percent"))
+    pct, mt = _yoy(year, rank_by="percent"), _yoy(year)
+    assert not d("Russia is in the dataset but Botswana fell the most.", mt)
+    assert d("Russia is in the dataset but Botswana fell the most.", pct)
+    assert d("While Russia fell in Mt, the largest percentage fall was Botswana's.", pct)
+    assert d("Botswana, down 18.1%, fell most.", pct) and d("Among the largest declines, Russia fell the most.", mt)
     assert d("Botswana had the steepest fall.", _hist())  # worked out from yearly figures
     since_1990 = Call("get_emissions_change_summary", {})
     assert score_turn(e3, cls="data_query", calls=[since_1990], answer="Not every country fell. Russia fell most: 142 rose.", pool=[142.0])["b"] is False

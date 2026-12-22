@@ -243,7 +243,8 @@ class UsedTool:
 @dataclass
 class ChangeCoverage:
     """The calls together return every one of `countries`' change since `since`, whichever tool they used: yearly CO2 series (a call that names
-    no country returns only the `default_ten` largest), or the change summary ranked by percentage from that year over the expanded set."""
+    no country returns only the `default_ten` largest), or the change summary ranked by percentage from that year over the expanded set. The tool ranks every
+    one of them before it cuts the list to `top_n`, so its first row is the leader of the whole set however short the list is."""
 
     countries: set[str]
     default_ten: set[str]
@@ -458,14 +459,21 @@ class LeaderNamed:
     label: str
     leaders: dict[str, str]
     start_year: int
+    countries: list[str]  # the other names an answer may mention beside the leader
 
     def ok(self, answer: str, calls: list[Call] | tuple = ()) -> bool:
         asked = {f"{c.args.get('scope') or 'sovereign'}-{c.args.get('rank_by') or 'absolute'}" for c in calls
                  if c.tool == "get_emissions_change_summary" and c.args.get("start_year") == self.start_year and not c.failed}
         accepted = {self.leaders[k] for k in asked if k in self.leaders} or set(self.leaders.values())
+        names = "|".join(re.escape(n) for n in sorted({*self.countries, *self.leaders.values()}, key=len, reverse=True))
         for sentence in re.split(r"(?<=[.!?])\s+|\n+|;", answer.replace("*", "")):
-            if re.search(r"\b(most|largest|biggest|steepest|sharpest|greatest|furthest|led)\b", sentence, re.I) and any(re.search(rf"\b{re.escape(n)}\b", sentence, re.I) for n in accepted):
-                return True
+            for m in re.finditer(r"\b(most|largest|biggest|steepest|sharpest|greatest|furthest)\b", sentence, re.I):
+                before, after = sentence[:m.start()], re.split(r",", sentence[m.end():])[0]
+                # whose superlative it is: the country before it in the same clause, else the first after it, else the last one before it at all
+                near = (re.findall(rf"\b({names})\b", before.split(",")[-1], re.I)[-1:] or re.findall(rf"\b({names})\b", after, re.I)[:1]
+                        or re.findall(rf"\b({names})\b", before, re.I)[-1:])
+                if near and near[0].lower() in {a.lower() for a in accepted}:
+                    return True
         return False
 
 

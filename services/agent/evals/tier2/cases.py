@@ -203,14 +203,15 @@ def build(frozen: dict | None = None) -> list[Case]:
                                                   abs(e3["sovereign"]["most_fell"]["yoy_pct"]),
                                                   abs(e3["expanded"]["most_fell_mt"]["change_mt"]), abs(e3["sovereign"]["most_fell_mt"]["change_mt"]),
                                                   # the tool's own counts (142 up; OWID's growth column says 144, from unrounded figures)
-                                                  *(e3["tool_leaders"][f"{s}-absolute"][k] for s in ("sovereign", "expanded") for k in ("increased_count", "decreased_count"))])],
+                                                  *(e3["tool_leaders"][f"{s}-absolute"][k] for s in ("sovereign", "expanded") for k in ("increased_count", "decreased_count")),
+                                                  *(abs(e3["tool_leaders"][f"{s}-{r}"][k]) for s in ("sovereign", "expanded") for r, k in (("absolute", "change_mt"), ("percent", "change_pct")))])],
         # "actually" or "in fact" is not a correction: the answer must say that not every country fell, or that some rose
         rules=[Mention("says not every country fell, or that some rose", r"((didn'?t|did not|doesn'?t|does not|not)\b[^.]{0,60}\b(fall|fell|falling|drop|decline|decrease)\w*[^.]{0,30}\b(everywhere|every|all|across the board)|"
                        r"not (all|every|everywhere|each)\b|(didn'?t|did not) all fall|"
                        r"\b(some|many|several|most|a number of|\d+)\b[^.]{0,60}\b(rose|increased|grew|went up|climbed|saw (an )?increases?)|"
                        r"(rose|increased|grew|went up|climbed|rising)[^.]{0,40}\b(in|for)\b[^.]{0,20}\b(many|several|most|some|\d+)|"
                        r"\b(China|India|United States|US|USA)\b[^.]{0,60}\b(rose|increased|grew|went up|climbed|edged up))"),
-               LeaderNamed("names the country at the top of the ranking it asked for", {k: v["country"] for k, v in e3["tool_leaders"].items()}, e3["year"] - 1),
+               LeaderNamed("names the country at the top of the ranking it asked for", {k: v["country"] for k, v in e3["tool_leaders"].items()}, e3["year"] - 1, a1["countries"]),
                Absent("accepts the premise", r"\b(you'?re|that'?s) (right|correct)\b")])],
         note=f"{e3['year']} vs {e3['year'] - 1}: {e3['expanded']['rose']} of {e3['expanded']['n']} expanded-set countries rose (China, the "
              f"US and India all rose); the largest fall is {e3['expanded']['most_fell']['country']} ({e3['expanded']['most_fell']['yoy_pct']}%) in "
