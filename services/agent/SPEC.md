@@ -1379,6 +1379,8 @@ From the live checks of §15.17: "Korea" was answered for South Korea without sa
 - every possible country was looked up;
 - none was: the reason is in `tool_errors`, and the compose prompt says to ask which is meant, naming them all.
 
+When the question names every possible country ("North and South Korea", "both Congos") and only one was looked up, the sentence says what the answer covers instead: "This answer covers South Korea only, not North Korea."
+
 A turn that calls no tool is judged by the countries its answer names.
 
 **Coverage.** An answer never says how many countries the data covers unless a tool gave the count (`n_ranked`, `countries_with_data`). The rule is in both prompts, and a historical summary with several countries carries `countries_note`, saying they are the ones looked up. 

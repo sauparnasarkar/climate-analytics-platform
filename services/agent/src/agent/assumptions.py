@@ -24,6 +24,12 @@ _AMBIGUOUS = [
         {"Congo": "the Republic of the Congo", "Democratic Republic of Congo": "the Democratic Republic of Congo"},
     ),
 ]
+_AND = r"(?:'s)?(?: emissions)?,? ?(?:and|or|&|/|,|vs\.?|versus|with|to|against|than)(?: the)? "
+# Both named without two full names: "North and South Korea", "the two Congos".
+_BOTH = {
+    "Korea": re.compile(rf"\b(?:north|south){_AND}(?:north|south) korea|\b(?:north|south) korea{_AND}(?:north|south)\b|\bkoreas\b", re.I),
+    "Congo": re.compile(r"\bcongos\b", re.I),
+}
 # Other names a model may switch between when it retries a call.
 _SAME_COUNTRY = {
     "republic of the congo": "congo", "the republic of the congo": "congo", "republic of congo": "congo", "congo-brazzaville": "congo",
@@ -93,18 +99,25 @@ def _note(written: str, choices: list[str], used: list[str]) -> str:
 
 
 def assumption_notes(records: list[ToolCallRecord], query: str, said_before: list[str], answer: str = "") -> list[str]:
-    """One statement per ambiguous name for which some, but not all, of the countries it could mean were used. `said_before`: the user's
+    """One statement per ambiguous name for which some, but not all, of the countries it could mean were used: which one was assumed, or, when the
+    question names them all, which one the answer covers. `said_before`: the user's
     messages, where a full name settles what the short one means. `answer`: the text of a turn that called no tool."""
     query = " ".join(query.split())
     used = set().union(*(named_countries(r) for r in records)) if records else set()
     notes: dict[str, str] = {}
     for written, bare, choices in _AMBIGUOUS:
-        if not bare.search(query):
+        named_all = _names_all(written, bare, choices, query)
+        if not named_all and not bare.search(query):
             continue
         if not records:
             used_here = [n for n in choices if _full_name(n).search(answer)]
         else:
             used_here = [n for n in choices if country_key(n) in used]
+        if named_all:
+            if used_here and len(used_here) < len(choices):
+                missing = [label for n, label in choices.items() if n not in used_here]
+                notes[written.casefold()] = f"This answer covers {_join([choices[n] for n in used_here], 'and')} only, not {_join(missing, 'or')}."
+            continue
         settled = any(_full_name(n).search(text) for n in used_here for text in said_before)
         if used_here and len(used_here) < len(choices) and not settled:
             notes[written.casefold()] = _note(written, list(choices.values()), [choices[n] for n in used_here])
@@ -119,6 +132,18 @@ def assumption_notes(records: list[ToolCallRecord], query: str, said_before: lis
         if picked and len(picked) < len(choices_seen):
             notes[m.group(1).casefold()] = _note(m.group(1), choices_seen, picked)
     return list(notes.values())
+
+
+def _names_all(written: str, bare: re.Pattern, choices: dict[str, str], query: str) -> bool:
+    """The question names every country the short name could mean: in full, together ("both Koreas"), or as the short name beside the other's full
+    one ("Congo and DR Congo")."""
+    if _BOTH[written].search(query) or all(_full_name(n).search(query) for n in choices):
+        return True
+    return any(
+        re.search(f"(?:{a}){_AND}(?:{b})", query, re.I)
+        for full in (_full_name(n).pattern for n in choices)
+        for a, b in ((bare.pattern, full), (full, bare.pattern))
+    )
 
 
 def _full_name(dataset_name: str) -> re.Pattern:
