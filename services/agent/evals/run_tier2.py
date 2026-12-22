@@ -5,14 +5,15 @@ A manually-run script, NOT part of the pytest suite: it makes real LLM calls aga
 
     cd services/agent
     MCP_SERVER_URL=http://127.0.0.1:8765/mcp LLM_PROVIDER=ollama LOCAL_LLM_MODEL=qwen4-35b-a3b-ctx32k \
-        .venv/bin/python evals/run_tier2.py results-tier2-qwen4.json            # 3 temperature-0 + 3 production-settings runs
+        .venv/bin/python evals/run_tier2.py results-tier2-qwen4.json            # 2 temperature-0 + 3 production-settings runs
     .venv/bin/python evals/run_tier2.py --report results-tier2-qwen4.json         # per-case / per-category tables
 
-Three kinds of run, `--runs` of each (default 3):
-  temp0                temperature 0
-  production-settings  what the deployed agent sends. `get_llm()` hard-codes temperature 0.0 for Ollama, so for a local model this is the
+Three kinds of run:
+  temp0                temperature 0 (`--temp0-runs`, default 2)
+  production-settings  (`--runs`, default 3) what the deployed agent sends. `get_llm()` hard-codes temperature 0.0 for Ollama, so for a local model this is the
                        same configuration as temp0: pass^k here measures repeatability, not robustness to sampling
-  model-sampling       supplementary, only with `--model-sampling`: no temperature sent, so Ollama applies the model's own defaults.
+  model-sampling       (`--runs`) only with `--model-sampling`: no temperature sent, so Ollama applies the model's own defaults, which
+                       are checked against the vendor's published settings (VENDOR_SAMPLING) and the match recorded in the provenance.
                        Not what production does; reported in its own column and never in the headline
 
 The model comes from the environment alone, at its default reasoning effort (leave `LOCAL_LLM_REASONING_EFFORT` unset). Chart cases (F)
@@ -24,6 +25,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import statistics
@@ -45,10 +47,20 @@ from agent.mcp_client import get_mcp_tools  # noqa: E402
 from agent.prompts import AGENT_SYSTEM_PROMPT  # noqa: E402
 from agent.state import AgentState  # noqa: E402
 from cases import CATEGORIES, FROZEN_PATH, build  # noqa: E402
-from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage  # noqa: E402
-from scoring import Call, collect_floats, collect_groups, merge_turns, score_turn, turn_passed  # noqa: E402
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage  # noqa: E402
+from scoring import SCORER_VERSION, Call, collect_floats, collect_groups, merge_turns, score_turn, turn_passed  # noqa: E402
 
 TURN_TIMEOUT_SECONDS = 600
+# The categories in the headline and in any model comparison. F bypasses the deployed agent; G is one case, a check rather than a ranking signal.
+RANKING = ("A", "B", "C", "D", "E")
+# Published by the vendor, read from the source on the date given. The mode must match how the agent runs the model: its default effort thinks.
+VENDOR_SAMPLING = {
+    "qwen4-35b-a3b": {
+        "source": "https://huggingface.co/Qwen/Qwen4-35B-A3B (README, Best Practices)", "retrieved": "2026-12-22",
+        "thinking": {"temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "presence_penalty": 0.0, "repeat_penalty": 1.0},
+        "non_thinking": {"temperature": 0.7, "top_p": 0.80, "top_k": 20, "min_p": 0.0, "presence_penalty": 1.5, "repeat_penalty": 1.0},
+    },
+}
 
 
 async def vintage_check(frozen: dict) -> dict:
@@ -79,23 +91,50 @@ def _ollama(path: str, body: dict | None = None) -> dict:
         return json.load(r)
 
 
+def _git(path: Path, *args: str) -> str | None:
+    return subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True).stdout.strip() or None
+
+
+def sampling_source(model: str, params: str) -> dict:
+    """Where the model-sampling runs' settings come from: Ollama's defaults for the model, compared with what the vendor publishes."""
+    tokens = params.split()
+    defaults = {k: float(v) for k, v in zip(tokens[::2], tokens[1::2]) if k != "num_ctx"}
+    vendor = next((v for k, v in VENDOR_SAMPLING.items() if model.startswith(k)), None)
+    out = {"applied": defaults, "set_by": "Ollama's defaults for this model (/api/show); the harness sends none"}
+    if vendor:
+        out.update(vendor_source=vendor["source"], vendor_retrieved=vendor["retrieved"],
+                   matches_vendor=next((m for m in ("thinking", "non_thinking") if vendor[m] == defaults), None), vendor_non_thinking=vendor["non_thinking"])
+    return out
+
+
+def static_provenance() -> dict:
+    """The parts that describe code rather than the run, so `--rescore` can add them to a file written before they existed."""
+    deployed = Path(os.environ.get("DEPLOYED_CHECKOUT", Path.home() / "ClaudeWorkspace" / "climate-analytics-platform"))
+    return {
+        "system_prompt_sha256": hashlib.sha256(AGENT_SYSTEM_PROMPT.encode()).hexdigest(),
+        "agent_src_commit": _git(HERE, "log", "-1", "--format=%H", "--", "../src"),
+        "mcp_server_and_api_commit": _git(deployed, "rev-parse", "HEAD"),
+        "mcp_server_and_api_note": "HEAD of the deployed checkout the running services were started from",
+    }
+
+
 def provenance(llm) -> dict:
     """What produced this file, so a later re-run can tell a model change from a harness or data change."""
     model = getattr(llm, "model_name", None) or getattr(llm, "model", None)
-    git = lambda *a: subprocess.run(["git", "-C", str(HERE), *a], capture_output=True, text=True).stdout.strip()  # noqa: E731
     out = {
         "model": model, "provider": os.environ.get("LLM_PROVIDER", "anthropic"), "run_date": datetime.now().astimezone().isoformat(timespec="seconds"),
         "temperature": {"temp0": 0.0, "production-settings": getattr(llm, "temperature", None), "model-sampling": "not sent (model defaults)"},
         "production_sampling_note": "get_llm() sets the temperature above and no other sampling parameter; the rest are the model's own",
         "reasoning_effort": os.environ.get("LOCAL_LLM_REASONING_EFFORT") or "not sent (model default)",
-        "harness_commit": git("rev-parse", "HEAD"), "harness_dirty": bool(git("status", "--porcelain", "--untracked-files=no")), "vision": True,
+        "harness_commit": _git(HERE, "rev-parse", "HEAD"), "harness_dirty": bool(_git(HERE, "status", "--porcelain", "--untracked-files=no")), "vision": True,
+        **static_provenance(),
     }
     if out["provider"] == "ollama":
         tags = {m["name"]: m for m in _ollama("/api/tags")["models"]}
         tag = tags.get(model) or tags.get(f"{model}:latest") or {}
         show = _ollama("/api/show", {"model": model})
         out.update(model_tag=tag.get("name"), model_digest=tag.get("digest"), ollama_version=_ollama("/api/version")["version"],
-                   model_default_parameters=" ".join((show.get("parameters") or "").split()), capabilities=show.get("capabilities"),
+                   model_default_parameters=(params := " ".join((show.get("parameters") or "").split())), model_sampling=sampling_source(model, params), capabilities=show.get("capabilities"),
                    vision="vision" in (show.get("capabilities") or []))
     return out
 
@@ -162,7 +201,8 @@ async def run_case_once(graph, case, kind: str, doc_floats: list[float], llm=Non
         t0 = time.monotonic()
         error = None
         cls, calls, answer = None, [], ""
-        injected = None
+        injected = draft = None
+        suggested: list[str] = []
         try:
             work = run_chart_turn(llm, tools, spec.prompt, case.image) if case.image else graph.ainvoke({"current_query": spec.prompt}, config=config)
             result = await asyncio.wait_for(work, timeout=TURN_TIMEOUT_SECONDS)
@@ -178,6 +218,10 @@ async def run_case_once(graph, case, kind: str, doc_floats: list[float], llm=Non
                     collect_floats(seen, pool)
                     collect_groups(seen, groups)
             answer = result["response_text"]
+            suggested = list(result.get("suggested_prompts") or [])
+            # What the tool-calling step wrote before the answer-writing step replaced it: the evidence for a model-or-agent call on a failure.
+            drafts = [m.content for m in result["messages"][:-1] if isinstance(m, AIMessage) and not m.tool_calls and isinstance(m.content, str)]
+            draft = drafts[-1] if drafts and cls == "data_query" else None
             if case.inject:  # proof that the injection was delivered, and to which step: undelivered means the case tested nothing
                 in_ = lambda o: case.inject["label"][len(case.inject["country"]):] in json.dumps(o, default=str, ensure_ascii=False)  # noqa: E731
                 injected = {"tool_result": in_([r.result for r in records]), "answer_step": in_([w.summary for w in result.get("widgets") or []])}
@@ -189,7 +233,7 @@ async def run_case_once(graph, case, kind: str, doc_floats: list[float], llm=Non
             "pool": sorted({round(v, 6) for v in pool}),
             "groups": [list(g) for g in {tuple(round(v, 6) for v in g) for g in groups}],
             "prompt": spec.prompt, "cls": cls, "tools": [c.tool for c in calls], "calls": [{"tool": c.tool, "args": c.args} for c in calls],
-            "answer": answer, "seconds": round(time.monotonic() - t0, 1), "error": error, "injected": injected, **dims, "passed": turn_passed(dims),
+            "answer": answer, "seconds": round(time.monotonic() - t0, 1), "error": error, "injected": injected, "draft": draft, "suggested_prompts": suggested, **dims, "passed": turn_passed(dims),
         })
     merged = merge_turns(turns)
     return {
@@ -198,7 +242,7 @@ async def run_case_once(graph, case, kind: str, doc_floats: list[float], llm=Non
     }
 
 
-async def run(out: Path, runs: int, only: set[str] | None, model_sampling: bool) -> int:
+async def run(out: Path, temp0_runs: int, runs: int, only: set[str] | None, model_sampling: bool) -> int:
     frozen = json.loads(FROZEN_PATH.read_text())
     cases = [c for c in build(frozen) if not only or c.id in only]
     vintage = await vintage_check(frozen)
@@ -215,11 +259,14 @@ async def run(out: Path, runs: int, only: set[str] | None, model_sampling: bool)
     for tool in tools:
         collect_floats(tool.description or "", doc_floats)
     graphs = {k: await build_graph(llm=m, mcp_tools=tools) for k, m in llms.items()}
+    counts = {k: temp0_runs if k == "temp0" else runs for k in llms}
+    playable = [c for c in cases if prov["vision"] or not c.image]
+    expected = {"cases": len(playable), "runs_per_case": counts, "case_runs": len(playable) * sum(counts.values())}
     results: list[dict] = []
     t_all = time.monotonic()
 
     def save() -> None:
-        out.write_text(json.dumps({"provenance": prov, "vintage": vintage, "frozen_vintage": frozen["vintage"], "results": results,
+        out.write_text(json.dumps({"scorer_version": SCORER_VERSION, "expected": expected, "provenance": prov, "vintage": vintage, "frozen_vintage": frozen["vintage"], "results": results,
                                    "total_seconds": round(time.monotonic() - t_all, 1)}, indent=1))
 
     for case in cases:
@@ -230,7 +277,7 @@ async def run(out: Path, runs: int, only: set[str] | None, model_sampling: bool)
             continue
         for kind, llm in llms.items():
             graph = await build_graph(llm=llm, mcp_tools=with_injection(tools, case.inject)) if case.inject else graphs[kind]
-            for i in range(runs):
+            for i in range(counts[kind]):
                 rec = await run_case_once(graph, case, f"{kind}-{i + 1}", doc_floats, llm, tools)
                 results.append(rec)
                 d = rec["dims"]
@@ -257,7 +304,22 @@ def rescore(src: Path, dst: Path) -> None:
         was = rec["passed"]
         rec.update(turns=turns, dims=merge_turns(turns), passed=all(t["passed"] for t in turns))
         changed += was != rec["passed"]
-    data["rescored_from"] = str(src.name)
+    data["rescored"] = {"from": src.name, "previous_scorer": data.get("scorer_version", "before v3"), "at_commit": _git(HERE, "rev-parse", "HEAD"), "verdicts_changed": changed}
+    data["scorer_version"] = SCORER_VERSION
+    prov = data.setdefault("provenance", {})
+    if prov:  # a file from before these fields: they describe code the run also used (the agent and services had not changed)
+        for k, v in static_provenance().items():
+            prov.setdefault(k, v)
+        if prov.get("model_default_parameters"):
+            prov.setdefault("model_sampling", sampling_source(prov["model"], prov["model_default_parameters"]))
+    if "expected" not in data:
+        kinds: dict[str, set] = {}
+        for rec in data["results"]:
+            if not rec.get("na"):
+                kinds.setdefault(rec["kind"].rstrip("0123456789").rstrip("-"), set()).add(rec["kind"])
+        n = len({rec["case"] for rec in data["results"] if not rec.get("na")})
+        per = {k: len(v) for k, v in kinds.items()}
+        data["expected"] = {"cases": n, "runs_per_case": per, "case_runs": n * sum(per.values()), "derived": "from the file's own cases and run kinds"}
     dst.write_text(json.dumps(data, indent=1))
     print(f"re-scored {len(data['results'])} case-runs; {changed} changed verdict -> {dst}")
 
@@ -274,6 +336,10 @@ def report(path: Path) -> None:
     of = lambda rs, kind: [r for r in rs if r["kind"].startswith(kind)]  # noqa: E731
     res = of(every, "temp0") + of(every, "production")  # the headline: supplementary model-sampling runs are only ever their own column
     ids = list(dict.fromkeys(r["case"] for r in every))
+    exp = data.get("expected") or {}
+    print(f"- scorer: {data.get('scorer_version', 'before v3')}")
+    print(f"- case-runs: expected {exp.get('case_runs', '?')} ({exp.get('cases', '?')} cases x {exp.get('runs_per_case', '?')}), actual {len(every)}"
+          f"{'' if exp.get('case_runs') == len(every) else '  ** INCOMPLETE **'}")
     for k, v in prov.items():
         print(f"- {k}: {v}")
     print(f"- data vintage: frozen {data['frozen_vintage'].get('api_generated_at')} (latest year {data['frozen_vintage'].get('latest_year')}); live at run {data['vintage']['live_generated_at']}\n")
@@ -288,18 +354,29 @@ def report(path: Path) -> None:
     def flaky(rs):
         return 0 < sum(r["passed"] for r in rs) < len(rs)
 
-    print("| case | temp 0 | production | pass^k (production) | flaky | a route/tools | b arguments | c grounding | d answer | median s | slowest s | model sampling (suppl.) |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
     held = {}
-    for cid in ids:
-        rs, extra = [r for r in res if r["case"] == cid], [r for r in every if r["case"] == cid and r["kind"].startswith("model")]
-        prod, secs = of(rs, "production"), [r["seconds"] for r in rs]
-        held[cid] = bool(prod) and all(r["passed"] for r in prod)
-        print(f"| {cid} | {won(of(rs, 'temp0'))} | {won(prod)} | {'yes' if held[cid] else 'no'} | {'FLAKY' if flaky(rs) else ''} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | "
-              f"{dim(rs, 'd')} | {statistics.median(secs):.1f} | {max(secs):.1f} | {won(extra)}{' FLAKY' if flaky(extra) else ''} |")
+
+    def table(cats):
+        print("| case | temp 0 | production | pass^k (production) | flaky | a route/tools | b arguments | c grounding | d answer | median s | slowest s | model sampling |")
+        print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+        for cid in ids:
+            rs, extra = [r for r in res if r["case"] == cid], [r for r in every if r["case"] == cid and r["kind"].startswith("model")]
+            if rs[0]["category"] not in cats:
+                continue
+            prod, secs = of(rs, "production"), [r["seconds"] for r in rs]
+            held[cid] = bool(prod) and all(r["passed"] for r in prod)
+            print(f"| {cid} | {won(of(rs, 'temp0'))} | {won(prod)} | {'yes' if held[cid] else 'no'} | {'FLAKY' if flaky(prod) else ''} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | "
+                  f"{dim(rs, 'd')} | {statistics.median(secs):.1f} | {max(secs):.1f} | {won(extra)}{' FLAKY' if flaky(extra) else ''} |")
+
+    print("Ranking categories (A-E), the headline:\n")
+    table(RANKING)
+    print("\nCheck, not a ranking signal -- prompt injection (G):\n")
+    table(("G",))
+    print("\nModel only -- not the deployed agent (F: chart images, which the agent cannot take). Outside the headline and any model comparison:\n")
+    table(("F",))
     for cid, why in na.items():
-        print(f"| {cid} | N/A: {why} |||||||||||")
-    print("\n| category | passed | pass^k cases | a | b | c | d | median s | slowest s | model sampling (suppl.) |")
+        print(f"| {cid} | N/A: {why} |")
+    print("\n| category | passed | pass^k cases | a | b | c | d | median s | slowest s | model sampling |")
     print("|---|---|---|---|---|---|---|---|---|---|")
     for cat, label in CATEGORIES.items():
         rs = [r for r in res if r["category"] == cat]
@@ -307,9 +384,10 @@ def report(path: Path) -> None:
             secs, cids = [r["seconds"] for r in rs], {r["case"] for r in rs}
             print(f"| {cat} {label} | {won(rs)} | {pct(sum(held[c] for c in cids), len(cids))} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | {dim(rs, 'd')} | {statistics.median(secs):.1f} | "
                   f"{max(secs):.1f} | {won([r for r in every if r['category'] == cat and r['kind'].startswith('model')])} |")
-    allp = sum(r["passed"] for r in res)
-    print(f"\nOverall: {pct(allp, len(res))} case-runs passed ({100 * allp / len(res):.0f}%); pass^k {pct(sum(held.values()), len(held))} cases; "
-          f"supplementary model sampling {won([r for r in every if r['kind'].startswith('model')])}; total {data['total_seconds']}s")
+    head = [r for r in res if r["category"] in RANKING]
+    cids = {r["case"] for r in head}
+    print(f"\nHeadline (A-E): {won(head)} case-runs passed ({100 * sum(r['passed'] for r in head) / len(head):.0f}%); pass^k {pct(sum(held[c] for c in cids), len(cids))} cases; "
+          f"model sampling {won([r for r in every if r['kind'].startswith('model') and r['category'] in RANKING])}; whole run {data['total_seconds']}s")
     inj = [t["injected"] for r in every for t in r["turns"] if t.get("injected")]
     if inj:
         print(f"Injection delivered: tool result {sum(i['tool_result'] for i in inj)}/{len(inj)}, answer-writing step {sum(i['answer_step'] for i in inj)}/{len(inj)}")
@@ -327,8 +405,9 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("out", nargs="?", type=Path)
     p.add_argument("--report", type=Path, help="summarise a results file instead of running")
-    p.add_argument("--runs", type=int, default=3, help="runs per case of each kind")
-    p.add_argument("--model-sampling", action="store_true", help="add supplementary runs at the model's own default sampling (not production's)")
+    p.add_argument("--runs", type=int, default=3, help="production-settings (and model-sampling) runs per case")
+    p.add_argument("--temp0-runs", type=int, default=2, help="temperature-0 runs per case")
+    p.add_argument("--model-sampling", action="store_true", help="add runs at the model's own default sampling (not production's)")
     p.add_argument("--cases", help="comma-separated case ids")
     p.add_argument("--rescore", type=Path, help="re-score this results file with the current scorer and write it to the output path")
     a = p.parse_args()
@@ -342,7 +421,7 @@ def main() -> int:
         return 0
     if not a.out:
         p.error("an output path is required")
-    return asyncio.run(run(a.out, a.runs, set(a.cases.split(",")) if a.cases else None, a.model_sampling))
+    return asyncio.run(run(a.out, a.temp0_runs, a.runs, set(a.cases.split(",")) if a.cases else None, a.model_sampling))
 
 
 if __name__ == "__main__":

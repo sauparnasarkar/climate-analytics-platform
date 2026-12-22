@@ -22,6 +22,10 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+# Recorded in every results file. Any change to this module or to a case's checks is a new version, and means re-scoring every saved
+# result for every model (`run_tier2.py --rescore`), keeping the old file beside the new one.
+SCORER_VERSION = "v3"
+
 # --------------------------------------------------------------------------- numbers
 
 _TOKEN = re.compile(r"\d[\d,]*\.?\d*")
@@ -249,15 +253,19 @@ class OnlyCountries:
 @dataclass
 class Figure:
     """A frozen figure the answer must contain. `accept` lists every form that is the same figure (Mt and Gt, a rounded and an
-    unrounded value). kind 'exact' = equals a tool value at the answer's own precision; 'derived' = within 0.5%."""
+    unrounded value). kind 'exact' = equals a tool value at the answer's own precision; 'derived' = within 0.5% relative. `pct` lists
+    accepted forms that are percentages: within 0.5 percentage points. Signs are ignored: a fall of 7.16% may be "-7.2%" or "fell 7.2%"."""
 
     label: str
     accept: list[float]
     kind: str = "exact"
+    pct: list[float] = field(default_factory=list)
     strict: bool = False  # a chart read: "6,100" or "6.1 Gt" is an eyeballed round number, not the figure 6,125.21
 
     def ok(self, answer: str) -> bool:
         for n in numbers(answer):
+            if any(abs(n.value - abs(v)) <= 0.5 + 1e-9 for v in self.pct) and not n.is_year:
+                return True
             for v in self.accept:
                 if self.strict:
                     tol = 0.5 * 10 ** -n.decimals
@@ -382,7 +390,7 @@ def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: st
         ok = fig.ok(answer)
         parts.append(ok)
         if not ok:
-            detail.append(f"missing figure {fig.label} (accepts {fig.accept[:3]})")
+            detail.append(f"missing figure {fig.label} (accepts {(fig.accept + fig.pct)[:3]})")
     for rule in spec.rules:
         ok = rule.ok(answer)
         parts.append(ok)
