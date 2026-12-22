@@ -15,13 +15,11 @@ tool returns the API body with `summary` added alongside it (§5.1 convention 1)
 
 from __future__ import annotations
 
-import json
-
 import httpx
-from rapidfuzz import fuzz, process
+from mcp.server.mcpserver.exceptions import ToolError
 
-from .client import get_client
-from .resolution import AUTO_RESOLVE_THRESHOLD, CountryResolutionError, check_country_count
+from .client import error_detail, get_client
+from .resolution import check_country_count, match_country
 
 
 def normalize_typography(value):
@@ -45,32 +43,21 @@ def normalize_typography(value):
     return value
 
 
-class ClimateApiError(Exception):
+class ClimateApiError(ToolError):
     """The correlation API refused or could not serve a request; the message is the API's own."""
-
-
-def _detail(response: httpx.Response) -> str:
-    try:
-        detail = response.json().get("detail")
-    except (ValueError, AttributeError):
-        return response.text[:300]
-    if isinstance(detail, str):
-        return detail
-    # FastAPI's validation errors (e.g. an unknown enum value) are a list of dicts.
-    return json.dumps(detail)[:500]
 
 
 async def fetch_correlation(resource: str, params: dict | None = None) -> dict:
     """GET /correlation/{resource}; 4xx/503 become a ClimateApiError carrying the API's detail."""
     client = get_client()
     try:
-        body = await client.get(f"/correlation/{resource}", params=params)
+        body = await client.get(f"/correlation/{resource}", params=params, explain_rejections=False)
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
         if status == 503:
-            raise ClimateApiError(f"Climate data is currently unavailable: {_detail(exc.response)}") from exc
+            raise ClimateApiError(f"Climate data is currently unavailable: {error_detail(exc.response)}") from exc
         if 400 <= status < 500:
-            raise ClimateApiError(f"The climate API rejected this request ({status}): {_detail(exc.response)}") from exc
+            raise ClimateApiError(f"The climate API rejected this request ({status}): {error_detail(exc.response)}") from exc
         raise
     assert isinstance(body, dict)
     return normalize_typography(body)
@@ -124,13 +111,7 @@ def resolve_share_countries(names: list[str], universe: list[dict]) -> list[str]
         elif raw in by_name:
             resolved.append(by_name[raw])
         else:
-            match = process.extractOne(raw, list(by_name), scorer=fuzz.WRatio)
-            if match is None:
-                raise CountryResolutionError(f"No match for '{raw}' in the country-share country list.")
-            candidate, score, _ = match
-            if score < AUTO_RESOLVE_THRESHOLD:
-                raise CountryResolutionError(f"No match for '{raw}' — did you mean: {candidate}?")
-            resolved.append(by_name[candidate])
+            resolved.append(by_name[match_country(raw, list(by_name))])
     return list(dict.fromkeys(resolved))
 
 
@@ -262,6 +243,8 @@ def share_ranking_summary(body: dict) -> dict:
         "n_rows": len(rows),
         "top": [
             {"rank": r["rank"], "name": r["name"], "share_pct": round(r["share_pct"], 2), "cumulative_gt": _gt(r["cumulative_mt"]), "cumulative_text": gt_text(r["cumulative_mt"], unit),
+             # share of that ONE year's emissions, beside the cumulative share: "each country's share in 2006" is this one
+             "annual_share_pct": round(r["annual_share_pct"], 2) if r.get("annual_share_pct") is not None else None,
              "in_expanded_scope": r.get("in_expanded_scope")}
             for r in rows[:5]
         ],
@@ -291,7 +274,7 @@ SHARE_FIRST_PUBLISHED_YEAR = 1850
 
 def check_since_year(since_year: int, latest_year: int) -> None:
     if since_year <= SHARE_FIRST_PUBLISHED_YEAR or since_year > latest_year:
-        raise ValueError(
+        raise ToolError(
             f"since_year must be between {SHARE_FIRST_PUBLISHED_YEAR + 1} and {latest_year}: shares are published from {SHARE_FIRST_PUBLISHED_YEAR} and 'since X' is the "
             f"total at the end year minus the total at X-1, which has to be a published year. For the total since records began, leave since_year out."
         )

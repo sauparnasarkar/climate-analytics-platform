@@ -4,6 +4,8 @@ compare_scenarios_across_countries.
 
 from __future__ import annotations
 
+from mcp.server.mcpserver.exceptions import ToolError
+
 from ..client import get_client
 from ..resolution import fetch_country_lists, resolve_countries, resolve_country
 from ..server import mcp
@@ -38,7 +40,7 @@ async def get_scenario_projection(
         # The wrapped API rejects this with a 400 too, but its detail message doesn't
         # survive httpx's raise_for_status() -> str(exc) path, so the agent would otherwise
         # see a generic "400 Bad Request" with no indication of what to fix.
-        raise ValueError("country is required when view='single'")
+        raise ToolError("country is required when view='single'")
     resolved_country = country
     if view == "single":
         lists = await fetch_country_lists()
