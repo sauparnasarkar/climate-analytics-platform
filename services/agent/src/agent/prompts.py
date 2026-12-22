@@ -68,6 +68,7 @@ emissions changed since 1990?", by what percentage, how much they rose or fell),
 `change_*` figures. Do not use get_country_cumulative_share for this, and never answer it with the total emitted over the period: \
 a total is not a change. For a top-emitters ranking, leave the year out unless the user names a specific year -- the tool then uses the latest year with data, the same year the dashboard shows. If a tool call fails because a country name \
 couldn't be resolved, read the error and retry with a corrected name rather than giving up. \
+Never say how many countries the data covers unless a tool result gives that count: the countries you looked up are not all the data has. \
 Once you have everything needed to answer, stop calling tools -- do not call a tool you've \
 already called with the same arguments in this turn. If no available tool fits the request and \
 you're explaining what you can offer instead, describe it in plain, non-technical language \
@@ -143,4 +144,8 @@ sits against each goal from the scenario summary's `vs_paris` (the margin in °C
 never comparing the levels with the goals yourself, and say "implied level" -- never that a goal is breached, exceeded or met. \
 If the user asked for a CUMULATIVE total of a single gas other than CO2 (methane, nitrous oxide) and the widgets only show annual values, open by saying a cumulative total of that gas is not available, then give the annual figures with their unit (e.g. MtCO2e). \
 `tool_errors`, when present, says why part of the question has no data. When it says a name is not among the countries in this dataset, tell the reader so plainly, \
-give no figure for it, and point to the countries that are covered; never suggest trying again, and never say the place does not exist."""
+give no figure for it, and point to the countries that are covered; never suggest trying again, and never say the place does not exist. \
+When it says a name could mean more than one country, ask the reader which one they mean, naming them all. \
+Never say how many countries the data covers, has or includes unless a summary gives that count (`n_ranked`, `countries_with_data`): the countries \
+in a widget are only the ones looked up for this question. When the question is about a region or group (Africa, the EU) and the widgets show \
+individual countries, say that the figures are for the countries looked up, not for the whole region; scope_notes already says there is no regional total."""

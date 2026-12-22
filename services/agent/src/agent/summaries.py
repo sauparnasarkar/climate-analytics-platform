@@ -61,12 +61,26 @@ _YEAR = r"((?:19|20)\d\d)"
 # "since 2005", "from 2005", "between 2005 and ...", "2005 to 2020", "2005–2020": the year a change is measured from.
 _START_YEAR = re.compile(rf"\b(?:since|from|between)\s+(?:the\s+year\s+)?{_YEAR}\b|\b{_YEAR}\s*(?:to|[-\u2013\u2014])\s*(?:(?:19|20)\d\d\b|the\b|today\b|now\b|present\b)", re.IGNORECASE)
 _FALL = re.compile(r"\b(?:fall|falls|fallen|fell|falling|decreas\w*|declin\w*|drop\w*|cut|cuts|reduc\w*|shrank|shrunk)\b", re.IGNORECASE)
-_RISE = re.compile(r"\b(?:increas\w*|grow\w*|grew|rise|rises|risen|rose|rising|chang\w*)\b", re.IGNORECASE)
+_RISE = re.compile(r"\b(?:increas\w*|grow\w*|grew|rise|rises|risen|rose|rising)\b", re.IGNORECASE)
+_CHANGE = re.compile(r"\bchang\w*\b", re.IGNORECASE)
+_YEAR_ON_YEAR = re.compile(r"\b(?:year[- ](?:on|over)[- ]year|yoy)\b", re.IGNORECASE)
+_LAST_YEAR = re.compile(r"\b(?:(?:last|past|latest|previous|most recent) year|(?:in|during) ((?:19|20)\d\d))\b", re.IGNORECASE)
 
 
 def _start_year(query: str) -> int | None:
     m = _START_YEAR.search(query)
     return int(m.group(1) or m.group(2)) if m else None
+
+
+def _asks_year_on_year(query: str, last_year: int) -> bool:
+    """A change over the latest year alone: "year on year", or a change word with "last year" or "in <the latest year>". A start year ("since
+    2000") names a longer period and wins."""
+    if _start_year(query):
+        return False
+    if _YEAR_ON_YEAR.search(query):
+        return True
+    named = any(m.group(1) is None or int(m.group(1)) == last_year for m in _LAST_YEAR.finditer(query))
+    return named and any(p.search(query) for p in (_FALL, _RISE, _CHANGE))
 
 
 def _change(s: dict, query: str) -> dict:
@@ -134,13 +148,22 @@ def _choose_series(rows: list[dict], query: str) -> tuple[list[dict], str | None
     (39 of them alphabetically left out Vietnam, the answer), and a note saying how."""
     if len(rows) <= MAX_SUMMARY_SERIES:
         return rows, None
-    falls = bool(_FALL.search(query)) and not _RISE.search(query)
-    if falls or _RISE.search(query) or _start_year(query):
-        missing = float("inf") if falls else float("-inf")
-        rows = sorted(rows, key=lambda x: x["change_pct"] if x["change_pct"] is not None else missing, reverse=not falls)
+    falls, rises = bool(_FALL.search(query)), bool(_RISE.search(query))
+    # Only figures for the same year are ranked: a series that ends earlier has another year's. Methane and nitrous oxide have none at all, so never
+    # claim to have ranked by them.
+    latest = max(x["last_year"] for x in rows)
+    yoy = {x["name"]: x["last_yoy_pct"] for x in rows if x["last_year"] == latest and x.get("last_yoy_pct") is not None}
+    year_on_year = bool(yoy) and _asks_year_on_year(query, latest)
+    if year_on_year or falls or rises or _CHANGE.search(query) or _start_year(query):
+        value = (lambda x: yoy.get(x["name"])) if year_on_year else (lambda x: x["change_pct"])
+        # A question that names one direction gets that end of the list; "changed", or both directions, gets the largest changes either way.
+        size, order = (lambda v: -v, "largest falls first") if falls and not rises else (lambda v: v, "largest first") if rises and not falls else (abs, "largest rises or falls first")
+        rows = sorted(rows, key=lambda x: size(v) if (v := value(x)) is not None else float("-inf"), reverse=True)
         starts = sorted({x["change_from_year"] for x in rows})
-        since = f"since {starts[0]}" if len(starts) == 1 else "since each one's change_from_year"
-        how = f"percentage change {since}, {'largest falls' if falls else 'largest'} first"
+        since = f"in {latest} on the year before" if year_on_year else f"since {starts[0]}" if len(starts) == 1 else "since each one's change_from_year"
+        how = f"percentage change {since}, {order}"
+        if year_on_year and len(yoy) < len(rows):
+            how += f"; ranked last, with no such figure for {latest}: {len(rows) - len(yoy)}"
     elif rate := next((r for r in _RATES if r[0].search(query)), None):
         # Only when the question isn't about change: "the largest increase, and its per-capita figure" is.
         _, key, label = rate
@@ -177,6 +200,8 @@ def _historical_summary(r: dict, query: str = "") -> dict | None:
     if series_note:
         out["series_note"] = series_note
     if len(rows) > 1:
+        # Seen live: ten countries looked up for "Africa" were reported as "the data covers ten African countries".
+        out["countries_note"] = "These are the countries looked up for this question, not all the data has. Do not say how many countries the data covers."
         for rank, row in enumerate(sorted(rows, key=lambda x: x["last_value"], reverse=True), start=1):
             row["rank_among_shown"] = rank
         out["rank_note"] = (

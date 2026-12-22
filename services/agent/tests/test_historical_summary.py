@@ -60,7 +60,10 @@ def _many(n=39):
     # the last name has the largest rise since 2000, the first the largest fall, C20 the largest latest value
     rows = [_series(f"C{i:02}", [100, 100, 100, 100 + i]) for i in range(1, n - 1)]
     rows[19] = _series("C20", [9000, 9000, 9000, 9001])
-    return {"gas": "co2", "series": [_series("Aland", [100, 100, 100, 10]), *rows, _series("Vietnam", [20, 50, 80, 400])]}
+    rows += [_series("Aland", [100, 100, 100, 10]), _series("Vietnam", [20, 50, 80, 400])]
+    for row in rows:
+        row["yoy_pct_change"] = [None, 1.0, 1.0, {"C03": 8.0, "C07": -20.0}.get(row["name"], 0.5)]
+    return {"gas": "co2", "series": [rows[-2], *rows[:-2], rows[-1]]}
 
 
 @pytest.mark.parametrize(
@@ -68,6 +71,15 @@ def _many(n=39):
     [
         ("Which country had the largest increase between 2000 and 2025?", "Vietnam", "percentage change since 2000, largest first"),
         ("Which country's emissions fell the most?", "Aland", "percentage change since 1990, largest falls first"),
+        ("Which countries changed the most since 2000?", "Vietnam", "percentage change since 2000, largest rises or falls first"),
+        ("Did more countries rise or fall since 2000?", "Vietnam", "percentage change since 2000, largest rises or falls first"),
+        ("Which country's emissions rose the most last year?", "C03", "percentage change in 2025 on the year before, largest first"),
+        ("Since emissions fell everywhere last year, which country fell most?", "C07", "percentage change in 2025 on the year before, largest falls first"),
+        ("Which had the biggest change in 2025?", "C07", "percentage change in 2025 on the year before, largest rises or falls first"),
+        ("Which had the biggest year-on-year move?", "C07", "percentage change in 2025 on the year before, largest rises or falls first"),
+        ("Which rose most since 2000, up to last year?", "Vietnam", "percentage change since 2000, largest first"),
+        ("Which country's emissions fell the most in 2005?", "Aland", "percentage change since 1990, largest falls first"),
+        ("Which country emitted the most last year?", "C20", "latest value, largest first"),
         ("Which country emits the most?", "C20", "latest value, largest first"),
     ],
 )
@@ -134,3 +146,30 @@ def test_a_change_question_that_mentions_a_rate_is_still_about_change(query, fir
     body["series"][3]["per_capita"] = body["series"][3]["per_gdp"] = [None] * 4  # no figure: never first
     s = _historical_summary(body, query)
     assert s["series"][0]["name"] == first and s["series_note"] == f"12 of 39 countries, chosen by {how}."
+
+
+def test_a_neutral_change_question_keeps_the_largest_fall():
+    data = {"gas": "co2", "series": [_series("Faller", [100, 100, 100, 10]), *[_series(f"C{i:02}", [100, 100, 100, 100 + i]) for i in range(20)]]}
+    assert _historical_summary(data, "Which countries changed the most?")["series"][0]["name"] == "Faller"
+
+
+def test_several_countries_are_labelled_as_the_ones_looked_up():
+    assert "not all the data has" in _historical_summary({"gas": "co2", "series": _many()["series"][:5]})["countries_note"]
+    assert "countries_note" not in _one(values=[1, 2, 3, 4])
+
+
+def test_no_year_on_year_ranking_is_claimed_for_a_gas_without_the_figures():
+    data = _many() | {"gas": "methane"}
+    for s in data["series"]:
+        s.pop("yoy_pct_change", None)
+    s = _historical_summary(data, "Which country's methane fell the most last year?")
+    assert s["series_note"] == "12 of 39 countries, chosen by percentage change since 1990, largest falls first."
+
+
+def test_year_on_year_ranks_only_figures_for_the_same_year():
+    data = _many()
+    stale = next(s for s in data["series"] if s["name"] == "C10")
+    stale["values"][-1], stale["yoy_pct_change"] = None, [None, 1.0, 90.0, None]  # its latest figure is 2005's
+    s = _historical_summary(data, "Which country's emissions rose the most last year?")
+    assert s["series"][0]["name"] == "C03" and "C10" not in [r["name"] for r in s["series"]]
+    assert s["series_note"] == "12 of 39 countries, chosen by percentage change in 2025 on the year before, largest first; ranked last, with no such figure for 2025: 1."

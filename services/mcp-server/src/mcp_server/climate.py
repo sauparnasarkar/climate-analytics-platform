@@ -108,10 +108,8 @@ def resolve_share_countries(names: list[str], universe: list[dict]) -> list[str]
     for raw in names:
         if raw.strip().upper() in by_code:
             resolved.append(by_code[raw.strip().upper()])
-        elif raw in by_name:
-            resolved.append(by_name[raw])
         else:
-            resolved.append(by_name[match_country(raw, list(by_name))])
+            resolved.append(by_name[match_country(raw, list(by_name), beside=names)])
     return list(dict.fromkeys(resolved))
 
 
