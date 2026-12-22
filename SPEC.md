@@ -2527,14 +2527,14 @@ Every table had column filters before the move to the design system, through the
 | `start_year` | Optional, default 1990. From 1990 to the year before the latest; anything else is a 422 naming the range, which the MCP tool passes on. "Last year" is the year before the latest against the latest: 2024 to 2025 on the Dec 2026 data |
 | `rank_by` | `absolute` (default, Mt, as now) or `percent`. One ranking per call |
 | Minimum size, percentage ranking only | At least **5 Mt in the start year**. It applies to the start year because that is the divisor: without it, "since 2000" is led by Laos (+2,397%) and "last year" by New Caledonia (+102%, from 2.6 Mt). Countries at or above it emit 98.6% (since 1990), 99.0% (since 2000) and 99.7% (since 2024) of the latest total of the countries compared. All 39 expanded countries pass it in every one of those years (the smallest is Bangladesh, 14.3 Mt in 1990) |
-| The minimum is always stated | The response carries `min_start_mt` and `countries_ranked`; the table title and the answer's summary say "of countries emitting at least 5 Mt in 2024". It is a constant, not a parameter |
+| The minimum is always stated | The response carries `min_start_mt` and `countries_ranked`; the table title and the answer's summary say "of countries emitting at least 5 Mt in 2024". It is a named default in the API (`DEFAULT_MIN_START_MT`), not a request parameter |
 | Counts | Up, down and unchanged always cover every country with both years, whichever ranking is asked for |
 | Rows | `co2_start` is added to the change summary's own row type. `co2_1990` stays, filled only when the start year is 1990. `MoverRow`, shared with Overview, does not change |
 | Dashboard output unchanged | With no new parameter, every existing field of the response has the same value, and the Ask table has the same title, columns and rows. A test compares both with output saved before the change. No other page uses this endpoint |
 | Ask table | The "1990 (Mt)" column takes its year from the result; so do the title, the progress label and the source line |
 | Tool description | Says what `start_year` and `rank_by` are for, with "last year" and "since 2000" as examples, and that a yearly question must pass `start_year`. The server instructions stop saying "since 1990" only |
 
-**Figures the tests freeze** (2025 against each start year). These come from the data, calculated separately from the endpoint. When the tool exists, its output is frozen and must equal them.
+**Figures the tests freeze** (2025 against each start year). These come from the data, calculated separately from the endpoint. The tool's own output is frozen beside the tests (`api/tests/change_summary_frozen.json`) and equals them.
 
 | Start | Scope | Compared | Up / down / same | Fell most, Mt | Fell most, % | Rose most, % |
 |---|---|---|---|---|---|---|
