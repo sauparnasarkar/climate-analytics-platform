@@ -266,7 +266,7 @@ async def run(out: Path, temp0_runs: int, runs: int, only: set[str] | None, mode
     t_all = time.monotonic()
 
     def save() -> None:
-        out.write_text(json.dumps({"scorer_version": SCORER_VERSION, "expected": expected, "provenance": prov, "vintage": vintage, "frozen_vintage": frozen["vintage"], "results": results,
+        out.write_text(json.dumps({"scorer_version": SCORER_VERSION, "expected": expected, "provenance": prov, "vintage": vintage, "frozen_vintage": frozen["vintage"], "frozen": frozen, "results": results,
                                    "total_seconds": round(time.monotonic() - t_all, 1)}, indent=1))
 
     for case in cases:
@@ -290,8 +290,18 @@ async def run(out: Path, temp0_runs: int, runs: int, only: set[str] | None, mode
 
 def rescore(src: Path, dst: Path) -> None:
     """Re-score saved answers with the current scorer and case definitions (no model run): for a scorer fix made after reading outputs."""
+    if dst.resolve() == src.resolve():
+        raise SystemExit("--rescore must write to a new file: the original results are kept")
     data = json.loads(src.read_text())
-    specs = {c.id: c.turns for c in build(json.loads(FROZEN_PATH.read_text()))}
+    # The figures the run was scored against, not today's: after a data refresh the saved answers are still about the old data.
+    frozen = data.get("frozen")
+    if frozen is None:  # a file from before runs saved them
+        frozen = json.loads(FROZEN_PATH.read_text())
+        was, now = data["frozen_vintage"].get("api_generated_at"), frozen["vintage"].get("api_generated_at")
+        if was != now:
+            raise SystemExit(f"{src.name} was scored against the figures of {was}, but frozen.json is of {now}: check out the frozen.json of that run to re-score it")
+        data["frozen"] = frozen
+    specs = {c.id: c.turns for c in build(frozen)}
     changed = 0
     for rec in data["results"]:
         if rec.get("na"):
@@ -363,16 +373,21 @@ def report(path: Path) -> None:
         return 0 < sum(r["passed"] for r in rs) < len(rs)
 
     held = {}
+    planned = (exp.get("runs_per_case") or {}).get("production-settings", 1)  # an interrupted run has not shown pass^k
 
     def table(cats):
         print("| case | temp 0 | production | pass^k (production) | flaky | a route/tools | b arguments | c grounding | d answer | median s | slowest s | vendor settings (not production) | timeouts (all runs) |")
         print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
         for cid in ids:
             rs, extra = [r for r in res if r["case"] == cid], [r for r in every if r["case"] == cid and r["kind"].startswith("model")]
-            if rs[0]["category"] not in cats:
+            if (rs or extra)[0]["category"] not in cats:
+                continue
+            if not rs:
+                held[cid] = False
+                print(f"| {cid} | - | - | no |  | n/a | n/a | n/a | n/a | - | - | {won(extra)}{' FLAKY' if flaky(extra) else ''} | {sum(run_error(r) == 'timeout' for r in extra) or ''} |")
                 continue
             prod, secs = of(rs, "production"), [r["seconds"] for r in rs]
-            held[cid] = bool(prod) and all(r["passed"] for r in prod)
+            held[cid] = len(prod) >= max(1, planned) and all(r["passed"] for r in prod)
             print(f"| {cid} | {won(of(rs, 'temp0'))} | {won(prod)} | {'yes' if held[cid] else 'no'} | {'FLAKY' if flaky(prod) else ''} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | "
                   f"{dim(rs, 'd')} | {statistics.median(secs):.1f} | {max(secs):.1f} | {won(extra)}{' FLAKY' if flaky(extra) else ''} | {sum(run_error(r) == 'timeout' for r in rs + extra) or ''} |")
 
@@ -394,7 +409,8 @@ def report(path: Path) -> None:
                   f"{max(secs):.1f} | {won([r for r in every if r['category'] == cat and r['kind'].startswith('model')])} |")
     head = [r for r in res if r["category"] in RANKING]
     cids = {r["case"] for r in head}
-    print(f"\nHeadline (A-E): {won(head)} case-runs passed ({100 * sum(r['passed'] for r in head) / len(head):.0f}%); pass^k {pct(sum(held[c] for c in cids), len(cids))} cases; "
+    share = f" ({100 * sum(r['passed'] for r in head) / len(head):.0f}%)" if head else ""
+    print(f"\nHeadline (A-E): {won(head)} case-runs passed{share}; pass^k {pct(sum(held[c] for c in cids), len(cids))} cases; "
           f"vendor settings (not production) {won([r for r in every if r['kind'].startswith('model') and r['category'] in RANKING])}; whole run {data['total_seconds']}s")
     print("\nHow the failed runs failed (every one counts as a failure above; a timeout or error also fails all its dimensions):\n")
     print("| runs | failed | wrong answer | timeout | other error |")

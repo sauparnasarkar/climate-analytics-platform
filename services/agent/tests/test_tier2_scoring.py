@@ -6,6 +6,7 @@ real wrong answers the battery is meant to catch (a Gt figure labelled Mt, a 199
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -240,3 +241,52 @@ def test_a_timeout_is_a_failure_and_is_told_apart_from_a_wrong_answer(cases):
     assert run_tier2.run_error(rec("TimeoutError: ")) == "timeout"
     assert run_tier2.run_error(rec("ValidationError: bad schema")) == "error"
     assert run_tier2.run_error(rec(None)) is None
+
+
+# ---- results files: --rescore and --report
+
+def _results(tmp_path, *kinds, case="E1", category="E", planned=3, **extra):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evals"))
+    import run_tier2
+
+    dims = {"a": True, "b": None, "c": True, "d": True}
+    turn = {"cls": "opinion", "tools": [], "calls": [], "answer": "x", "pool": [], "seconds": 1.0, "error": None, **dims, "detail": [], "passed": True}
+    data = {"expected": {"cases": 1, "runs_per_case": {"production-settings": planned}, "case_runs": planned}, "provenance": {}, "vintage": {"live_generated_at": "v1"},
+            "frozen_vintage": {"api_generated_at": "v1"}, "total_seconds": 1,
+            "results": [{"case": case, "category": category, "kind": k, "turns": [turn], "seconds": 1.0, "dims": dims, "passed": True} for k in kinds], **extra}
+    path = tmp_path / "r.json"
+    path.write_text(json.dumps(data))
+    return run_tier2, path
+
+
+def test_rescore_refuses_to_overwrite_its_input(tmp_path):
+    mod, path = _results(tmp_path, "production-settings-1")
+    before = path.read_text()
+    with pytest.raises(SystemExit, match="new file"):
+        mod.rescore(path, tmp_path / "." / "r.json")
+    assert path.read_text() == before
+
+
+def test_rescore_refuses_figures_of_another_vintage_and_uses_the_runs_own(tmp_path):
+    mod, path = _results(tmp_path, "production-settings-1")
+    with pytest.raises(SystemExit, match="figures of v1"):
+        mod.rescore(path, tmp_path / "out.json")
+    own = json.loads(mod.FROZEN_PATH.read_text())
+    own["vintage"]["api_generated_at"] = "v1"
+    mod, path = _results(tmp_path, "production-settings-1", frozen=own)
+    mod.rescore(path, tmp_path / "out.json")
+    assert json.loads((tmp_path / "out.json").read_text())["frozen"]["vintage"]["api_generated_at"] == "v1"
+
+
+@pytest.mark.parametrize("case, category, kinds", [("G1", "G", ["production-settings-1"]), ("F1", "F", ["model-sampling-1"])])
+def test_report_works_without_ranking_cases(tmp_path, capsys, case, category, kinds):
+    mod, path = _results(tmp_path, *kinds, case=case, category=category)
+    mod.report(path)
+    assert "Headline (A-E): -" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("done, held", [(1, "no"), (3, "yes")])
+def test_pass_k_needs_every_planned_production_run(tmp_path, capsys, done, held):
+    mod, path = _results(tmp_path, *[f"production-settings-{i + 1}" for i in range(done)])
+    mod.report(path)
+    assert f"| E1 | - | {done}/{done} | {held} |" in capsys.readouterr().out

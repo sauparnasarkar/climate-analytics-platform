@@ -51,3 +51,9 @@ each widget's `summary`. A figure the tool returned but the summary leaves out c
 **model**, **agent** or **case** before comparing models; `draft` in the results holds the discarded text.
 
 Run: see the docstring of `../run_tier2.py`.
+
+## Known limit of scorer v3
+
+Grounding lets an answer combine two figures from the same row or series of a tool result, and a row's year counts as one of its figures, so
+a claimed change of 980 would be accepted for `{"year": 2020, "emissions": 3000}`. Leaving years out changes no verdict in the saved Qwen 4
+runs of 2026-12-20 and 2026-12-22 (283 turns). v3 is frozen, so the fix belongs in the next scorer version, with every saved result re-scored.
