@@ -73,7 +73,7 @@ _ALIASES = {
     "usa": "United States", "u.s.": "United States", "united states of america": "United States", "uk": "United Kingdom", "u.k.": "United Kingdom", "britain": "United Kingdom",
     "czech republic": "Czechia", "ivory coast": "Cote d'Ivoire", "côte d'ivoire": "Cote d'Ivoire", "dr congo": "Democratic Republic of Congo", "drc": "Democratic Republic of Congo",
     "democratic republic of the congo": "Democratic Republic of Congo", "republic of the congo": "Congo", "swaziland": "Eswatini", "türkiye": "Turkey", "burma": "Myanmar",
-    "cabo verde": "Cape Verde", "timor-leste": "East Timor", "uae": "United Arab Emirates", "holland": "Netherlands",
+    "cabo verde": "Cape Verde", "timor-leste": "East Timor", "uae": "United Arab Emirates", "holland": "Netherlands", "u.s.a.": "United States", "d.p.r.k.": "North Korea", "r.o.k.": "South Korea", "d.r. congo": "Democratic Republic of Congo",
 }
 _BY_NAME = {c.casefold(): c for c in COUNTRIES}
 # "us" is left to _US below, which needs capitals: "tell us".
@@ -98,6 +98,14 @@ def countries_in(text: str) -> set[str]:
     return found | ({"United States"} if _US.search(text) else set())
 
 
+def _country(value: Any) -> str | None:
+    """The dataset's name for a string that is a country's name: call arguments may hold "USA"."""
+    if not isinstance(value, str):
+        return None
+    key = value.strip().casefold().replace("’", "'").removeprefix("the ")
+    return "United States" if key == "us" else _BY_NAME.get(key)
+
+
 def allowed_countries(regions: list[str], query: str) -> frozenset[str]:
     """The named regions' countries, and any the visitor named themselves ("compare Africa with China")."""
     return frozenset().union(*(MEMBERS[r] for r in regions)) | countries_in(query)
@@ -111,10 +119,10 @@ def region_label(regions: list[str], query: str) -> str:
 
 def _names_a_country(value: Any) -> bool:
     if isinstance(value, dict):
-        return any(k in COUNTRIES or _names_a_country(v) for k, v in value.items())
+        return any(_country(k) or _names_a_country(v) for k, v in value.items())
     if isinstance(value, list):
         return any(_names_a_country(v) for v in value)
-    return isinstance(value, str) and value in COUNTRIES
+    return _country(value) is not None
 
 
 def _row_country(row: Any) -> str | None:
@@ -127,10 +135,10 @@ def _row_country(row: Any) -> str | None:
 
 def _outsiders(value: Any, allowed: frozenset[str]) -> bool:
     if isinstance(value, dict):
-        return any(_outsiders(v, allowed) or (k in COUNTRIES and k not in allowed) for k, v in value.items())
+        return any(_outsiders(v, allowed) or _outsiders(k, allowed) for k, v in value.items())
     if isinstance(value, list):
         return any(_outsiders(v, allowed) for v in value)
-    return isinstance(value, str) and value in COUNTRIES and value not in allowed
+    return (_country(value) or next(iter(allowed))) not in allowed
 
 
 def keep_region(records: list[ToolCallRecord], allowed: frozenset[str], query: str = "") -> list[tuple[ToolCallRecord, bool]]:

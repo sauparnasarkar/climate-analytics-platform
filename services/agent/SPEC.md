@@ -1395,6 +1395,8 @@ A turn that calls no tool is judged by the countries its answer names.
 
 A country the visitor names in the question ("compare Africa with China") is always allowed. Where usage differs (Turkey, Egypt, the Caucasus), both readings are.
 
+**A turn that only read the country list** answers with the agent step's own closing text, like a turn that called no tool. The answer step doesn't see the list, so for "Kosovo" it said only that no figure came back and offered another year (live tests, 2026-12-22).
+
 ### 15.19 "Last year" and the output limit (2026-12-22)
 
 From the live tests of the change summary (root SPEC §5.39): of two runs of "Which country fell most last year?", one ranked the biggest emitters and then wrote until the 150-second timeout; the other compared 2023 with 2025 as well as 2024 with 2025.
