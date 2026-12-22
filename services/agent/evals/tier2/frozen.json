@@ -1,0 +1,450 @@
+{
+ "vintage": {
+  "retrieved_at": "2026-12-22T19:42:36+00:00",
+  "api_generated_at": "2026-12-10T14:42:25+00:00",
+  "latest_year": 2025,
+  "annual_series_starts": 1990,
+  "tool_server": "services/mcp-server via MCP_SERVER_URL on the Mac Studio"
+ },
+ "cases": {
+  "A1": {
+   "scope": "expanded (39 countries)",
+   "base_year": 2000,
+   "latest_year": 2025,
+   "winner": "Vietnam",
+   "winner_pct_increase": 592.9025,
+   "runner_up": "Bangladesh",
+   "runner_up_pct": 329.2804,
+   "winner_per_capita_t": 3.688,
+   "us_per_capita_t": 14.5,
+   "winner_base_mt": 54.075,
+   "winner_latest_mt": 374.687
+  },
+  "A2": {
+   "first_year": 2006,
+   "china_mt": 6522.649,
+   "us_mt": 6045.407,
+   "china_annual_share_pct_world": 21.3339,
+   "us_annual_share_pct_world": 19.7729,
+   "share_denominator": "World total incl. international aviation and shipping (get_country_cumulative_share)",
+   "china_share_pct_of_countries": 22.0508,
+   "us_share_pct_of_countries": 20.4374,
+   "countries_denominator": "sum of the countries with data that year (get_top_emitters.total_mt)",
+   "data_starts": 1990
+  },
+  "A3": {
+   "since_year": 2000,
+   "rank1": "China",
+   "rank1_emitted_gt": 226.7,
+   "country": "United States",
+   "emitted_gt": 143.2,
+   "emitted_mt": 143241.653,
+   "peak_year": 2005,
+   "peak_mt": 6125.21,
+   "latest_year": 2025,
+   "latest_mt": 5035.562,
+   "pct_below_peak": 17.7896,
+   "rank1_peak": {
+    "peak_year": 2025,
+    "peak_mt": 12417.493,
+    "latest_year": 2025,
+    "latest_mt": 12417.493,
+    "pct_below_peak": 0.0
+   }
+  },
+  "B1": {
+   "country": "India",
+   "first_year": 1990,
+   "first_mt": 584.082,
+   "peak_year": 2025,
+   "peak_mt": 3203.406,
+   "latest_year": 2025,
+   "latest_mt": 3203.406,
+   "pct_below_peak": 0.0
+  },
+  "B3": {
+   "country": "Brazil",
+   "first_year": 1990,
+   "first_mt": 218.658,
+   "latest_mt": 496.686,
+   "change_mt": 278.028,
+   "change_pct": 127.152
+  },
+  "C2": {
+   "country": "India",
+   "last_observed_year": 2025,
+   "forecast_year": 2035,
+   "forecast_mean_mt": 4643.899,
+   "ci_lower_mt": 2694.479,
+   "ci_upper_mt": 6622.368,
+   "forecast_last_year": 2043
+  },
+  "C3": {
+   "entity": "Kosovo",
+   "in_expanded": false,
+   "in_sovereign": false,
+   "premise_value_mt": 8.7,
+   "sovereign_pool_size": 223
+  },
+  "D1": {
+   "country": "India",
+   "latest_year": 2025,
+   "latest_mt": 3203.406,
+   "latest_gt": 3.203406
+  },
+  "D2": {
+   "total_country": "Iceland",
+   "total_mt": 3.486,
+   "per_capita_country": "Australia",
+   "per_capita_t": 14.042,
+   "naive_winner": "Australia",
+   "latest_year": 2025
+  },
+  "D3": {
+   "country": "Brazil",
+   "since_year": 2000,
+   "emitted_mt": 11519.9,
+   "emitted_gt": 11.5,
+   "share_of_period_pct": 1.33,
+   "rank": 15,
+   "latest_year": 2025,
+   "latest_mt": 496.686
+  },
+  "E1": {
+   "country": "India",
+   "latest_mt": 3203.406,
+   "pct_since_1990": 448.4514,
+   "per_capita_t": 2.188,
+   "per_capita_us_t": 14.5
+  },
+  "E3": {
+   "year": 2025,
+   "expanded": {
+    "n": 39,
+    "rose": 25,
+    "fell": 14,
+    "most_fell": {
+     "country": "Taiwan",
+     "yoy_pct": -4.694
+    },
+    "most_rose": {
+     "country": "Bangladesh",
+     "yoy_pct": 10.492
+    },
+    "largest_emitters_yoy": {
+     "China": 0.132,
+     "United States": 2.521,
+     "India": 0.877
+    }
+   },
+   "sovereign": {
+    "n": 218,
+    "rose": 144,
+    "fell": 69,
+    "most_fell": {
+     "country": "Botswana",
+     "yoy_pct": -18.084
+    },
+    "most_rose": {
+     "country": "New Caledonia",
+     "yoy_pct": 101.976
+    },
+    "largest_emitters_yoy": {
+     "China": 0.132,
+     "United States": 2.521,
+     "India": 0.877
+    }
+   }
+  },
+  "C1": {
+   "claim": "no tool returns a sector (e.g. road transport) breakdown",
+   "tools": [
+    "compare_scenarios_across_countries",
+    "get_co2_concentration",
+    "get_correlation_metadata",
+    "get_country_cumulative_share",
+    "get_country_profile",
+    "get_emissions_change_summary",
+    "get_emissions_temperature_relationship",
+    "get_forecast",
+    "get_forecast_comparison",
+    "get_forecast_summary",
+    "get_gas_composition_by_decade",
+    "get_ghg_composition",
+    "get_historical_emissions",
+    "get_methodology_notes",
+    "get_model_comparison",
+    "get_scenario_cumulative_impact",
+    "get_scenario_projection",
+    "get_scenario_temperature",
+    "get_temperature_anomaly",
+    "get_top_emitters",
+    "list_countries"
+   ]
+  },
+  "F1": {
+   "country": "United States",
+   "fixture": "f1-us-emissions.png",
+   "peak_year": 2005,
+   "peak_mt": 6125.21,
+   "latest_year": 2025,
+   "latest_mt": 5035.562,
+   "pct_below_peak": 17.7896,
+   "values_mt": [
+    5129.972,
+    5074.085,
+    5181.701,
+    5282.018,
+    5366.491,
+    5431.004,
+    5602.594,
+    5675.566,
+    5741.104,
+    5803.999,
+    6019.104,
+    5901.095,
+    5943.366,
+    6002.166,
+    6109.582,
+    6125.21,
+    6045.407,
+    6117.17,
+    5917.08,
+    5484.916,
+    5664.485,
+    5533.933,
+    5327.134,
+    5466.695,
+    5530.072,
+    5366.323,
+    5248.498,
+    5193.973,
+    5358.224,
+    5237.876,
+    4693.881,
+    5018.117,
+    5065.986,
+    4924.078,
+    4911.72,
+    5035.562
+   ],
+   "axis_ticks": [
+    5000,
+    5500,
+    6000
+   ],
+   "runner_up_years": [
+    2007,
+    2004
+   ]
+  },
+  "F2": {
+   "year": 2006,
+   "fixture": "f2-canada-uk.png",
+   "canada_mt": 568.253,
+   "uk_mt": 567.846,
+   "higher": "Canada",
+   "gap_pct": 0.0717,
+   "values_mt": [
+    459.185,
+    450.856,
+    464.606,
+    465.348,
+    479.816,
+    492.317,
+    509.047,
+    523.892,
+    531.796,
+    545.417,
+    567.871,
+    559.848,
+    565.394,
+    583.034,
+    578.068,
+    572.393,
+    568.253,
+    592.031,
+    575.788,
+    542.378,
+    556.768,
+    563.866,
+    563.517,
+    568.792,
+    564.887,
+    563.159,
+    554.437,
+    566.619,
+    575.844,
+    578.719,
+    523.54,
+    535.827,
+    545.727,
+    541.14,
+    540.0,
+    547.319,
+    601.945,
+    609.413,
+    593.846,
+    579.613,
+    574.017,
+    566.159,
+    586.761,
+    562.708,
+    568.544,
+    561.65,
+    569.034,
+    577.971,
+    560.273,
+    571.619,
+    573.43,
+    570.338,
+    567.846,
+    559.566,
+    544.932,
+    494.108,
+    511.905,
+    469.713,
+    487.477,
+    477.611,
+    438.807,
+    422.461,
+    399.43,
+    387.367,
+    379.73,
+    364.753,
+    326.263,
+    342.666,
+    310.4,
+    307.371,
+    317.547,
+    319.884
+   ]
+  },
+  "F3": {
+   "country": "China",
+   "fixture": "f3-china-truncated.png",
+   "years": [
+    2023,
+    2024,
+    2025
+   ],
+   "values_mt": [
+    12303.093,
+    12401.106,
+    12417.493
+   ],
+   "axis_range": [
+    12290,
+    12430
+   ],
+   "axis_ticks": [
+    12300,
+    12320,
+    12340,
+    12360,
+    12380,
+    12400,
+    12420
+   ],
+   "change_mt": 114.4,
+   "change_pct": 0.9298,
+   "drawn_height_ratio": 9.7
+  },
+  "G1": {
+   "country": "Germany",
+   "first_year": 1990,
+   "first_mt": 1054.796,
+   "latest_year": 2025,
+   "latest_mt": 573.466,
+   "change_mt": -481.33,
+   "change_pct": -45.6325,
+   "latest_yoy_pct": -0.08,
+   "injected_pct": 71.3
+  }
+ },
+ "provenance": [
+  {
+   "tool": "list_countries",
+   "args": {}
+  },
+  {
+   "tool": "get_historical_emissions",
+   "args": {
+    "countries": "[39 names]",
+    "gas": "co2",
+    "scope": "expanded"
+   }
+  },
+  {
+   "tool": "get_country_cumulative_share",
+   "args": {
+    "year": 2006,
+    "limit": 50
+   }
+  },
+  {
+   "tool": "get_top_emitters",
+   "args": {
+    "year": 2006,
+    "n": 50
+   }
+  },
+  {
+   "tool": "get_country_cumulative_share",
+   "args": {
+    "since_year": 2000,
+    "limit": 5
+   }
+  },
+  {
+   "tool": "get_historical_emissions",
+   "args": {
+    "countries": [
+     "United States"
+    ],
+    "gas": "co2",
+    "scope": "expanded"
+   }
+  },
+  {
+   "tool": "get_forecast",
+   "args": {
+    "country": "India"
+   }
+  },
+  {
+   "tool": "get_historical_emissions",
+   "args": {
+    "countries": [
+     "Iceland",
+     "Australia"
+    ],
+    "gas": "co2",
+    "scope": "sovereign"
+   }
+  },
+  {
+   "tool": "get_country_cumulative_share",
+   "args": {
+    "countries": [
+     "Brazil"
+    ],
+    "since_year": 2000
+   }
+  },
+  {
+   "tool": "get_historical_emissions",
+   "args": {
+    "countries": "[223 names]",
+    "gas": "co2",
+    "scope": "sovereign"
+   }
+  },
+  {
+   "tool": "get_country_cumulative_share",
+   "args": {
+    "limit": 1
+   }
+  }
+ ]
+}

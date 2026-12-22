@@ -114,3 +114,18 @@ def test_explicit_provider_kwarg_works_with_no_env_at_all(monkeypatch):
     llm = get_llm("qwen4-35b-a3b-ctx32k", provider="ollama")
     assert llm.model_name == "qwen4-35b-a3b-ctx32k"
     assert llm.request_timeout == OLLAMA_REQUEST_TIMEOUT_SECONDS
+
+
+def test_production_sampling_is_temperature_zero_and_nothing_else(monkeypatch):
+    """The Tier 2 battery also runs models at other sampling settings. It does that on its own copies of the model
+    (`evals/run_tier2.py`), so what the deployed agent sends must stay exactly this."""
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.delenv("LOCAL_LLM_REASONING_EFFORT", raising=False)
+    monkeypatch.delenv("LOCAL_LLM_MODEL", raising=False)
+    sampling = {"temperature", "top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty", "repeat_penalty", "seed", "extra_body", "reasoning_effort"}
+    production = get_llm()
+    sent = lambda m: {k: v for k, v in m._get_request_payload("hi").items() if k in sampling}  # noqa: E731
+    assert sent(production) == {"temperature": 0.0}
+    # the battery's model-sampling copy sends none, and making it leaves the production model alone
+    assert sent(production.model_copy(update={"temperature": None})) == {}
+    assert sent(production) == {"temperature": 0.0} and sent(get_llm()) == {"temperature": 0.0}
