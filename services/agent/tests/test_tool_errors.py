@@ -39,6 +39,10 @@ def _asked(*names, tool=HIST, **args):
     return ToolCallRecord(tool_name=tool, args={"countries": list(names), **args}, result={"series": [{"name": n} for n in names]}, progress_label="Fetching emissions")
 
 
+def _rec_for(asked, returned):
+    return ToolCallRecord(tool_name=HIST, args={"countries": asked}, result={"series": [{"name": n} for n in returned]}, progress_label="Fetching emissions")
+
+
 def _failed_for(text, *names, **args):
     return ToolCallRecord(tool_name=HIST, args={"countries": list(names), **args}, result={"error": text}, progress_label="Fetching emissions")
 
@@ -61,6 +65,8 @@ LISTED = _rec({"featured": []}, "list_countries")
         ([_failed(KOREA), _asked("South Korea", tool="get_country_profile")], [], 1),  # the name is settled, the series is not back
         ([_failed_for(KOREA, "Korea", "Japan", gas="methane"), _asked("South Korea", "Japan")], [], 1),  # CO₂, not methane
         ([_failed_for(KOREA, "Korea", "Japan", gas="methane"), _asked("South Korea", "Japan", gas="methane")], [], 0),
+        ([_failed_for(KOREA, "Korea", "Japan"), _rec_for(["South Korea", "Japan"], ["South Korea"])], [], 1),  # asked for again, but not returned
+        ([_failed_for(KOREA, "Korea", "Japan"), _rec_for(["South Korea", "Japan"], [])], [], 1),
         ([_failed_for(KOREA, "Korea", gas="co2", scope="expanded"), _asked("South Korea", scope="sovereign")], [], 0),
         ([_failed(CONGO), _asked("Congo-Brazzaville")], [], 0),
         ([_failed_for(KOREA, "Korea", "Japan"), _asked("South Korea", tool="get_country_profile")], [], 1),  # Japan is still missing

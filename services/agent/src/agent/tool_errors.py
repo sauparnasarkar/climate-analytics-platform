@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from .assumptions import asked_countries, country_key, named_countries
+from .assumptions import asked_countries, country_key, named_countries, returned_countries
 from .state import ToolCallRecord
 from .ui_selection import is_error_result
 
@@ -78,7 +78,7 @@ def triage_failures(tool_calls: list[ToolCallRecord]) -> tuple[list[str], list[T
             # The name is settled once any later call uses a suggested country, but the data is back only if the same request (tool, gas, years)
             # then covered the other countries too: not for "Korea and Japan" retried with South Korea alone, or methane followed by a CO₂ profile.
             put_right = any(named_countries(later) & _suggested(reason) for later in later_calls)
-            found = set().union(*(named_countries(later) for later in later_calls if _request(later) == _request(record)))
+            found = set().union(*(returned_countries(later) for later in later_calls if _request(later) == _request(record)))
             others = {country_key(n) for n in asked_countries(record)} - {country_key(reason.split("'")[1])}
             if put_right and not (found & _suggested(reason) and others <= found):
                 unexplained.append(record)

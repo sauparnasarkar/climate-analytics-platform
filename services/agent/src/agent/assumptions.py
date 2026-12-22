@@ -92,6 +92,17 @@ def named_countries(record: ToolCallRecord) -> set[str]:
     return {country_key(n) for n in [*asked, *got] if n}
 
 
+def returned_countries(record: ToolCallRecord) -> set[str]:
+    """Keys of the countries a successful call by name brought back. A tool can leave out one with no data, so what was asked for counts only when the
+    result has no list of countries to check."""
+    r = record.result if isinstance(record.result, dict) else {}
+    named = named_countries(record)
+    for key, label in (("series", "name"), ("forecasts", "country")):
+        if named and isinstance(r.get(key), list):
+            return {country_key(row[label]) for row in r[key] if isinstance(row, dict) and isinstance(row.get(label), str)}
+    return named
+
+
 def _join(names: list[str], word: str) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} {word} {names[-1]}"
 

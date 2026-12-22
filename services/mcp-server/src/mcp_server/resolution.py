@@ -191,8 +191,13 @@ def match_country(name: str, universe: list[str], beside: list[str] | None = Non
         return name
     if key in by_key:
         return by_key[key]
-    if ALIASES.get(key) in universe:
-        return ALIASES[key]
+    # "The Republic of Korea", "D.P.R.K.", "The Bahamas"
+    plain = key.removeprefix("the ").replace(".", "")
+    for k in (key, plain):
+        if ALIASES.get(k) in universe:
+            return ALIASES[k]
+    if plain in by_key:
+        return by_key[plain]
     if key not in REGIONS:
         match = process.extractOne(name, universe, scorer=fuzz.WRatio)
         if match is not None and match[1] > AUTO_RESOLVE_THRESHOLD:

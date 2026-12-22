@@ -68,7 +68,7 @@ def test_a_plausible_misspelling_is_suggested(name, expected):
     assert _message(name) == f"'{name}' {NOT_IN} Closest name in the dataset: {expected}."
 
 
-@pytest.mark.parametrize("name, expected", [("Germny", "Germany"), ("Untied States", "United States"), ("germany", "Germany"), ("INDIA", "India"), ("USA", "United States"), ("UK", "United Kingdom"), ("Micronesia", "Micronesia (country)"), ("Republic of the Congo", "Congo"), ("Republic of Korea", "South Korea"), ("DPRK", "North Korea"), ("Democratic Republic of the Congo", "Democratic Republic of Congo")])
+@pytest.mark.parametrize("name, expected", [("Germny", "Germany"), ("Untied States", "United States"), ("germany", "Germany"), ("INDIA", "India"), ("USA", "United States"), ("UK", "United Kingdom"), ("Micronesia", "Micronesia (country)"), ("Republic of the Congo", "Congo"), ("Republic of Korea", "South Korea"), ("DPRK", "North Korea"), ("The Republic of Korea", "South Korea"), ("The Democratic People's Republic of Korea", "North Korea"), ("D.P.R.K.", "North Korea"), ("The Bahamas", "Bahamas"), ("Democratic Republic of the Congo", "Democratic Republic of Congo")])
 def test_a_confident_match_resolves(name, expected):
     assert resolve_country(name, LISTS) == expected
 
