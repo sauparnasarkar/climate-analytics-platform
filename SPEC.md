@@ -487,6 +487,7 @@ Sections to include:
 | v85 | Nov 2026 | §5.25.2: the stock cards' large figure takes the design system's `figure-md` role whole; the phone globe year's line goes from 1.1 to 1.15; the figure-strip check states what it compares below 1101 px |
 | v86 | Dec 2026 | Security review 2026-12-14 (**Shipped** 2026-12-16, on the owner's go; the Cloudflare rule is recorded in `services/agent/SPEC.md` §5 item 5): Ask gains per-client limits (2 running, 300 a day; IPv6 grouped by /64), a 20-question limit per conversation with saved state pruned to the latest checkpoint, and a 64 KB request body limit; the MCP resolver de-duplicates and caps country lists at 250; the API no longer puts its own read errors or the pipeline's stage-failure messages into public responses, and the pipeline no longer writes exception text into the files the API serves (unavailable reasons and metadata caveats name only the kind of failure; the detail goes to the run's deviations and log). History sent to the model is not trimmed (`services/agent/SPEC.md` correction #21 stands). An Explorer download with no country or column filter is built once and kept in memory for reuse (§5.37). Checked on the live agent with a real model: 20 questions answered on one conversation and the 21st refused with 409; agent memory grew 189 MB to 203 MB over the run. The per-client limits and the front end's "Start a new conversation" action are covered by tests, not yet seen live |
 | v87 | Dec 2026 | **Docs-first.** Tool error reasons, country matching and the answer step's missing figures (Tier 2 evaluation triage, 2026-12-22). MCP server (`services/mcp-server/SPEC.md` §3.1): errors meant for the model are `ToolError`s, because the SDK withholds the message of any other exception; a name that isn't in the dataset is said to be so instead of being answered with its nearest name (Kosovo → "did you mean: Laos?"); a name merely contained in a longer one no longer resolves silently ("Africa" gave Central African Republic, "Korea" North Korea); the share ranking's summary carries each country's share of that year. Agent (`services/agent/SPEC.md` §15.17): the reasons reach the answer step, the failure notes fire only for real failures, and the historical summary gains peak, change-from-peak, per-capita and year-on-year figures, more start-year wordings and a stated choice of series |
+| v89 | Dec 2026 | **Docs-first.** §5.39: the emissions change summary takes a start year (default 1990) and can rank by percentage, with a stated minimum size of 5 Mt in the start year (Tier 2 case E3). v88 is in PR #213. |
 
 ---
 
@@ -2516,6 +2517,37 @@ Every table had column filters before the move to the design system, through the
 | Browser check | `climate-dashboard-react/scripts/check-table-filters.mjs <base url>`, 1440×900 and 390×844: a filter button of at least 24 px on every column, no header text under it or outside its cell; every column's filter is of the expected kind, opens in view, closes on Escape and returns focus; every checklist filters by a ticked value, searches and clears, and Escape closes it straight after Clear; each table's first number or text filter filters and clears; the Data Explorer preview holds as many rows as it states; last, a checklist filter and a number filter on columns that are then removed are cleared and do not return with the column. The Ask page's tables are drawn from a canned answer |
 
 ---
+
+### 5.39 Emissions change from any start year (Docs-first)
+
+**Problem.** `GET /historical/change-summary`, and the MCP tool `get_emissions_change_summary` over it, always compare with 1990. Asked "since emissions fell everywhere last year, which country fell most?" (Tier 2 case E3), Qwen 4 called the tool in all nine runs of 2026-12-22, as its description invites, and answered with changes since 1990. One answer said last year's change was not in the data, which is false. "Largest percentage increase since 2000" has the same gap.
+
+| Aspect | Decision |
+|---|---|
+| `start_year` | Optional, default 1990. From 1990 to the year before the latest; anything else is a 422 naming the range, which the MCP tool passes on. "Last year" is the year before the latest against the latest: 2024 to 2025 on the Dec 2026 data |
+| `rank_by` | `absolute` (default, Mt, as now) or `percent`. One ranking per call |
+| Minimum size, percentage ranking only | At least **5 Mt in the start year**. It applies to the start year because that is the divisor: without it, "since 2000" is led by Laos (+2,397%) and "last year" by New Caledonia (+102%, from 2.6 Mt). Countries at or above it emit 98.6% (since 1990), 99.0% (since 2000) and 99.7% (since 2024) of the latest total of the countries compared. All 39 expanded countries pass it in every one of those years (the smallest is Bangladesh, 14.3 Mt in 1990) |
+| The minimum is always stated | The response carries `min_start_mt` and `countries_ranked`; the table title and the answer's summary say "of countries emitting at least 5 Mt in 2024". It is a constant, not a parameter |
+| Counts | Up, down and unchanged always cover every country with both years, whichever ranking is asked for |
+| Rows | `co2_start` is added to the change summary's own row type. `co2_1990` stays, filled only when the start year is 1990. `MoverRow`, shared with Overview, does not change |
+| Dashboard output unchanged | With no new parameter, every existing field of the response has the same value, and the Ask table has the same title, columns and rows. A test compares both with output saved before the change. No other page uses this endpoint |
+| Ask table | The "1990 (Mt)" column takes its year from the result; so do the title, the progress label and the source line |
+| Tool description | Says what `start_year` and `rank_by` are for, with "last year" and "since 2000" as examples, and that a yearly question must pass `start_year`. The server instructions stop saying "since 1990" only |
+
+**Figures the tests freeze** (2025 against each start year). These come from the data, calculated separately from the endpoint. When the tool exists, its output is frozen and must equal them.
+
+| Start | Scope | Compared | Up / down / same | Fell most, Mt | Fell most, % | Rose most, % |
+|---|---|---|---|---|---|---|
+| 2024 | sovereign | 220 | 142 / 69 / 9 | Russia −21.8 | Botswana −18.1 | Zimbabwe +14.1 |
+| 2024 | expanded | 39 | 25 / 14 / 0 | Russia −21.8 | Taiwan −4.7 | Bangladesh +10.5 |
+| 2000 | expanded | 39 | 27 / 12 / 0 | United States −983.5 | Ukraine −51.4 | Vietnam +592.9 |
+| 1990 | sovereign | 214 | 159 / 55 / 0 | Russia −782.0 | Moldova −85.0 | Vietnam +1,643.9 |
+
+**142, not 144.** OWID's own growth column shows 144 countries up in 2025. It is calculated before rounding: Albania (4.636 Mt) and Niue (0.008 Mt) are the same in both years at the three decimals published, so the change summary counts them as unchanged. Neither affects a ranking.
+
+**Tests.** Unit tests on fixture data: the default response, the year range, both rankings, a start value just under and at the minimum, and a zero start value. A real-data test, skipped where the data is absent, recalculates the table above from the OWID file without using the endpoint's code. After deployment to temporary copies: E3 and A1 on the live model.
+
+**Order.** The API, the MCP server and the agent change together, and the API must be deployed first: an older API ignores an unknown parameter and would answer for 1990. The MCP tool therefore checks that `baseline_year` in the response is the year it asked for, and reports an error if not.
 
 ## 6. Post-Ship Corrections to the Curriculum Notebooks
 
