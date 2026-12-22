@@ -33,6 +33,10 @@ CUMULATIVE_BASE_YEAR = CUMULATIVE_YEAR_START - 1
 # _tier_metrics) -- previously a bare literal.
 PCT_CHANGE_BASELINE_YEAR = 1990
 
+# The change summary's percentage ranking covers countries that emitted at least this much (Mt CO2) in the start year (SPEC.md §5.39): the start year is the
+# divisor, and without a minimum the list is led by countries with next to no emissions to begin with. Returned as `min_start_mt`, so it is always stated.
+DEFAULT_MIN_START_MT = 5.0
+
 # How many top-emitting sovereign countries the Overview headline sentence covers (SPEC.md
 # §5.18.5) -- a fixed set independent of the country picker's `selected`/`countries`, unlike
 # MAX_SELECTED_COUNTRIES above which caps the *picker's* own selection.

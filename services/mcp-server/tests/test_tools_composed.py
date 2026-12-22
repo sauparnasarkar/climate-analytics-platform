@@ -285,3 +285,32 @@ async def test_get_forecast_comparison_refuses_an_over_long_list_before_any_fore
     with pytest.raises(CountryResolutionError, match="251 entries"):
         await get_forecast_comparison(countries=["China"] * 251)
     assert requested == ["/countries"]
+
+
+async def test_get_emissions_change_summary_passes_the_ranking_through_and_reports_a_bad_year(bare_api_client, data_dir):
+    owid_raw_change_summary_df().to_csv(data_dir / "owid-co2-data.csv", index=False)
+    body = await get_emissions_change_summary(rank_by="percent")
+    assert (body["rank_by"], body["min_start_mt"], body["baseline_year"]) == ("percent", 5.0, 1990)
+    assert body["top_increases"][0]["country"] == "India"  # +460%, ahead of China's +400%
+    with pytest.raises(ToolError, match="from 1990 to 2023"):
+        await get_emissions_change_summary(start_year=2024)
+    with pytest.raises(ToolError, match="rank_by must be"):
+        await get_emissions_change_summary(rank_by="size")
+
+
+async def test_an_older_api_that_ignores_the_start_year_is_an_error_not_a_since_1990_answer():
+    import mcp_server.client as mcp_client
+
+    class OldApi:
+        async def get(self, path, params=None):
+            return {"baseline_year": 1990, "latest_year": 2025, "increased_count": 1}
+
+    previous = mcp_client._client
+    mcp_client._client = OldApi()
+    try:
+        assert (await get_emissions_change_summary())["increased_count"] == 1
+        for asked in ({"start_year": 2024}, {"rank_by": "percent"}):
+            with pytest.raises(ToolError, match="only changes since 1990"):
+                await get_emissions_change_summary(**asked)
+    finally:
+        mcp_client._client = previous
