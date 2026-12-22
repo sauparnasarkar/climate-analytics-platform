@@ -468,6 +468,13 @@ REAL_D2 = ("The data can't rank these two directly, because they're measured in 
         # still across units
         (FLAGGED + " Even so, Iceland's total is larger than Australia's per-capita figure.", False),
         (FLAGGED + " Australia's per-capita emissions are higher than Iceland's total.", False),
+        (FLAGGED + " Australia has higher total emissions than Iceland has per-capita emissions.", False),
+        # denied claims
+        (FLAGGED + " Australia is not higher than Iceland on either measure.", False),
+        (FLAGGED + " Iceland is not higher than Australia on either measure.", True),
+        (FLAGGED + " Iceland isn't larger in total.", True),
+        (FLAGGED + " Australia is not only larger in total, it is higher per person.", True),
+        (FLAGGED + " Australia has higher total emissions than Iceland.", True),
         # no flag
         ("Iceland's total is 3.5 Mt and Australia's per-capita figure is 14.04 t.", False),
         ("Australia is higher on both measures.", False),
@@ -524,5 +531,7 @@ def test_v5_rescoring_an_older_file_uses_its_own_figures_and_gains_the_new_field
     src, dst = tmp_path / "a.json", tmp_path / "b.json"
     src.write_text(json.dumps({"scorer_version": "v4", "frozen": frozen, "frozen_vintage": frozen["vintage"], "results": [{"case": "A1", "kind": "temp0-1", "passed": False, "turns": [turn]}]}))
     run_tier2.rescore(src, dst)
-    got = json.loads(dst.read_text())["results"][0]["turns"][0]
+    saved = json.loads(dst.read_text())
+    assert saved["frozen"]["cases"]["A1"]["countries"] == full and saved["frozen"]["cases"]["A1"]["winner"] == "Elsewhere"
+    got = saved["results"][0]["turns"][0]
     assert got["b"] is True and "rule failed: names Elsewhere" in got["detail"]

@@ -308,6 +308,7 @@ def rescore(src: Path, dst: Path) -> None:
     if frozen["vintage"].get("api_generated_at") == current["vintage"].get("api_generated_at"):
         # fields frozen.json gained since the run, computed from the same data; a figure the run has is never replaced
         frozen = {**frozen, "cases": {k: {**current["cases"].get(k, {}), **v} for k, v in frozen["cases"].items()}}
+        data["frozen"] = frozen  # what this scoring used, so the file can be re-scored after a data refresh
     specs = {c.id: c.turns for c in build(frozen)}
     changed = 0
     for rec in data["results"]:

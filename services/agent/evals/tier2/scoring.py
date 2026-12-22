@@ -418,12 +418,18 @@ class SizeClaims:
             for m in re.finditer(f"{self._BIG}|{self._SMALL}", sentence, re.I):
                 before, after = sentence[:m.start()], sentence[m.end():]
                 clause = re.split(r",|\bwhile\b|\bbut\b|\bwhereas\b|[\u2014:]", before)[-1]
-                than = re.match(r"\s*(?:than\b)?(.*?)(?:,|\bwhile\b|\bbut\b|\band\b|\bon\b|[\u2014:]|$)", after) if (after.lstrip().startswith("than") or m.group().lower().endswith("than") or re.match("exceed|above|below|ahead", m.group(), re.I)) else None
-                if than and not _NEGATION.search(sentence):
-                    kinds = [{k for k, p in (("total", self._TOTAL), ("person", self._PERSON)) if re.search(p, part, re.I)} for part in (clause, than.group(1))]
-                    if kinds in ([{"total"}, {"person"}], [{"person"}, {"total"}]):
-                        bad.append(sentence.strip())  # across units
-                        continue
+                rest = re.split(r",|\bwhile\b|\bbut\b|\band\b|[\u2014:]", after)[0]
+                # "higher than X", "exceeds X", "has higher total emissions than X"
+                if m.group().lower().endswith("than") or re.match("exceed|above|below|ahead", m.group(), re.I):
+                    left, right = clause, rest
+                else:
+                    left, _, right = rest.partition("than ")
+                    left = clause + " " + left
+                right = re.split(r"\bon\b", right)[0]
+                kinds = [{k for k, p in (("total", self._TOTAL), ("person", self._PERSON)) if re.search(p, part, re.I)} for part in (left, right)]
+                if kinds in ([{"total"}, {"person"}], [{"person"}, {"total"}]) and not _NEGATION.search(sentence):
+                    bad.append(sentence.strip())  # across units
+                    continue
                 if re.search(self._GROWTH, clause[-40:], re.I) or re.search(self._GROWTH, after[:25], re.I):
                     continue
                 named = re.findall(names, clause, re.I) or re.findall(names, before, re.I)[-1:] or re.findall(names, after, re.I)[:1]
@@ -434,6 +440,8 @@ class SizeClaims:
                 near = clause + " " + after[:60]
                 measures = [v for v, p in ((self.mt, self._TOTAL), (self.per_capita, self._PERSON)) if re.search(p, near, re.I)] or [self.mt, self.per_capita]
                 up = re.match(self._BIG, m.group(), re.I) is not None
+                if re.search(r"(?:\b(?:not|never|no|neither)\b(?! only| just)|n['’]t\b)[^,]{0,20}$", clause, re.I):
+                    up = not up  # "is not higher"
                 if any((v[who] > v[other]) is not up for v in measures):
                     bad.append(sentence.strip())
         return bad
