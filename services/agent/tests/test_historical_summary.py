@@ -24,9 +24,15 @@ def test_a_series_at_its_peak_has_no_gap():
 
 
 def test_per_capita_is_the_latest_available_and_names_its_year():
-    s = _one(values=[1, 2, 3, 4], per_capita=[1, 2, 8.753, None], yoy_pct_change=[None, 1, 1, -0.08])
+    s = _one(
+        values=[1, 2, 3, 4],
+        per_capita=[1, 2, 8.753, None],
+        per_gdp=[0.1, 0.2, 0.3456, None],
+        yoy_pct_change=[None, 1, 1, -0.08],
+    )
     row = s["series"][0]
-    assert (row["last_year"], row["last_per_capita_year"], row["last_per_capita"], row["last_yoy_pct"]) == (2025, 2005, 8.75, -0.1)
+    assert (row["last_year"], row["last_per_capita_year"], row["last_per_capita"], row["last_yoy_year"], row["last_yoy_pct"]) == (2025, 2005, 8.75, 2025, -0.1)
+    assert (row["last_per_gdp_year"], row["last_per_gdp"]) == (2005, 0.346)
     assert s["per_capita_unit"] == "t CO₂ per person"
 
 
@@ -35,6 +41,11 @@ def test_missing_rates_are_left_out():
     assert "last_yoy_pct" not in s["series"][0] and s["per_capita_unit"] == "t CO₂e per person"
     bare = _one(values=[1, 2, 3, 4])
     assert "per_capita_unit" not in bare and "last_per_capita" not in bare["series"][0]
+
+
+def test_yoy_uses_its_latest_available_year():
+    row = _one(values=[1, 2, 3, 4], yoy_pct_change=[None, 1, 2, None])["series"][0]
+    assert (row["last_yoy_year"], row["last_yoy_pct"]) == (2005, 2)
 
 
 @pytest.mark.parametrize(
@@ -70,3 +81,33 @@ def test_over_the_cap_the_question_decides_which_series_are_kept(query, first, h
 def test_under_the_cap_order_is_kept_and_there_is_no_note():
     s = _historical_summary({"gas": "co2", "series": _many()["series"][:5]}, "largest increase")
     assert [r["name"] for r in s["series"]] == ["Aland", "C01", "C02", "C03", "C04"] and "series_note" not in s
+
+
+@pytest.mark.parametrize("query", ["highest carbon intensity", "largest per-capita emissions"])
+def test_rate_questions_keep_the_right_metric(query):
+    body = _many()
+    for i, row in enumerate(body["series"]):
+        row["per_capita"] = [1, 1, 1, i]
+        row["per_gdp"] = [1, 1, 1, len(body["series"]) - i]
+    summary = _historical_summary(body, query)
+    expected = "Aland" if "intensity" in query else "Vietnam"
+    assert summary["series"][0]["name"] == expected
+
+
+@pytest.mark.parametrize(
+    "query, field, year",
+    [
+        ("Which country had the highest carbon intensity in 2005?", "per_gdp_2005", 2005),
+        ("Which country had the largest per-capita emissions in 2000?", "per_capita_2000", 2000),
+    ],
+)
+def test_historical_rate_questions_use_the_named_year(query, field, year):
+    body = _many()
+    for i, row in enumerate(body["series"]):
+        values = [1] * 4
+        values[row["years"].index(year)] = len(body["series"]) - i
+        row["per_gdp" if field.startswith("per_gdp") else "per_capita"] = values
+    summary = _historical_summary(body, query)
+    assert summary["series"][0]["name"] == "Aland"
+    assert summary["series"][0][field] == len(body["series"])
+    assert "in " in summary["series_note"]

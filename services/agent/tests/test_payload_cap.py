@@ -71,7 +71,7 @@ def test_metadata_drops_prose_but_keeps_licence_and_caveats():
 def _emissions(n, first=1990, last=2025, gas="co2"):
     years = list(range(first, last + 1))
     return {"gas": gas, "series": [{"name": f"C{i}", "years": years, "values": [100.123 + i + j for j in range(len(years))], "per_capita": [1.234] * len(years),
-                                    "yoy_pct_change": [None, *[2.345] * (len(years) - 1)], "per_gdp": [0.1] * len(years)} for i in range(n)]}
+                                    "yoy_pct_change": [None, *[2.345] * (len(years) - 1)], "per_gdp": [0.1234] * len(years)} for i in range(n)]}
 
 
 def test_a_few_countries_keep_every_year():
@@ -85,8 +85,8 @@ def test_many_countries_become_one_row_each():
     view, capped = cap_for_model("get_historical_emissions", r, "largest increase between 2005 and the latest year?")
     assert capped and r == before
     table = view["series"]
-    assert table["columns"] == ["country", "1990", "2000", "2005", "2010", "2020", "2025", "change_pct_2005_to_2025", "peak_year", "peak_value", "per_capita_2025", "yoy_pct_2025"]
-    assert len(table["rows"]) == 39 and table["rows"][0] == ["C0", 100.1, 110.1, 115.1, 120.1, 130.1, 135.1, 17.4, 2025, 135.1, 1.234, 2.345]
+    assert table["columns"] == ["country", "1990", "2000", "2005", "2010", "2020", "2025", "change_pct_2005_to_2025", "peak_year", "peak_value", "per_capita_latest_year", "per_capita_latest", "per_gdp_latest_year", "per_gdp_latest", "yoy_pct_latest_year", "yoy_pct_latest", "per_capita_2005", "per_gdp_2005"]
+    assert len(table["rows"]) == 39 and table["rows"][0] == ["C0", 100.1, 110.1, 115.1, 120.1, 130.1, 135.1, 17.4, 2025, 135.1, 2025, 1.234, 2025, 0.123, 2025, 2.345, 1.234, 0.123]
     assert view["gas"] == "co2" and "at most 5 countries" in view["model_view_note"]
     assert estimate_tokens(json.dumps(view)) < 5000 and estimate_tokens(json.dumps(r, indent=2)) > 40000
 
@@ -101,7 +101,17 @@ def test_a_country_with_gaps_gets_blanks():
     r["series"][0] |= {"values": [None] * 36, "per_capita": None}
     r["series"][1]["values"][-1] = None
     rows = cap_for_model("get_historical_emissions", r)[0]["series"]["rows"]
-    assert rows[0][1:] == [None] * 9 + [2.345] and rows[1][5] is None and rows[1][4] is not None
+    assert rows[0][1:] == [None] * 10 + [2025, 0.123, 2025, 2.345]
+    assert rows[1][5] is None and rows[1][4] is not None
+
+
+def test_rates_keep_their_latest_available_year():
+    r = _emissions(6)
+    r["series"][0]["per_gdp"][-1] = None
+    r["series"][0]["yoy_pct_change"][-1] = None
+    row = cap_for_model("get_historical_emissions", r)[0]["series"]["rows"][0]
+    columns = cap_for_model("get_historical_emissions", r)[0]["series"]["columns"]
+    assert (row[columns.index("per_gdp_latest_year")], row[columns.index("yoy_pct_latest_year")]) == (2024, 2024)
 
 
 def test_unlisted_tools_and_error_results_pass_through():

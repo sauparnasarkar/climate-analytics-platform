@@ -7,8 +7,9 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
 
 from agent import server
-from agent.graph import build_graph
+from agent.graph import build_graph, compose_response_node, general_climate_node, guardrail_router_node, opinion_node, ui_selection_node
 from agent.prompt_limit import BIG_RESULT, DEFAULT_MAX_PROMPT_TOKENS, OLD_RESULT, PromptTooLargeError, estimate_tokens, fit_messages, fit_payload, max_prompt_tokens, message_tokens
+from agent.state import AgentState, ToolCallRecord
 
 from .fakes import ScriptedChatModel
 from .test_graph import THREAD_CONFIG, _tool_call
@@ -73,6 +74,34 @@ def test_what_cannot_be_cut_is_not_sent():
         fit_messages([HumanMessage("7" * 2000)])
     with pytest.raises(PromptTooLargeError):
         fit_payload({"query": "7" * 2000, "widgets": []})
+
+
+async def test_every_model_backed_node_applies_the_ceiling(monkeypatch):
+    monkeypatch.setenv("AGENT_MAX_PROMPT_TOKENS", "100")
+    llm = ScriptedChatModel([])
+    state = AgentState(current_query="q", messages=[HumanMessage(content="q")])
+    profile = AgentState(
+        current_query="q",
+        tool_calls=[
+            ToolCallRecord(
+                tool_name="get_country_profile",
+                args={"country": "China"},
+                result={},
+                progress_label="Profile",
+            )
+        ],
+    )
+
+    calls = [
+        guardrail_router_node(state, llm=llm),
+        opinion_node(state, llm=llm, mcp_tools=[]),
+        general_climate_node(state, llm=llm),
+        ui_selection_node(profile, llm=llm),
+        compose_response_node(state, llm=llm),
+    ]
+    for call in calls:
+        with pytest.raises(PromptTooLargeError):
+            await call
 
 
 def test_the_largest_summary_leaves_the_answer_payload():

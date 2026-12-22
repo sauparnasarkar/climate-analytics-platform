@@ -1157,7 +1157,7 @@ full** in `ToolCallRecord.result` (the widget's source and the thread cache's va
 - `get_correlation_metadata`: per-source prose and URLs (`methodology`, `citations`,
   `required_citation_format`, `source_urls`, `land_use_license_note`) dropped, licence/coverage/release/
   caveats kept; `get_methodology_notes`: the weight scan dropped;
-- `get_historical_emissions` for more than 5 countries: one row per country (the start of each decade, any year the question names, the latest year, the change, the peak, and the latest per-capita and year-on-year figures) instead of every year of five series (2026-12-22). In full, 39 countries were about 67,000 tokens. The rows are built for the current question, so a cached result asked about another year shows that year;
+- `get_historical_emissions` for more than 5 countries: one row per country (the start of each decade, any year the question names, the latest year, the change, the peak, and each rate's latest available year/value, plus per-capita and carbon-intensity values for named earlier years) instead of every year of five series (2026-12-22). In full, 39 countries were about 67,000 tokens. The rows are built for the current question, so a cached result asked about another year shows that year;
 - every other tool passes through unchanged.
 
 Everything the model sees is compact JSON (`compact_json`), whatever layout the server used.

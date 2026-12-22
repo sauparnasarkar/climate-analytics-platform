@@ -55,7 +55,7 @@ from .kpis import build_kpis, scenario_lead
 from .llm import get_llm
 from .mcp_client import get_mcp_tools
 from .payload_cap import cap_for_model, compact_json
-from .prompt_limit import estimate_tokens, fit_messages, fit_payload, message_tokens
+from .prompt_limit import estimate_tokens, fit_messages, fit_payload, message_tokens, schema_tokens
 from .progress_labels import progress_label
 from .prompts import (
     AGENT_SYSTEM_PROMPT,
@@ -152,8 +152,15 @@ def _reset_turn_fields() -> dict[str, Any]:
 
 async def guardrail_router_node(state: AgentState, *, llm: BaseChatModel) -> dict[str, Any]:
     classifier = llm.with_structured_output(_Classification)
+    system_message = SystemMessage(content=GUARDRAIL_SYSTEM_PROMPT)
     result = await classifier.ainvoke(
-        [SystemMessage(content=GUARDRAIL_SYSTEM_PROMPT), *fit_messages([*state.messages, HumanMessage(content=state.current_query)], reserved=estimate_tokens(GUARDRAIL_SYSTEM_PROMPT))]
+        [
+            system_message,
+            *fit_messages(
+                [*state.messages, HumanMessage(content=state.current_query)],
+                reserved=message_tokens(system_message) + schema_tokens(_Classification),
+            ),
+        ]
     )
     return {
         **_reset_turn_fields(),
@@ -195,9 +202,16 @@ async def opinion_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list
     system_prompt = OPINION_SYSTEM_PROMPT
     if mcp_tools:
         system_prompt = f"{OPINION_SYSTEM_PROMPT}\n\nCapability summary:\n{_capability_summary(mcp_tools)}"
+    system_message = SystemMessage(content=system_prompt)
     try:
         result = await structured.ainvoke(
-            [SystemMessage(content=system_prompt), HumanMessage(content=state.current_query)]
+            [
+                system_message,
+                *fit_messages(
+                    [HumanMessage(content=state.current_query)],
+                    reserved=message_tokens(system_message) + schema_tokens(_OpinionOutput),
+                ),
+            ]
         )
     except (ValidationError, OutputParserException) as exc:
         # The model answered in plain text instead of the schema. Seen on gpt-oss:120b: 4 of 9 runs of three opinion
@@ -243,7 +257,11 @@ def _unparsed_text(exc: ValidationError | OutputParserException) -> str:
 
 
 async def general_climate_node(state: AgentState, *, llm: BaseChatModel) -> dict[str, Any]:
-    messages = [SystemMessage(content=GENERAL_CLIMATE_SYSTEM_PROMPT), *state.messages]
+    system_message = SystemMessage(content=GENERAL_CLIMATE_SYSTEM_PROMPT)
+    messages = [
+        system_message,
+        *fit_messages(state.messages, reserved=message_tokens(system_message)),
+    ]
     response = await llm.ainvoke(messages)
     content = response.content
     # Same unwrap ui_selection_node already does (see _text_from_content_blocks) -- missing here
@@ -285,7 +303,9 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
         system_message = SystemMessage(
             content=[{"type": "text", "text": AGENT_SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}]
         )
-    reserved = estimate_tokens(AGENT_SYSTEM_PROMPT) + sum(estimate_tokens(json.dumps(convert_to_openai_tool(t))) for t in mcp_tools)
+    reserved = message_tokens(system_message) + sum(
+        estimate_tokens(compact_json(convert_to_openai_tool(t))) + 8 for t in mcp_tools
+    )
     messages = [system_message, *fit_messages(state.messages, reserved=reserved)]
     ai_message: AIMessage = await bound.ainvoke(messages)
     if usage := getattr(ai_message, "usage_metadata", None):
@@ -446,8 +466,16 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel) -> dict[st
                 continue
             structured = llm.with_structured_output(_CountryProfileSelection)
             start = time.monotonic()
+            system_message = SystemMessage(content=UI_SELECTION_COUNTRY_PROFILE_PROMPT)
             selection = await structured.ainvoke(
-                [SystemMessage(content=UI_SELECTION_COUNTRY_PROFILE_PROMPT), HumanMessage(content=state.current_query)]
+                [
+                    system_message,
+                    *fit_messages(
+                        [HumanMessage(content=state.current_query)],
+                        reserved=message_tokens(system_message)
+                        + schema_tokens(_CountryProfileSelection),
+                    ),
+                ]
             )
             logger.info("llm_call node=ui_selection elapsed=%.3fs", time.monotonic() - start)
             widgets.extend(build_country_profile_widgets(record, include_chart=selection.include_chart))
@@ -581,9 +609,13 @@ async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dic
     tool_errors, _ = triage_failures(state.tool_calls)
     if tool_errors:
         payload_fields["tool_errors"] = tool_errors
-    payload = fit_payload(payload_fields, reserved=estimate_tokens(COMPOSE_RESPONSE_SYSTEM_PROMPT))
+    system_message = SystemMessage(content=COMPOSE_RESPONSE_SYSTEM_PROMPT)
+    payload = fit_payload(
+        payload_fields,
+        reserved=message_tokens(system_message) + schema_tokens(_ComposedResponse) + 8,
+    )
     logger.info("compose_payload chars=%d", len(payload))
-    result = await structured.ainvoke([SystemMessage(content=COMPOSE_RESPONSE_SYSTEM_PROMPT), HumanMessage(content=payload)])
+    result = await structured.ainvoke([system_message, HumanMessage(content=payload)])
     return {"response_text": result.response_text}
 
 

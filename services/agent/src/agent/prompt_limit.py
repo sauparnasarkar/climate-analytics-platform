@@ -14,6 +14,7 @@ import re
 from typing import Any
 
 from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage
+from pydantic import BaseModel
 
 from .payload_cap import compact_json
 
@@ -55,6 +56,11 @@ def _text(message: BaseMessage) -> str:
 
 def message_tokens(message: BaseMessage) -> int:
     return estimate_tokens(_text(message)) + 8  # the role and turn markers
+
+
+def schema_tokens(schema: type[BaseModel]) -> int:
+    """Estimated tokens for the JSON schema sent by a structured-output call."""
+    return estimate_tokens(compact_json(schema.model_json_schema())) + 8
 
 
 def _stub(message: ToolMessage, text: str) -> ToolMessage:

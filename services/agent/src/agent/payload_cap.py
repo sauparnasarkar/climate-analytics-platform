@@ -113,8 +113,8 @@ def _short(value: Any) -> Any:
 
 
 def _cap_historical(result: dict, query: str) -> bool:
-    """One row per country: the start of each decade, any year the question names and the latest year, then the change, the peak and the latest
-    per-capita and year-on-year figures. A repeat of the call in a later turn is built for that turn's question."""
+    """One row per country: selected yearly values, change and peak figures, plus per-capita,
+    carbon-intensity and year-on-year rates. Named years are reselected for each question."""
     series = [s for s in result.get("series") or [] if isinstance(s, dict)]
     if len(series) <= MAX_FULL_SERIES:
         return False
@@ -124,20 +124,55 @@ def _cap_historical(result: dict, query: str) -> bool:
     first, last = all_years[0], all_years[-1]
     asked = {int(y) for y in _YEAR_IN_QUERY.findall(query)}
     years = sorted(({first, last, *_ROW_YEARS} | asked) & set(all_years))
+    asked_years = sorted((asked & set(years)) - {last})
     start = _start_year(query)
     start = start if start in years else first
     rows = []
     for s in series:
-        by_year = {k: dict(zip(s.get("years") or [], s.get(k) or [])) for k in ("values", "per_capita", "yoy_pct_change")}
+        by_year = {
+            k: dict(zip(s.get("years") or [], s.get(k) or []))
+            for k in ("values", "per_capita", "per_gdp", "yoy_pct_change")
+        }
         values = {y: v for y, v in by_year["values"].items() if v is not None}
         a, b = values.get(start), values.get(last)
         peak = max(values, key=values.get, default=None)
+        latest = {
+            k: max(((y, v) for y, v in by_year[k].items() if v is not None), default=(None, None))
+            for k in ("per_capita", "per_gdp", "yoy_pct_change")
+        }
         rows.append(
-            [s.get("name"), *(_short(values.get(y)) for y in years), round((b - a) / a * 100, 1) if a and b is not None and a > 0 else None,
-             peak, _short(values.get(peak)), _short(by_year["per_capita"].get(last)), _short(by_year["yoy_pct_change"].get(last))]
+            [
+                s.get("name"),
+                *(_short(values.get(y)) for y in years),
+                round((b - a) / a * 100, 1) if a and b is not None and a > 0 else None,
+                peak,
+                _short(values.get(peak)),
+                latest["per_capita"][0],
+                _short(latest["per_capita"][1]),
+                latest["per_gdp"][0],
+                _short(latest["per_gdp"][1]),
+                latest["yoy_pct_change"][0],
+                _short(latest["yoy_pct_change"][1]),
+                *(_short(by_year["per_capita"].get(y)) for y in asked_years),
+                *(_short(by_year["per_gdp"].get(y)) for y in asked_years),
+            ]
         )
     result["series"] = {
-        "columns": ["country", *(str(y) for y in years), f"change_pct_{start}_to_{last}", "peak_year", "peak_value", f"per_capita_{last}", f"yoy_pct_{last}"],
+        "columns": [
+            "country",
+            *(str(y) for y in years),
+            f"change_pct_{start}_to_{last}",
+            "peak_year",
+            "peak_value",
+            "per_capita_latest_year",
+            "per_capita_latest",
+            "per_gdp_latest_year",
+            "per_gdp_latest",
+            "yoy_pct_latest_year",
+            "yoy_pct_latest",
+            *(f"per_capita_{y}" for y in asked_years),
+            *(f"per_gdp_{y}" for y in asked_years),
+        ],
         "rows": rows,
     }
     return True
