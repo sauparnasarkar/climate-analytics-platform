@@ -464,6 +464,8 @@ class LeaderNamed:
     start_year: int
     countries: list[str]  # the other names an answer may mention beside the leader
 
+    _DIRECTION = r"\b(?:(?P<rise>(?:ros|ris|increas|grew|grow|climb|gain)\w*)|(?:f[ae]ll|declin|decreas|drop|cut|reduc|down)\w*)"
+
     def ok(self, answer: str, calls: list[Call] | tuple = ()) -> bool:
         asked = {f"{c.args.get('scope') or 'sovereign'}-{c.args.get('rank_by') or 'absolute'}" for c in calls
                  if c.tool == "get_emissions_change_summary" and c.args.get("start_year") == self.start_year and not c.failed}
@@ -474,9 +476,11 @@ class LeaderNamed:
                 before, after = sentence[:m.start()], re.split(r",", sentence[m.end():])[0]
                 if re.search(r"(?:\b(?:not|never)\b(?! only| just)|n['’]t\b)[^,]{0,25}$", before, re.I):
                     continue  # "Russia did not fall the most"
-                clause = before.split(",")[-1] + m.group() + after
-                if re.search(r"\b(ros|ris|increas|grew|grow|climb|gain)\w*", clause, re.I) and not re.search(r"\b(f[ae]ll|declin|decreas|drop|cut|reduc|down)\w*", clause, re.I):
-                    continue  # "Russia's emissions rose the most"
+                # which way the superlative points: the direction word nearest to it ("the largest increase while Germany fell" is an increase)
+                left = before.split(",")[-1]
+                near_words = [(len(left) - x.end(), x) for x in re.finditer(self._DIRECTION, left, re.I)] + [(x.start(), x) for x in re.finditer(self._DIRECTION, after, re.I)]
+                if near_words and min(near_words, key=lambda w: w[0])[1]["rise"]:
+                    continue
                 # whose superlative it is: the country before it in the same clause, else the first after it, else the last one before it at all
                 near = (re.findall(rf"\b({names})\b", before.split(",")[-1], re.I)[-1:] or re.findall(rf"\b({names})\b", after, re.I)[:1]
                         or re.findall(rf"\b({names})\b", before, re.I)[-1:])

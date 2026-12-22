@@ -586,6 +586,7 @@ def test_v5_e3_leader_must_be_named_as_the_one_that_fell_most(cases):
     assert d("In Mt, Russia fell most; by percentage, the largest fall was Botswana's.", _yoy(year), _yoy(year, rank_by="percent"))
     pct, mt = _yoy(year, rank_by="percent"), _yoy(year)
     assert not d("Russia's emissions rose the most.", mt) and not d("The largest increase was Russia's, though 69 fell.", mt)
+    assert not d("Russia had the largest increase while Germany fell.", mt) and d("Russia had the largest fall while China's emissions rose.", mt)
     assert d("While 142 countries rose Russia fell the most.", mt) and d("Russia saw the largest decrease, and China the largest increase.", mt)
     assert not d("Russia did not fall the most.", mt) and not d("Russia didn't fall the most.", mt)
     assert not d("Russia is in the dataset but Botswana fell the most.", mt)
