@@ -30,6 +30,15 @@ def _failed(text, name=HIST):
     return _rec({"error": text}, name)
 
 
+KOREA = f"{PREFIX}: 'Korea' could mean more than one country in this dataset. Ask for the one intended by its full name: North Korea, South Korea."
+KOREA_REASON = "'Korea' could mean more than one country in this dataset: North Korea, South Korea."
+CONGO = KOREA.replace("'Korea'", "'Congo'").replace("North Korea, South Korea", "Republic of the Congo, Democratic Republic of Congo")
+
+
+def _asked(*names, tool=HIST):
+    return ToolCallRecord(tool_name=tool, args={"countries": list(names)}, result={"series": [{"name": n} for n in names]}, progress_label="Fetching emissions")
+
+
 OK = _rec({"gas": "co2", "series": []})
 LISTED = _rec({"featured": []}, "list_countries")
 
@@ -40,7 +49,13 @@ LISTED = _rec({"featured": []}, "list_countries")
         ([_failed(KOSOVO), LISTED], [KOSOVO_REASON], 0),
         ([_failed(KOSOVO), _failed(KOSOVO)], [KOSOVO_REASON], 0),
         ([_failed(KOSOVO), OK], [KOSOVO_REASON], 0),  # "compare Kosovo and Serbia", retried with Serbia alone
-        ([_failed(CHNIA), OK], [], 0),  # the typo was put right
+        ([_failed(CHNIA), _asked("China")], [], 0),  # the typo was put right
+        ([_failed(CHNIA), _asked("India")], ["'Chnia' is not among the countries in this dataset. Closest name in the dataset: China."], 0),  # "compare Chnia and India"
+        ([_failed(CHNIA), OK], ["'Chnia' is not among the countries in this dataset. Closest name in the dataset: China."], 0),  # a ranking names no country
+        ([_failed(KOREA), _asked("Serbia")], [KOREA_REASON], 0),
+        ([_failed(KOREA), _asked("South Korea")], [], 0),
+        ([_failed(KOREA), _asked("South Korea", tool="get_country_profile")], [], 0),
+        ([_failed(CONGO), _asked("Congo-Brazzaville")], [], 0),
         ([_failed(CHNIA)], ["'Chnia' is not among the countries in this dataset. Closest name in the dataset: China."], 0),
         ([_failed(PREFIX)], [], 1),
         ([_failed(PREFIX), OK], [], 1),  # a crash: the later call may have asked for something else
@@ -114,8 +129,8 @@ async def test_a_message_written_for_the_model_is_not_passed_on(message):
     "message, shown",
     [
         (
-            "'Korea' is not among the countries in this dataset. Call list_countries to see which countries are covered. It could mean any of these, so ask for the one intended by its full name: North Korea, South Korea.",
-            "'Korea' is not among the countries in this dataset. It could mean any of these: North Korea, South Korea.",
+            "'Korea' could mean more than one country in this dataset. Ask for the one intended by its full name: North Korea, South Korea.",
+            "'Korea' could mean more than one country in this dataset: North Korea, South Korea.",
         ),
         ("No data for year 1899. Available years: 1990-2025.", "No data for year 1899. Available years: 1990-2025."),
         ("No country shares are published for 1849, the year before since_year; see the coverage in the response notes.", "No country shares are published for 1849."),
@@ -130,7 +145,7 @@ def test_the_allowed_wordings_are_the_servers_own():
     for fragment in (
         "is not among the countries in this dataset. Call list_countries to see which countries are covered.",
         " Closest name in the dataset: ",
-        " It could mean any of these, so ask for the one intended by its full name: ",
+        " could mean more than one country in this dataset. Ask for the one intended by its full name: ",
         "No data for year {year}. Available years: ",
         "No country shares are published for {since_year - 1}, the year before since_year; see the coverage in the response notes.",
     ):

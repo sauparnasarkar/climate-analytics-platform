@@ -13,11 +13,12 @@ from mcp import Client
 
 import mcp_server.client as mcp_client
 from mcp_server.client import NO_DETAIL, ApiClient, error_detail
-from mcp_server.resolution import ALIASES, CountryLists, CountryResolutionError, resolve_country
+from mcp_server.resolution import ALIASES, CountryLists, CountryResolutionError, resolve_countries, resolve_country
 from mcp_server.server import mcp
 
 # The real country lists (names only), captured from `list_countries` on 2026-12-22: the matching rules are only as good as the names they meet.
 LISTS = CountryLists(**json.loads((Path(__file__).parent / "country_lists.json").read_text()))
+WHICH = "could mean more than one country in this dataset. Ask for the one intended by its full name:"
 NOT_IN = "is not among the countries in this dataset. Call list_countries to see which countries are covered."
 
 
@@ -45,8 +46,21 @@ def test_a_region_is_not_in_the_dataset_and_suggests_no_country(name):
 
 
 def test_an_ambiguous_name_lists_every_country_it_could_mean():
-    message = _message("Korea")
-    assert NOT_IN in message and "North Korea" in message and "South Korea" in message
+    assert _message("Korea") == f"'Korea' {WHICH} North Korea, South Korea."
+
+
+@pytest.mark.parametrize("name", ["Congo", "congo", "the Congo"])
+def test_congo_alone_could_mean_either(name):
+    assert _message(name) == f"'{name}' {WHICH} Republic of the Congo, Democratic Republic of Congo."
+
+
+def test_congo_beside_the_other_one_is_the_republic():
+    # a list copied from list_countries, or "compare the two Congos"
+    assert resolve_countries(["Congo", "Democratic Republic of Congo"], LISTS) == ["Congo", "Democratic Republic of Congo"]
+    assert resolve_countries(["DRC", "Congo"], LISTS) == ["Democratic Republic of Congo", "Congo"]
+    assert resolve_countries(LISTS.sovereign, LISTS) == LISTS.sovereign
+    with pytest.raises(CountryResolutionError):
+        resolve_countries(["Congo", "Gabon"], LISTS)
 
 
 @pytest.mark.parametrize("name, expected", [("Chnia", "China"), ("Indai", "India"), ("Veitnam", "Vietnam"), ("Frnace", "France"), ("Columbia", "Colombia")])
@@ -54,13 +68,15 @@ def test_a_plausible_misspelling_is_suggested(name, expected):
     assert _message(name) == f"'{name}' {NOT_IN} Closest name in the dataset: {expected}."
 
 
-@pytest.mark.parametrize("name, expected", [("Germny", "Germany"), ("Untied States", "United States"), ("germany", "Germany"), ("INDIA", "India"), ("USA", "United States"), ("UK", "United Kingdom")])
+@pytest.mark.parametrize("name, expected", [("Germny", "Germany"), ("Untied States", "United States"), ("germany", "Germany"), ("INDIA", "India"), ("USA", "United States"), ("UK", "United Kingdom"), ("Micronesia", "Micronesia (country)"), ("Republic of the Congo", "Congo"), ("Democratic Republic of the Congo", "Democratic Republic of Congo")])
 def test_a_confident_match_resolves(name, expected):
     assert resolve_country(name, LISTS) == expected
 
 
 def test_every_country_resolves_to_itself_and_every_alias_to_a_real_one():
     for name in LISTS.sovereign:
+        if name == "Congo":
+            continue  # ambiguous on its own, below
         assert resolve_country(name, LISTS) == name
     for alias, target in ALIASES.items():
         assert target in LISTS.sovereign and resolve_country(alias, LISTS) == target

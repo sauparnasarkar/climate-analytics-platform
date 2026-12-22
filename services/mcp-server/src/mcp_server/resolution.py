@@ -53,7 +53,21 @@ ALIASES = {
     "timor-leste": "East Timor",
     "drc": "Democratic Republic of Congo",
     "dr congo": "Democratic Republic of Congo",
+    "democratic republic of the congo": "Democratic Republic of Congo",
+    "congo-kinshasa": "Democratic Republic of Congo",
+    "republic of the congo": "Congo",
+    "republic of congo": "Congo",
+    "congo republic": "Congo",
+    "congo-brazzaville": "Congo",
+    "micronesia": "Micronesia (country)",
 }
+
+# A dataset name that people also use for another country: {what was sent: {full name to ask for: dataset name}}. The full names are ALIASES or
+# dataset names, so a retry with one resolves.
+AMBIGUOUS = {
+    "congo": {"Republic of the Congo": "Congo", "Democratic Republic of Congo": "Democratic Republic of Congo"},
+}
+AMBIGUOUS["the congo"] = AMBIGUOUS["congo"]
 
 # Regions and blocs: out of scope for every tool, and never worth a suggestion ("Africa" is not a misspelling of South Africa).
 REGIONS = {
@@ -123,7 +137,7 @@ def resolve_countries(names: list[str], lists: CountryLists, scope: str | None =
             "or name at least one country."
         )
     check_country_count(names)
-    return list(dict.fromkeys(resolve_country(name, lists, scope=scope) for name in names))
+    return list(dict.fromkeys(resolve_country(name, lists, scope=scope, beside=names) for name in names))
 
 
 def _suggestions(name: str, universe: list[str]) -> list[str]:
@@ -143,11 +157,31 @@ def _suggestions(name: str, universe: list[str]) -> list[str]:
     return [c for d, c in near if d == best][:MAX_SUGGESTIONS]
 
 
-def match_country(name: str, universe: list[str]) -> str:
-    """`name` as spelled in `universe`, or a CountryResolutionError. The error says the name is not in the dataset, never that the place does
-    not exist: the model repeats it to visitors."""
+def _not_in_dataset(name: str) -> str:
+    return f"'{name}' is not among the countries in this dataset. Call list_countries to see which countries are covered."
+
+
+def _which_one(name: str, meanings: list[str]) -> str:
+    return f"'{name}' could mean more than one country in this dataset. Ask for the one intended by its full name: {', '.join(meanings)}."
+
+
+def _ambiguous(key: str, universe: list[str], beside: list[str]) -> list[str]:
+    """The full names an AMBIGUOUS name could mean; empty when the same list also names the other country ("Congo" beside "Democratic Republic of
+    Congo", as in a list copied from list_countries): then it can only be the first."""
+    meanings = AMBIGUOUS.get(key, {})
+    if not all(target in universe for target in meanings.values()):
+        return []
+    others = {ALIASES.get(k, k).casefold() for n in beside if (k := n.strip().casefold()) != key}
+    return [] if any(t.casefold() in others for t in meanings.values() if t.casefold() != key) else list(meanings)
+
+
+def match_country(name: str, universe: list[str], beside: list[str] | None = None) -> str:
+    """`name` as spelled in `universe`, or a CountryResolutionError. `beside` is the whole list it came in, if any. The error says
+    the name is not in the dataset, or could mean several countries, never that the place does not exist: the model repeats it to visitors."""
     key = name.strip().casefold()
     by_key = {c.casefold(): c for c in universe}
+    if meanings := _ambiguous(key, universe, beside or []):
+        raise CountryResolutionError(_which_one(name, meanings))
     if name in universe:
         return name
     if key in by_key:
@@ -158,13 +192,10 @@ def match_country(name: str, universe: list[str]) -> str:
         match = process.extractOne(name, universe, scorer=fuzz.WRatio)
         if match is not None and match[1] > AUTO_RESOLVE_THRESHOLD:
             return match[0]
-    message = f"'{name}' is not among the countries in this dataset. Call list_countries to see which countries are covered."
     found = _suggestions(name, universe)
-    if len(found) == 1:
-        message += f" Closest name in the dataset: {found[0]}."
-    elif found:
-        message += f" It could mean any of these, so ask for the one intended by its full name: {', '.join(found)}."
-    raise CountryResolutionError(message)
+    if len(found) > 1:
+        raise CountryResolutionError(_which_one(name, found))
+    raise CountryResolutionError(_not_in_dataset(name) + (f" Closest name in the dataset: {found[0]}." if found else ""))
 
 
 async def fetch_country_lists() -> CountryLists:
@@ -180,7 +211,7 @@ async def fetch_country_lists() -> CountryLists:
     )
 
 
-def resolve_country(name: str, lists: CountryLists, scope: str | None = None) -> str:
+def resolve_country(name: str, lists: CountryLists, scope: str | None = None, beside: list[str] | None = None) -> str:
     """Resolve a user-provided country name against the canonical lists.
 
     Always matches against the full sovereign list first (the widest pool), so a real but
@@ -191,7 +222,7 @@ def resolve_country(name: str, lists: CountryLists, scope: str | None = None) ->
     """
     universe = lists.sovereign or sorted({*lists.expanded, *lists.featured})
 
-    resolved = match_country(name, universe)
+    resolved = match_country(name, universe, beside)
 
     if scope is not None:
         pool = lists.pool(scope)

@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import re
 
+from .assumptions import country_key, named_countries
 from .state import ToolCallRecord
 from .ui_selection import is_error_result
 
 _NOT_IN_DATASET = "is not among the countries in this dataset."
+_AMBIGUOUS = "could mean more than one country in this dataset"
 _MODEL_INSTRUCTION = " Call list_countries to see which countries are covered."
 
 # The only reasons a visitor is told, each as (the server's message, what the answer step gets): what the data covers. Everything else the server
@@ -20,10 +22,11 @@ _MODEL_INSTRUCTION = " Call list_countries to see which countries are covered."
 _COVERAGE = [
     (re.compile(rf"('.+' {re.escape(_NOT_IN_DATASET)}){re.escape(_MODEL_INSTRUCTION)}"), r"\1"),
     (re.compile(rf"('.+' {re.escape(_NOT_IN_DATASET)}){re.escape(_MODEL_INSTRUCTION)}( Closest name in the dataset: .+\.)"), r"\1\2"),
-    (re.compile(rf"('.+' {re.escape(_NOT_IN_DATASET)}){re.escape(_MODEL_INSTRUCTION)} It could mean any of these, so ask for the one intended by its full name: (.+\.)"), r"\1 It could mean any of these: \2"),
+    (re.compile(rf"('.+' {re.escape(_AMBIGUOUS)})\. Ask for the one intended by its full name: (.+\.)"), r"\1: \2"),
     (re.compile(r"(No data for year \d+\. Available years: \d+-\d+\.)"), r"\1"),
     (re.compile(r"(No country shares are published for \d+), the year before since_year; see the coverage in the response notes\."), r"\1."),
 ]
+_SUGGESTED = re.compile(r"(?:Closest name in the dataset|by its full name): (.+)\.$")
 
 
 def _for_visitors(reason: str) -> str | None:
@@ -39,6 +42,11 @@ def _reason(record: ToolCallRecord) -> str | None:
     return text[len(prefix):].strip() or None if isinstance(text, str) and text.startswith(prefix) else None
 
 
+def _suggested(reason: str) -> set[str]:
+    m = _SUGGESTED.search(reason)
+    return {country_key(name) for name in m.group(1).split(", ")} if m else set()
+
+
 def is_crash(record: ToolCallRecord) -> bool:
     """A failure with no reason at all, as opposed to a rejected call."""
     return is_error_result(record.result) and _reason(record) is None
@@ -46,8 +54,8 @@ def is_crash(record: ToolCallRecord) -> bool:
 
 def triage_failures(tool_calls: list[ToolCallRecord]) -> tuple[list[str], list[ToolCallRecord]]:
     """(reasons for the answer step, failures nothing explains). A call the server rejected with a reason and a later call of the same tool put
-    right is in neither. A not-in-dataset reason with no suggestion always stays: no retry can fix it, and "compare Kosovo and Serbia" is retried
-    with Serbia alone."""
+    right is in neither. A not-in-dataset reason is put right only by a later call that names a country it suggested: "compare Kosovo and Serbia" is
+    retried with Serbia alone, and so is "compare Korea and Serbia"."""
     reasons: list[str] = []
     unexplained: list[ToolCallRecord] = []
     for i, record in enumerate(tool_calls):
@@ -57,9 +65,12 @@ def triage_failures(tool_calls: list[ToolCallRecord]) -> tuple[list[str], list[T
         if reason is None:
             unexplained.append(record)
             continue
-        unfixable = reason.endswith(_NOT_IN_DATASET + _MODEL_INSTRUCTION)
-        put_right = any(later.tool_name == record.tool_name and not is_error_result(later.result) for later in tool_calls[i + 1 :])
-        if put_right and not unfixable:
+        later_calls = [later for later in tool_calls[i + 1 :] if not is_error_result(later.result)]
+        if _NOT_IN_DATASET in reason or _AMBIGUOUS in reason:
+            put_right = any(named_countries(later) & _suggested(reason) for later in later_calls)
+        else:
+            put_right = any(later.tool_name == record.tool_name for later in later_calls)
+        if put_right:
             continue
         shown = _for_visitors(reason)
         if shown is None:

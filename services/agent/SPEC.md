@@ -1355,7 +1355,7 @@ The answer step sees only the question, each widget's `summary`, the KPIs and th
 - the tool name, and the instruction to call `list_countries` that a not-in-dataset message ends with (users never see a tool name);
 - a bare `Error executing tool <name>`, which has no reason;
 - any reason that is not about what the data covers. The server's other messages are advice to the model and name parameters and scopes ("`limit` applies to a ranking only…", "retry with a broader scope"). This is an allow-list (`tool_errors.py`): not in the dataset, a name that could mean several countries, a year with no data, a year with no published shares. Anything else counts as unexplained;
-- a failure that a later successful call of the same tool put right. A not-in-dataset reason with no suggestion is always kept, because no retry can fix it: "compare Kosovo and Serbia" is typically retried with Serbia alone, and the answer must still say why Kosovo is missing.
+- a failure that a later successful call put right. For a name that isn't in the dataset, or could mean several countries, that takes a call naming a country the error suggested; otherwise the reason is kept: "compare Kosovo and Serbia" is typically retried with Serbia alone, and the answer must still say why Kosovo is missing. For any other reason, a later call of the same tool is enough.
 
 The key is present only when there is something in it. The compose prompt gains one rule: when `tool_errors` says a name isn't in the dataset, say so plainly, give no figure for it, and don't suggest retrying.
 
@@ -1368,4 +1368,17 @@ The key is present only when there is something in it. The compose prompt gains 
 
 **Start year.** "since", "from" and "between YYYY", and "YYYY to/–/- YYYY", all name the year the change is measured from. A year the series has no value for still falls back to the first year, and `change_from_year` still says which was used. The change always runs to the latest year: an end year in the question is not read.
 
-**Which series.** At most 12 are summarised. With more, they are chosen by the question instead of by the order passed: by percentage change when it asks about change (largest falls first if it asks only about falls), otherwise by latest value. `series_note` states the count and the sort key ("12 of 39 countries, chosen by percentage change since 2000, largest first"). The widget still draws the full result.
+**Which series.** At most 12 are summarised. With more, they are chosen by the question instead of by the order passed: by percentage change when it asks about change, otherwise by latest value. A question about falls only puts the largest falls first, about rises only the largest rises, and one that names neither or both ("changed the most") the largest changes either way. A change over the latest year alone ("year on year", "fell most last year", "in 2025" when that is the latest year) uses `last_yoy_pct`; a start year ("since 2000") wins over it. `series_note` states the count and the sort key ("12 of 39 countries, chosen by percentage change since 2000, largest first"). The widget still draws the full result.
+
+### 15.18 Stated assumptions and coverage wording (2026-12-22)
+
+From the live checks of §15.17: "Korea" was answered for South Korea without saying so, and "Africa" with "the data covers ten African countries" (ten was how many the model had looked up).
+
+**A name that could mean several countries gets a question or a stated assumption.** The MCP server refuses such a name, but a model often picks one before calling anything (it sends "South Korea"), so the server never sees it. `assumptions.py` compares the user's words with the countries the turn's successful calls named. When some, but not all, of the possible countries were used, a fixed sentence goes first in `scope_notes`: "“Korea” could mean North Korea or South Korea. This answer assumes South Korea." It covers the bare names "Korea" and "Congo", and any name the server refused as ambiguous before a later call picked one. No note when:
+- the user gave the full name, in this message or an earlier one;
+- every possible country was looked up;
+- none was: the reason is in `tool_errors`, and the compose prompt says to ask which is meant, naming them all.
+
+A turn that calls no tool is judged by the countries its answer names.
+
+**Coverage.** An answer never says how many countries the data covers unless a tool gave the count (`n_ranked`, `countries_with_data`). The rule is in both prompts, and a historical summary with several countries carries `countries_note`, saying they are the ones looked up. For a region, the answer says there is no total for it and that the figures are for the countries looked up.

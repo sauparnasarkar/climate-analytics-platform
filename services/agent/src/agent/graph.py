@@ -65,6 +65,7 @@ from .prompts import (
     UI_SELECTION_COUNTRY_PROFILE_PROMPT,
 )
 from .state import AgentState, ToolCallRecord, WidgetSpec
+from .assumptions import assumption_notes
 from .tool_errors import is_crash, triage_failures
 from .ui_selection import build_country_profile_widgets, build_widget, historical_chart_covers, is_error_result
 
@@ -509,6 +510,13 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel) -> dict[st
     # SPEC.md §15.3 rule 1: deterministic climate-context statements, appended after the failure
     # notes so the order reads "what went wrong" then "how to read what came back".
     scope_notes = [*scope_notes, *(n for n in mandatory_notes(state.tool_calls, state.current_query) if n not in scope_notes)]
+
+    # SPEC.md §15.18: which country an ambiguous name ("Korea") was taken to mean. First, since the figures depend on it.
+    last_text = getattr(state.messages[-1], "content", "") if state.messages and not state.tool_calls else ""
+    if isinstance(last_text, list):
+        last_text = _text_from_content_blocks(last_text) or ""
+    said = [m.content for m in state.messages if isinstance(m, HumanMessage) and isinstance(m.content, str)]
+    scope_notes = [*assumption_notes(state.tool_calls, state.current_query, said, last_text), *scope_notes]
 
     result: dict[str, Any] = {
         "widgets": widgets,
