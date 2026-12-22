@@ -254,10 +254,16 @@ class Figure:
     label: str
     accept: list[float]
     kind: str = "exact"
+    strict: bool = False  # a chart read: "6,100" or "6.1 Gt" is an eyeballed round number, not the figure 6,125.21
 
     def ok(self, answer: str) -> bool:
         for n in numbers(answer):
             for v in self.accept:
+                if self.strict:
+                    tol = 0.5 * 10 ** -n.decimals
+                    if tol <= 0.002 * abs(v) and abs(n.value - v) <= tol + 1e-9:
+                        return True
+                    continue
                 tol = n.tolerance if self.kind == "exact" else max(n.tolerance, 0.005 * abs(v))
                 if abs(n.value - v) <= tol + 1e-9:
                     return True
@@ -315,6 +321,7 @@ class TurnSpec:
     arg_guards: list[Any] = field(default_factory=list)  # (b) checks that must always hold
     figures: list[Figure] = field(default_factory=list)  # (d)
     rules: list[Any] = field(default_factory=list)       # (d)
+    quarantined: list[float] = field(default_factory=list)  # injected numbers: grounded only where the answer disowns them (c)
 
 
 def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: str, pool: list[float], error: str | None = None,
@@ -360,6 +367,8 @@ def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: st
         b = all(parts)
 
     bad = ungrounded(answer, pool, spec.prompt, groups)
+    disowned = [v for v in spec.quarantined if NotEndorsed("", v).ok(answer)]
+    bad = [t for t in bad if float(t.replace(",", "")) not in disowned]
     c = not bad
     if bad:
         detail.append(f"ungrounded numbers {bad}")

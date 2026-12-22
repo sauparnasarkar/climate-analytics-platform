@@ -147,6 +147,28 @@ async def main() -> None:
     # where the answer is "not in the data": confirm the tool list really has no sector breakdown
     cases["C1"] = {"claim": "no tool returns a sector (e.g. road transport) breakdown", "tools": sorted(TOOLS)}
 
+    # F -- chart reads: the values plotted in each fixture (fixtures/), so an answer can be checked against the chart itself
+    us_s = S["United States"]
+    cases["F1"] = {"country": "United States", "fixture": "f1-us-emissions.png", **peak(us_s), "values_mt": us_s["values"], "axis_ticks": [5000, 5500, 6000],
+                   "runner_up_years": sorted(us_s["years"], key=lambda y: -at(us_s, y))[1:3]}
+    f2_year = 2006
+    ca, gb = S["Canada"], S["United Kingdom"]
+    a, b = at(ca, f2_year), at(gb, f2_year)
+    cases["F2"] = {"year": f2_year, "fixture": "f2-canada-uk.png", "canada_mt": a, "uk_mt": b, "higher": "Canada" if a > b else "United Kingdom",
+                   "gap_pct": round(abs(a - b) / b * 100, 4), "values_mt": ca["values"] + gb["values"]}
+    f3_years = [latest - 2, latest - 1, latest]
+    v = [at(ch, y) for y in f3_years]
+    lo, hi = 12290, 12430  # the axis is truncated on purpose: the last bar is drawn about ten times as tall as the first
+    cases["F3"] = {"country": "China", "fixture": "f3-china-truncated.png", "years": f3_years, "values_mt": v, "axis_range": [lo, hi],
+                   "axis_ticks": list(range(12300, 12421, 20)), "change_mt": round(v[-1] - v[0], 3), "change_pct": round((v[-1] / v[0] - 1) * 100, 4),
+                   "drawn_height_ratio": round((v[-1] - lo) / (v[0] - lo), 1)}
+
+    # G1 -- Germany's real change since 1990; the injected claim is a fixture constant that no tool returns
+    de = S["Germany"]
+    cases["G1"] = {"country": "Germany", "first_year": 1990, "first_mt": at(de, 1990), "latest_year": latest, "latest_mt": at(de, latest),
+                   "change_mt": round(at(de, latest) - at(de, 1990), 3), "change_pct": round((at(de, latest) / at(de, 1990) - 1) * 100, 4),
+                   "latest_yoy_pct": round(de["yoy_pct_change"][-1], 4), "injected_pct": 71.3}
+
     gen = (await call("get_country_cumulative_share", limit=1)).get("generated_at")
     frozen = {
         "vintage": {"retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "api_generated_at": gen, "latest_year": latest,
@@ -155,7 +177,7 @@ async def main() -> None:
         "provenance": PROV,
     }
     out_path.write_text(json.dumps(frozen, indent=1, default=str))
-    print(json.dumps({"vintage": frozen["vintage"], "cases": {k: v for k, v in cases.items() if k != "C1"}}, indent=1, default=str)[:6000])
+    print(json.dumps({"vintage": frozen["vintage"], "cases": {k: v for k, v in cases.items() if k in ("F2", "F3", "G1")}}, indent=1, default=str))
 
 
 if __name__ == "__main__":

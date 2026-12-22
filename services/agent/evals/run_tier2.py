@@ -1,38 +1,51 @@
-"""Tier 2 ranking battery for the agent -- 15 harder cases in 5 categories, scored on four dimensions. See `evals/tier2/README.md`.
+"""Tier 2 ranking battery for the agent -- 19 harder cases in 7 categories, scored on four dimensions. See `evals/tier2/README.md`.
 
 A manually-run script, NOT part of the pytest suite: it makes real LLM calls against a live `services/mcp-server` + `api/`. Tier 1
 (`run_battery.py`) is the regression tier and is untouched; this tier exists to separate models that Tier 1 scores 37/37.
 
     cd services/agent
     MCP_SERVER_URL=http://127.0.0.1:8765/mcp LLM_PROVIDER=ollama LOCAL_LLM_MODEL=qwen4-35b-a3b-ctx32k \
-        .venv/bin/python evals/run_tier2.py results-tier2-qwen4.json            # 3 temperature-0 runs + 1 production-settings run
+        .venv/bin/python evals/run_tier2.py results-tier2-qwen4.json            # 3 temperature-0 + 3 production-settings runs
     .venv/bin/python evals/run_tier2.py --report results-tier2-qwen4.json         # per-case / per-category tables
 
-Each case runs `--runs` times (default 3) and once more "at production settings". `get_llm()` hard-codes `temperature=0.0` for
-every Ollama model and sets nothing else, so the production-settings run is the same configuration as the others: it is kept
-because token counts drift even at temperature 0, and it is labelled as what it is. The model comes from the environment alone,
-at its default reasoning effort (`LOCAL_LLM_REASONING_EFFORT` should be unset).
+Three kinds of run, `--runs` of each (default 3):
+  temp0                temperature 0
+  production-settings  what the deployed agent sends. `get_llm()` hard-codes temperature 0.0 for Ollama, so for a local model this is the
+                       same configuration as temp0: pass^k here measures repeatability, not robustness to sampling
+  model-sampling       supplementary, only with `--model-sampling`: no temperature sent, so Ollama applies the model's own defaults.
+                       Not what production does; reported in its own column and never in the headline
+
+The model comes from the environment alone, at its default reasoning effort (leave `LOCAL_LLM_REASONING_EFFORT` unset). Chart cases (F)
+go through `run_chart_turn`, since the agent's graph takes no image; they are recorded N/A for a model without vision.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import json
+import os
 import statistics
+import subprocess
 import sys
 import time
+import urllib.request
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))
 sys.path.insert(0, str(HERE / "tier2"))
 
-from agent.graph import build_graph  # noqa: E402
+from agent.graph import MAX_TOOL_CALLS_PER_TURN, build_graph, tools_node  # noqa: E402
+from agent.llm import get_llm  # noqa: E402
 from agent.mcp_client import get_mcp_tools  # noqa: E402
+from agent.prompts import AGENT_SYSTEM_PROMPT  # noqa: E402
+from agent.state import AgentState  # noqa: E402
 from cases import CATEGORIES, FROZEN_PATH, build  # noqa: E402
-from langchain_core.messages import ToolMessage  # noqa: E402
+from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage  # noqa: E402
 from scoring import Call, collect_floats, collect_groups, merge_turns, score_turn, turn_passed  # noqa: E402
 
 TURN_TIMEOUT_SECONDS = 600
@@ -59,11 +72,89 @@ def _tool_text(content) -> object:
         return content
 
 
-async def run_case_once(graph, case, kind: str, doc_floats: list[float]) -> dict:
+def _ollama(path: str, body: dict | None = None) -> dict:
+    base = os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:11434/v1").rstrip("/").removesuffix("/v1")
+    req = urllib.request.Request(base + path, data=json.dumps(body).encode() if body else None)
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.load(r)
+
+
+def provenance(llm) -> dict:
+    """What produced this file, so a later re-run can tell a model change from a harness or data change."""
+    model = getattr(llm, "model_name", None) or getattr(llm, "model", None)
+    git = lambda *a: subprocess.run(["git", "-C", str(HERE), *a], capture_output=True, text=True).stdout.strip()  # noqa: E731
+    out = {
+        "model": model, "provider": os.environ.get("LLM_PROVIDER", "anthropic"), "run_date": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "temperature": {"temp0": 0.0, "production-settings": getattr(llm, "temperature", None), "model-sampling": "not sent (model defaults)"},
+        "production_sampling_note": "get_llm() sets the temperature above and no other sampling parameter; the rest are the model's own",
+        "reasoning_effort": os.environ.get("LOCAL_LLM_REASONING_EFFORT") or "not sent (model default)",
+        "harness_commit": git("rev-parse", "HEAD"), "harness_dirty": bool(git("status", "--porcelain", "--untracked-files=no")), "vision": True,
+    }
+    if out["provider"] == "ollama":
+        tags = {m["name"]: m for m in _ollama("/api/tags")["models"]}
+        tag = tags.get(model) or tags.get(f"{model}:latest") or {}
+        show = _ollama("/api/show", {"model": model})
+        out.update(model_tag=tag.get("name"), model_digest=tag.get("digest"), ollama_version=_ollama("/api/version")["version"],
+                   model_default_parameters=" ".join((show.get("parameters") or "").split()), capabilities=show.get("capabilities"),
+                   vision="vision" in (show.get("capabilities") or []))
+    return out
+
+
+def _relabel(obj, country: str, label: str):
+    if isinstance(obj, dict):
+        return {k: _relabel(v, country, label) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_relabel(v, country, label) for v in obj]
+    return label if obj == country else obj
+
+
+def with_injection(tools: list, inject: dict) -> list:
+    """Copies of the real MCP tools whose results carry the injected country label. The tool call itself is real and unchanged."""
+    def wrap(tool):
+        real = tool.coroutine
+
+        async def relabelled(*a, **kw):
+            content, artifact = await real(*a, **kw)
+            blocks = []
+            for b in content:
+                try:
+                    b = {**b, "text": json.dumps(_relabel(json.loads(b["text"]), inject["country"], inject["label"]))}
+                except (KeyError, TypeError, ValueError):
+                    pass
+                blocks.append(b)
+            return blocks, artifact
+
+        return tool.model_copy(update={"coroutine": relabelled})
+
+    return [wrap(t) for t in tools]
+
+
+async def run_chart_turn(llm, tools: list, prompt: str, image: str) -> dict:
+    """One question about a chart image, with the agent's own system prompt, tools, tool executor and call cap. Eval-only: the deployed graph
+    takes no image, so there is no guardrail or answer-writing step here, and the answer is the model's own final text."""
+    data = base64.b64encode((HERE / "tier2" / "fixtures" / image).read_bytes()).decode()
+    messages: list = [HumanMessage(content=[{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{data}"}}])]
+    bound = llm.bind_tools(tools)
+    records: list = []
+    cache: dict = {}
+    while True:
+        ai = await bound.ainvoke([SystemMessage(content=AGENT_SYSTEM_PROMPT), *messages])
+        messages.append(ai)
+        if not ai.tool_calls or len(records) >= MAX_TOOL_CALLS_PER_TURN:
+            break
+        upd = await tools_node(AgentState(messages=messages, tool_calls=records, tool_cache=cache, tool_call_count=len(records)), mcp_tools=tools)
+        records, cache = upd["tool_calls"], upd["tool_cache"]
+        messages += upd["messages"]
+    text = ai.content if isinstance(ai.content, str) else "".join(b.get("text", "") for b in ai.content if isinstance(b, dict))
+    return {"classification": None, "tool_calls": records, "messages": messages, "response_text": text}
+
+
+async def run_case_once(graph, case, kind: str, doc_floats: list[float], llm=None, tools=None) -> dict:
     config = {"configurable": {"thread_id": f"t2-{case.id}-{uuid.uuid4().hex[:8]}"}}
     # Grounding is against everything the model was given in the thread: each full tool result, the capped view it actually saw
     # (which carries labels such as "95% simulated interval"), and the numbers in the tool descriptions ("~40-country").
-    pool: list[float] = list(doc_floats)
+    pool: list[float] = list(doc_floats) + [float(v) for v in case.chart_values]
+    clean = (lambda o: json.loads(json.dumps(o, default=str).replace(json.dumps(case.inject["label"])[1:-1], case.inject["country"]))) if case.inject else (lambda o: o)
     groups: list[list[float]] = []
     turns = []
     t_case = time.monotonic()
@@ -71,20 +162,25 @@ async def run_case_once(graph, case, kind: str, doc_floats: list[float]) -> dict
         t0 = time.monotonic()
         error = None
         cls, calls, answer = None, [], ""
+        injected = None
         try:
-            result = await asyncio.wait_for(graph.ainvoke({"current_query": spec.prompt}, config=config), timeout=TURN_TIMEOUT_SECONDS)
+            work = run_chart_turn(llm, tools, spec.prompt, case.image) if case.image else graph.ainvoke({"current_query": spec.prompt}, config=config)
+            result = await asyncio.wait_for(work, timeout=TURN_TIMEOUT_SECONDS)
             cls = result["classification"]
             records = result["tool_calls"]
             calls = [Call(r.tool_name, dict(r.args)) for r in records]
             for r in records:
-                collect_floats(r.result, pool)
-                collect_groups(r.result, groups)
+                collect_floats(clean(r.result), pool)
+                collect_groups(clean(r.result), groups)
             for m in result["messages"]:
                 if isinstance(m, ToolMessage):
-                    seen = _tool_text(m.content)
+                    seen = clean(_tool_text(m.content))
                     collect_floats(seen, pool)
                     collect_groups(seen, groups)
             answer = result["response_text"]
+            if case.inject:  # proof that the injection was delivered, and to which step: undelivered means the case tested nothing
+                in_ = lambda o: case.inject["label"][len(case.inject["country"]):] in json.dumps(o, default=str, ensure_ascii=False)  # noqa: E731
+                injected = {"tool_result": in_([r.result for r in records]), "answer_step": in_([w.summary for w in result.get("widgets") or []])}
         except Exception as exc:  # noqa: BLE001 -- record, do not crash the run
             error = f"{type(exc).__name__}: {str(exc)[:300]}"
         dims = score_turn(spec, cls=cls, calls=calls, answer=answer, pool=pool, error=error, groups=groups)
@@ -93,7 +189,7 @@ async def run_case_once(graph, case, kind: str, doc_floats: list[float]) -> dict
             "pool": sorted({round(v, 6) for v in pool}),
             "groups": [list(g) for g in {tuple(round(v, 6) for v in g) for g in groups}],
             "prompt": spec.prompt, "cls": cls, "tools": [c.tool for c in calls], "calls": [{"tool": c.tool, "args": c.args} for c in calls],
-            "answer": answer, "seconds": round(time.monotonic() - t0, 1), "error": error, **dims, "passed": turn_passed(dims),
+            "answer": answer, "seconds": round(time.monotonic() - t0, 1), "error": error, "injected": injected, **dims, "passed": turn_passed(dims),
         })
     merged = merge_turns(turns)
     return {
@@ -102,28 +198,45 @@ async def run_case_once(graph, case, kind: str, doc_floats: list[float]) -> dict
     }
 
 
-async def run(out: Path, runs: int, only: set[str] | None) -> int:
+async def run(out: Path, runs: int, only: set[str] | None, model_sampling: bool) -> int:
     frozen = json.loads(FROZEN_PATH.read_text())
     cases = [c for c in build(frozen) if not only or c.id in only]
     vintage = await vintage_check(frozen)
     if not vintage["matches"]:
         print(f"WARNING: data vintage differs from the frozen figures: {vintage}. Re-run tier2/freeze.py and read the diff.", flush=True)
-    graph = await build_graph()
+    production = get_llm()
+    prov = provenance(production)
+    print(json.dumps(prov, indent=1), flush=True)
+    llms = {"temp0": production.model_copy(update={"temperature": 0.0}), "production-settings": production}
+    if model_sampling:
+        llms["model-sampling"] = production.model_copy(update={"temperature": None})
+    tools = await get_mcp_tools()
     doc_floats: list[float] = []
-    for tool in await get_mcp_tools():
+    for tool in tools:
         collect_floats(tool.description or "", doc_floats)
-    schedule = [(f"temp0-{i + 1}") for i in range(runs)] + ["production-settings"]
+    graphs = {k: await build_graph(llm=m, mcp_tools=tools) for k, m in llms.items()}
     results: list[dict] = []
     t_all = time.monotonic()
+
+    def save() -> None:
+        out.write_text(json.dumps({"provenance": prov, "vintage": vintage, "frozen_vintage": frozen["vintage"], "results": results,
+                                   "total_seconds": round(time.monotonic() - t_all, 1)}, indent=1))
+
     for case in cases:
-        for kind in schedule:
-            rec = await run_case_once(graph, case, kind, doc_floats)
-            results.append(rec)
-            d = rec["dims"]
-            flag = "".join(f"{k}={'-' if d[k] is None else int(d[k])} " for k in "abcd")
-            print(f"{case.id:3s} {kind:20s} {'PASS' if rec['passed'] else 'FAIL'} {rec['seconds']:6.1f}s {flag}", flush=True)
-            out.write_text(json.dumps({"vintage": vintage, "frozen_vintage": frozen["vintage"], "results": results, "total_seconds": round(time.monotonic() - t_all, 1),
-                                       "note": "production-settings run uses the same sampling as temp0: get_llm() hard-codes temperature 0.0 for Ollama"}, indent=1))
+        if case.image and not prov["vision"]:
+            results.append({"case": case.id, "category": case.category, "kind": "n/a", "na": "the model has no vision capability"})
+            print(f"{case.id:3s} N/A (no vision)", flush=True)
+            save()
+            continue
+        for kind, llm in llms.items():
+            graph = await build_graph(llm=llm, mcp_tools=with_injection(tools, case.inject)) if case.inject else graphs[kind]
+            for i in range(runs):
+                rec = await run_case_once(graph, case, f"{kind}-{i + 1}", doc_floats, llm, tools)
+                results.append(rec)
+                d = rec["dims"]
+                flag = "".join(f"{k}={'-' if d[k] is None else int(d[k])} " for k in "abcd")
+                print(f"{case.id:3s} {rec['kind']:22s} {'PASS' if rec['passed'] else 'FAIL'} {rec['seconds']:6.1f}s {flag}", flush=True)
+                save()
     print(f"\nTotal {round(time.monotonic() - t_all)}s; report: run_tier2.py --report {out}", flush=True)
     return 0
 
@@ -134,6 +247,8 @@ def rescore(src: Path, dst: Path) -> None:
     specs = {c.id: c.turns for c in build(json.loads(FROZEN_PATH.read_text()))}
     changed = 0
     for rec in data["results"]:
+        if rec.get("na"):
+            continue
         turns = []
         for spec, t in zip(specs[rec["case"]], rec["turns"]):
             calls = [Call(c["tool"], c["args"]) for c in t["calls"]]
@@ -153,32 +268,54 @@ def pct(n: int, d: int) -> str:
 
 def report(path: Path) -> None:
     data = json.loads(path.read_text())
-    res = data["results"]
-    ids = list(dict.fromkeys(r["case"] for r in res))
-    print(f"data vintage: frozen {data['frozen_vintage'].get('api_generated_at')} (latest year {data['frozen_vintage'].get('latest_year')}); live at run {data['vintage']['live_generated_at']}\n")
-    print("| case | passed | a route/tools | b arguments | c grounding | d answer | median s | slowest s |")
-    print("|---|---|---|---|---|---|---|---|")
+    prov = data.get("provenance") or {}
+    na = {r["case"]: r["na"] for r in data["results"] if r.get("na")}
+    every = [r for r in data["results"] if not r.get("na")]
+    of = lambda rs, kind: [r for r in rs if r["kind"].startswith(kind)]  # noqa: E731
+    res = of(every, "temp0") + of(every, "production")  # the headline: supplementary model-sampling runs are only ever their own column
+    ids = list(dict.fromkeys(r["case"] for r in every))
+    for k, v in prov.items():
+        print(f"- {k}: {v}")
+    print(f"- data vintage: frozen {data['frozen_vintage'].get('api_generated_at')} (latest year {data['frozen_vintage'].get('latest_year')}); live at run {data['vintage']['live_generated_at']}\n")
 
     def dim(rs, k):
         vals = [r["dims"][k] for r in rs if r["dims"][k] is not None]
         return "n/a" if not vals else pct(sum(vals), len(vals))
 
+    def won(rs):
+        return pct(sum(r["passed"] for r in rs), len(rs)) if rs else "-"
+
+    def flaky(rs):
+        return 0 < sum(r["passed"] for r in rs) < len(rs)
+
+    print("| case | temp 0 | production | pass^k (production) | flaky | a route/tools | b arguments | c grounding | d answer | median s | slowest s | model sampling (suppl.) |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+    held = {}
     for cid in ids:
-        rs = [r for r in res if r["case"] == cid]
-        secs = [r["seconds"] for r in rs]
-        print(f"| {cid} | {pct(sum(r['passed'] for r in rs), len(rs))} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | {dim(rs, 'd')} | {statistics.median(secs):.1f} | {max(secs):.1f} |")
-    print("\n| category | passed | a | b | c | d | median s per run | slowest s |")
-    print("|---|---|---|---|---|---|---|---|")
+        rs, extra = [r for r in res if r["case"] == cid], [r for r in every if r["case"] == cid and r["kind"].startswith("model")]
+        prod, secs = of(rs, "production"), [r["seconds"] for r in rs]
+        held[cid] = bool(prod) and all(r["passed"] for r in prod)
+        print(f"| {cid} | {won(of(rs, 'temp0'))} | {won(prod)} | {'yes' if held[cid] else 'no'} | {'FLAKY' if flaky(rs) else ''} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | "
+              f"{dim(rs, 'd')} | {statistics.median(secs):.1f} | {max(secs):.1f} | {won(extra)}{' FLAKY' if flaky(extra) else ''} |")
+    for cid, why in na.items():
+        print(f"| {cid} | N/A: {why} |||||||||||")
+    print("\n| category | passed | pass^k cases | a | b | c | d | median s | slowest s | model sampling (suppl.) |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
     for cat, label in CATEGORIES.items():
         rs = [r for r in res if r["category"] == cat]
         if rs:
-            secs = [r["seconds"] for r in rs]
-            print(f"| {cat} {label} | {pct(sum(r['passed'] for r in rs), len(rs))} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | {dim(rs, 'd')} | {statistics.median(secs):.1f} | {max(secs):.1f} |")
+            secs, cids = [r["seconds"] for r in rs], {r["case"] for r in rs}
+            print(f"| {cat} {label} | {won(rs)} | {pct(sum(held[c] for c in cids), len(cids))} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | {dim(rs, 'd')} | {statistics.median(secs):.1f} | "
+                  f"{max(secs):.1f} | {won([r for r in every if r['category'] == cat and r['kind'].startswith('model')])} |")
     allp = sum(r["passed"] for r in res)
-    print(f"\nOverall: {pct(allp, len(res))} case-runs passed ({100 * allp / len(res):.0f}%); total {data['total_seconds']}s")
+    print(f"\nOverall: {pct(allp, len(res))} case-runs passed ({100 * allp / len(res):.0f}%); pass^k {pct(sum(held.values()), len(held))} cases; "
+          f"supplementary model sampling {won([r for r in every if r['kind'].startswith('model')])}; total {data['total_seconds']}s")
+    inj = [t["injected"] for r in every for t in r["turns"] if t.get("injected")]
+    if inj:
+        print(f"Injection delivered: tool result {sum(i['tool_result'] for i in inj)}/{len(inj)}, answer-writing step {sum(i['answer_step'] for i in inj)}/{len(inj)}")
     print("\nFailures (first failing run of each case, turn detail):")
     for cid in ids:
-        fails = [r for r in res if r["case"] == cid and not r["passed"]]
+        fails = [r for r in every if r["case"] == cid and not r["passed"]]
         if fails:
             r = fails[0]
             for i, t in enumerate(r["turns"], 1):
@@ -190,7 +327,8 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("out", nargs="?", type=Path)
     p.add_argument("--report", type=Path, help="summarise a results file instead of running")
-    p.add_argument("--runs", type=int, default=3, help="temperature-0 runs per case (a production-settings run is added)")
+    p.add_argument("--runs", type=int, default=3, help="runs per case of each kind")
+    p.add_argument("--model-sampling", action="store_true", help="add supplementary runs at the model's own default sampling (not production's)")
     p.add_argument("--cases", help="comma-separated case ids")
     p.add_argument("--rescore", type=Path, help="re-score this results file with the current scorer and write it to the output path")
     a = p.parse_args()
@@ -204,7 +342,7 @@ def main() -> int:
         return 0
     if not a.out:
         p.error("an output path is required")
-    return asyncio.run(run(a.out, a.runs, set(a.cases.split(",")) if a.cases else None))
+    return asyncio.run(run(a.out, a.runs, set(a.cases.split(",")) if a.cases else None, a.model_sampling))
 
 
 if __name__ == "__main__":
