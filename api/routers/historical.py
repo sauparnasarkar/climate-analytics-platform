@@ -4,18 +4,18 @@ from typing import Literal
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Query
 
-from ..constants import CUMULATIVE_YEAR_START, FEATURED_COUNTRIES, GAS_COLUMNS, MAX_SELECTED_COUNTRIES, PCT_CHANGE_BASELINE_YEAR
+from ..constants import CUMULATIVE_YEAR_START, DEFAULT_MIN_START_MT, FEATURED_COUNTRIES, GAS_COLUMNS, MAX_SELECTED_COUNTRIES, PCT_CHANGE_BASELINE_YEAR
 from ..cumulative_period import base_cumulative, check_from_year, rebase, share_of_period
 from ..params import distinct
 from ..data_loaders import DataNotFoundError, load_cumulative, load_expanded_countries, load_raw, load_raw_sovereign
 from ..schemas import (
+    ChangeSummaryRow,
     CumulativeSeries,
     DecadeGasShare,
     EmissionsChangeSummaryResponse,
     HistoricalCumulativeResponse,
     HistoricalDecadeCompositionResponse,
     HistoricalTimeseriesResponse,
-    MoverRow,
     TimeseriesSeries,
 )
 
@@ -165,9 +165,15 @@ def get_decade_composition(
 
 
 @router.get("/historical/change-summary", response_model=EmissionsChangeSummaryResponse)
-def get_change_summary(scope: Scope = "sovereign", top_n: int = Query(default=10, ge=1, le=25)):
-    """How many countries increased vs. decreased CO2 emissions between PCT_CHANGE_BASELINE_YEAR
-    and the latest year, plus the biggest movers in each direction. Unlike overview.py's
+def get_change_summary(
+    scope: Scope = "sovereign",
+    top_n: int = Query(default=10, ge=1, le=25),
+    start_year: int = Query(default=PCT_CHANGE_BASELINE_YEAR, description="Compare the latest year with this one (1990 to the year before the latest)."),
+    rank_by: Literal["absolute", "percent"] = "absolute",
+):
+    """How many countries increased vs. decreased CO2 emissions between `start_year`
+    and the latest year, plus the biggest movers in each direction, by Mt or by percentage
+    (SPEC.md §5.39; the percentage ranking has a minimum size, the counts never do). Unlike overview.py's
     `top_movers` (capped at MAX_SELECTED_COUNTRIES=10 via its `countries` param), this ranks
     across the full `scope` pool and reduces server-side to counts + a bounded top-N per
     direction -- response size never scales with scope size. Defaults to `sovereign`
@@ -179,22 +185,27 @@ def get_change_summary(scope: Scope = "sovereign", top_n: int = Query(default=10
     except DataNotFoundError as e:
         raise HTTPException(status_code=503, detail=e.message)
 
-    baseline_year = PCT_CHANGE_BASELINE_YEAR
     latest_year = int(df["year"].max())
+    if not PCT_CHANGE_BASELINE_YEAR <= start_year < latest_year:
+        raise HTTPException(
+            status_code=422,
+            detail=f"start_year must be from {PCT_CHANGE_BASELINE_YEAR} to {latest_year - 1}. The latest year with data is {latest_year}; "
+            f"for the change in that year alone, use start_year={latest_year - 1}.",
+        )
     pool_size = int(df["country"].nunique())
 
-    baseline = df[df["year"] == baseline_year].set_index("country")["co2"]
+    baseline = df[df["year"] == start_year].set_index("country")["co2"]
     latest = df[df["year"] == latest_year].set_index("country")["co2"]
     absolute_change = latest - baseline
     pct_change = absolute_change / baseline * 100
 
     changes = pd.DataFrame({
-        "co2_1990": baseline,
+        "co2_start": baseline,
         "co2_latest": latest,
         "absolute_change": absolute_change,
         "pct_change": pct_change,
-    }).dropna(subset=["co2_1990", "co2_latest", "absolute_change"])
-    # A zero baseline (co2_1990 == 0) makes pct_change +/-inf, which dropna() does NOT catch
+    }).dropna(subset=["co2_start", "co2_latest", "absolute_change"])
+    # A zero baseline (co2_start == 0) makes pct_change +/-inf, which dropna() does NOT catch
     # (it only drops NaN) and which json.dumps can't serialize. No sovereign country has
     # co2==0 at 1990 in today's real data, but 52 rows elsewhere in the same dataset do have
     # co2==0 (e.g. Antarctica -- see WorldMapPoint's own docstring), and this repo runs a
@@ -208,19 +219,30 @@ def get_change_summary(scope: Scope = "sovereign", top_n: int = Query(default=10
     decreased = changes[changes["absolute_change"] < 0]
     unchanged = changes[changes["absolute_change"] == 0]
 
-    def _rows(d: pd.DataFrame, ascending: bool) -> list[MoverRow]:
-        ranked = d.sort_values("absolute_change", ascending=ascending).head(top_n)
-        return [MoverRow(country=country, **row) for country, row in ranked.iterrows()]
+    by_percent = rank_by == "percent"
+
+    def _ranked(d: pd.DataFrame) -> pd.DataFrame:
+        return d[d["co2_start"] >= DEFAULT_MIN_START_MT] if by_percent else d
+
+    def _rows(d: pd.DataFrame, ascending: bool) -> list[ChangeSummaryRow]:
+        top = _ranked(d).sort_values("pct_change" if by_percent else "absolute_change", ascending=ascending).head(top_n)
+        return [
+            ChangeSummaryRow(country=country, co2_1990=row["co2_start"] if start_year == PCT_CHANGE_BASELINE_YEAR else None, **row)
+            for country, row in top.iterrows()
+        ]
 
     return EmissionsChangeSummaryResponse(
         scope=scope,
-        baseline_year=baseline_year,
+        baseline_year=start_year,
         latest_year=latest_year,
         country_pool_size=pool_size,
         countries_with_data=len(changes),
         increased_count=len(increased),
         decreased_count=len(decreased),
         unchanged_count=len(unchanged),
+        rank_by=rank_by,
+        min_start_mt=DEFAULT_MIN_START_MT if by_percent else None,
+        countries_ranked=len(_ranked(changes)),
         top_increases=_rows(increased, ascending=False),
         top_decreases=_rows(decreased, ascending=True),
     )

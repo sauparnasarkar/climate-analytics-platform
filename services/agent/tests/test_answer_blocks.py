@@ -525,3 +525,17 @@ def test_model_comparison_summary_caps_countries_not_raw_long_form_rows():
     assert s["n_countries"] == 50  # the cap, in countries
     assert all(len(c["mae"]) == 5 for c in s["by_country"])  # none cut off partway through its models
     assert sum(s["best_model_counts"].values()) == 50
+
+
+def test_a_percentage_ranking_states_its_minimum_in_the_summary_and_the_title():
+    r = {
+        "scope": "sovereign", "baseline_year": 2024, "latest_year": 2025, "countries_with_data": 220, "increased_count": 142, "decreased_count": 69,
+        "rank_by": "percent", "min_start_mt": 5.0, "countries_ranked": 134,
+        "top_increases": [], "top_decreases": [{"country": "Botswana", "absolute_change": -1.53, "pct_change": -18.08}],
+    }
+    rec = _rec("get_emissions_change_summary", r)
+    assert widget_summary(rec)["ranking"] == "by percentage change, among the 134 countries that emitted at least 5 Mt in 2024"
+    title = build_widget(rec, "which fell most last year?").title
+    assert title.startswith("Emissions change since 2024: 142 up, 69 down of 220") and title.endswith("by percentage, among countries that emitted at least 5 Mt in 2024")
+    plain = _rec("get_emissions_change_summary", r | {"rank_by": "absolute", "min_start_mt": None})
+    assert "ranking" not in widget_summary(plain) and build_widget(plain, "q").title.endswith("biggest movers")
