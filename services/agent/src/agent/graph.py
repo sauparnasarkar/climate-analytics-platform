@@ -69,6 +69,7 @@ from .prompts import (
     OPINION_SYSTEM_PROMPT,
     UI_SELECTION_COUNTRY_PROFILE_PROMPT,
 )
+from .spelling import for_model, for_reader
 from .state import AgentState, ToolCallRecord, WidgetSpec
 from .assumptions import assumption_notes, named_regions, region_note
 from .tool_errors import is_crash, triage_failures
@@ -638,7 +639,7 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
         # -- meant to flag off_topic/opinion's short guardrail text as an InlineAlert -- also
         # caught this path's substantive, often markdown-table-heavy answers, showing them inside
         # an alert box instead of as a normal response. Confirmed live before this fix.
-        text = own_answer
+        text = for_reader(own_answer)
         if regions and countries_in(text) - allowed:
             text = region_fallback(_joined(regions))
         result["response_text"] = text
@@ -678,13 +679,16 @@ async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dic
     if tool_errors:
         payload_fields["tool_errors"] = tool_errors
     system_message = SystemMessage(content=COMPOSE_RESPONSE_SYSTEM_PROMPT)
-    payload = fit_payload(
-        payload_fields,
-        reserved=message_tokens(system_message) + schema_tokens(_ComposedResponse) + 8,
+    payload = for_model(
+        fit_payload(
+            payload_fields,
+            reserved=message_tokens(system_message) + schema_tokens(_ComposedResponse) + 8,
+        )
     )
     logger.info("compose_payload chars=%d", len(payload))
     try:
         text = (await structured.ainvoke([system_message, HumanMessage(content=payload)])).response_text
+        text = for_reader(text)
     except LengthFinishReasonError:
         logger.warning("compose_response_node: output limit reached; using the fixed text")
         text = SUMMARY_CUT_SHORT_TEXT if state.widgets else CUT_SHORT_TEXT

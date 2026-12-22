@@ -1421,3 +1421,5 @@ From the live tests of the change summary (root SPEC §5.39): of two runs of "Wh
 - the summary step shows the figures with a plain sentence; the opinion step uses its fixed reply; a general answer keeps its whole sentences.
 
 The classifier has no fallback: guessing a class could let an opinion question through, so that turn ends with the usual error message.
+
+**A name the local model cannot copy.** Qwen 4 writes "Taiwan" as "Taiwain" or "Taiw an", or ends the answer at "Taiw": seven of ten answers to "Which country fell most last year?" (2026-12-22). It does so with a bare prompt too, with or without structured output, and copies "TAIWAN" correctly. `spelling.py` gives the answer step that form and puts the name back in what the reader sees.

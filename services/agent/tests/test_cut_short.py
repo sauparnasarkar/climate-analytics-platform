@@ -162,3 +162,14 @@ async def test_an_unfinished_message_is_not_kept(ollama):
     _, llm = ollama(("half a th", CUT), ("half a th", CUT))
     got = await g.agent_node(_state(), llm=llm, mcp_tools=[])
     assert got["messages"] == [AIMessage(content=g.CUT_SHORT_TEXT, id=got["messages"][0].id)]
+
+
+async def test_taiwan_goes_to_the_model_in_capitals_and_comes_back_spelled_properly(ollama):
+    fake, llm = ollama((json.dumps({"response_text": "TAIWAN fell, Taiwain too, then Taiw an. Taiwan's share."}), STOP))
+    record = RECORD.model_copy(update={"result": CHANGES | {"top_decreases": [{"country": "Taiwan", "absolute_change": -12.3, "pct_change": -4.7}]}})
+    state = _state(record, query="Did Taiwan fall most?")
+    state = state.model_copy(update=await g.ui_selection_node(state, llm=llm))
+    got = (await g.compose_response_node(state, llm=llm))["response_text"]
+    assert got == "Taiwan fell, Taiwan too, then Taiwan. Taiwan's share."
+    sent = fake.requests[0]["messages"][-1]["content"]
+    assert "TAIWAN" in sent and "Taiwan" not in sent and state.widgets[0].props["top_decreases"][0]["country"] == "Taiwan"
