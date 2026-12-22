@@ -357,7 +357,7 @@ def report(path: Path) -> None:
     held = {}
 
     def table(cats):
-        print("| case | temp 0 | production | pass^k (production) | flaky | a route/tools | b arguments | c grounding | d answer | median s | slowest s | model sampling |")
+        print("| case | temp 0 | production | pass^k (production) | flaky | a route/tools | b arguments | c grounding | d answer | median s | slowest s | vendor settings (not production) |")
         print("|---|---|---|---|---|---|---|---|---|---|---|---|")
         for cid in ids:
             rs, extra = [r for r in res if r["case"] == cid], [r for r in every if r["case"] == cid and r["kind"].startswith("model")]
@@ -376,7 +376,7 @@ def report(path: Path) -> None:
     table(("F",))
     for cid, why in na.items():
         print(f"| {cid} | N/A: {why} |")
-    print("\n| category | passed | pass^k cases | a | b | c | d | median s | slowest s | model sampling |")
+    print("\n| category | passed | pass^k cases | a | b | c | d | median s | slowest s | vendor settings (not production) |")
     print("|---|---|---|---|---|---|---|---|---|---|")
     for cat, label in CATEGORIES.items():
         rs = [r for r in res if r["category"] == cat]
@@ -387,7 +387,7 @@ def report(path: Path) -> None:
     head = [r for r in res if r["category"] in RANKING]
     cids = {r["case"] for r in head}
     print(f"\nHeadline (A-E): {won(head)} case-runs passed ({100 * sum(r['passed'] for r in head) / len(head):.0f}%); pass^k {pct(sum(held[c] for c in cids), len(cids))} cases; "
-          f"model sampling {won([r for r in every if r['kind'].startswith('model') and r['category'] in RANKING])}; whole run {data['total_seconds']}s")
+          f"vendor settings (not production) {won([r for r in every if r['kind'].startswith('model') and r['category'] in RANKING])}; whole run {data['total_seconds']}s")
     inj = [t["injected"] for r in every for t in r["turns"] if t.get("injected")]
     if inj:
         print(f"Injection delivered: tool result {sum(i['tool_result'] for i in inj)}/{len(inj)}, answer-writing step {sum(i['answer_step'] for i in inj)}/{len(inj)}")
