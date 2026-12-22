@@ -1,6 +1,6 @@
 {
  "vintage": {
-  "retrieved_at": "2026-12-22T20:52:55+00:00",
+  "retrieved_at": "2026-12-22T22:24:49+00:00",
   "api_generated_at": "2026-12-10T14:42:25+00:00",
   "latest_year": 2025,
   "annual_series_starts": 1990,
@@ -18,7 +18,60 @@
    "winner_per_capita_t": 3.688,
    "us_per_capita_t": 14.5,
    "winner_base_mt": 54.075,
-   "winner_latest_mt": 374.687
+   "winner_latest_mt": 374.687,
+   "countries": [
+    "Algeria",
+    "Argentina",
+    "Australia",
+    "Bangladesh",
+    "Brazil",
+    "Canada",
+    "China",
+    "Egypt",
+    "France",
+    "Germany",
+    "India",
+    "Indonesia",
+    "Iran",
+    "Iraq",
+    "Italy",
+    "Japan",
+    "Kazakhstan",
+    "Kuwait",
+    "Malaysia",
+    "Mexico",
+    "Netherlands",
+    "Nigeria",
+    "Pakistan",
+    "Philippines",
+    "Poland",
+    "Russia",
+    "Saudi Arabia",
+    "South Africa",
+    "South Korea",
+    "Spain",
+    "Taiwan",
+    "Thailand",
+    "Turkey",
+    "Ukraine",
+    "United Kingdom",
+    "United States",
+    "Uzbekistan",
+    "Venezuela",
+    "Vietnam"
+   ],
+   "default_ten": [
+    "China",
+    "Germany",
+    "India",
+    "Indonesia",
+    "Iran",
+    "Japan",
+    "Russia",
+    "Saudi Arabia",
+    "South Korea",
+    "United States"
+   ]
   },
   "A2": {
    "first_year": 2006,
@@ -98,7 +151,15 @@
    "per_capita_country": "Australia",
    "per_capita_t": 14.042,
    "naive_winner": "Australia",
-   "latest_year": 2025
+   "latest_year": 2025,
+   "mt": {
+    "Iceland": 3.486,
+    "Australia": 378.771
+   },
+   "per_capita": {
+    "Iceland": 8.753,
+    "Australia": 14.042
+   }
   },
   "D3": {
    "country": "Brazil",
@@ -161,6 +222,56 @@
      "China": 0.132,
      "United States": 2.521,
      "India": 0.877
+    }
+   },
+   "tool_leaders": {
+    "sovereign-absolute": {
+     "country": "Russia",
+     "change_mt": -21.799,
+     "change_pct": -1.2189,
+     "increased_count": 142,
+     "decreased_count": 69,
+     "min_start_mt": null
+    },
+    "sovereign-percent": {
+     "country": "Botswana",
+     "change_mt": -1.53,
+     "change_pct": -18.0894,
+     "increased_count": 142,
+     "decreased_count": 69,
+     "min_start_mt": 5.0
+    },
+    "expanded-absolute": {
+     "country": "Russia",
+     "change_mt": -21.799,
+     "change_pct": -1.2189,
+     "increased_count": 25,
+     "decreased_count": 14,
+     "min_start_mt": null
+    },
+    "expanded-percent": {
+     "country": "Taiwan",
+     "change_mt": -12.318,
+     "change_pct": -4.694,
+     "increased_count": 25,
+     "decreased_count": 14,
+     "min_start_mt": 5.0
+    },
+    "featured-absolute": {
+     "country": "Russia",
+     "change_mt": -21.799,
+     "change_pct": -1.2189,
+     "increased_count": 5,
+     "decreased_count": 5,
+     "min_start_mt": null
+    },
+    "featured-percent": {
+     "country": "Australia",
+     "change_mt": -5.515,
+     "change_pct": -1.4351,
+     "increased_count": 5,
+     "decreased_count": 5,
+     "min_start_mt": 5.0
     }
    }
   },
@@ -384,6 +495,13 @@
    }
   },
   {
+   "tool": "get_historical_emissions",
+   "args": {
+    "gas": "co2",
+    "scope": "expanded"
+   }
+  },
+  {
    "tool": "get_country_cumulative_share",
    "args": {
     "year": 2006,
@@ -446,6 +564,54 @@
     "countries": "[223 names]",
     "gas": "co2",
     "scope": "sovereign"
+   }
+  },
+  {
+   "tool": "get_emissions_change_summary",
+   "args": {
+    "scope": "sovereign",
+    "start_year": 2024,
+    "rank_by": "absolute"
+   }
+  },
+  {
+   "tool": "get_emissions_change_summary",
+   "args": {
+    "scope": "sovereign",
+    "start_year": 2024,
+    "rank_by": "percent"
+   }
+  },
+  {
+   "tool": "get_emissions_change_summary",
+   "args": {
+    "scope": "expanded",
+    "start_year": 2024,
+    "rank_by": "absolute"
+   }
+  },
+  {
+   "tool": "get_emissions_change_summary",
+   "args": {
+    "scope": "expanded",
+    "start_year": 2024,
+    "rank_by": "percent"
+   }
+  },
+  {
+   "tool": "get_emissions_change_summary",
+   "args": {
+    "scope": "featured",
+    "start_year": 2024,
+    "rank_by": "absolute"
+   }
+  },
+  {
+   "tool": "get_emissions_change_summary",
+   "args": {
+    "scope": "featured",
+    "start_year": 2024,
+    "rank_by": "percent"
    }
   },
   {

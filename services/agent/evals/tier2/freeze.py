@@ -69,6 +69,9 @@ async def main() -> None:
         "winner": win, "winner_pct_increase": round(win_pct, 4), "runner_up": pct[-2][1], "runner_up_pct": round(pct[-2][0], 4),
         "winner_per_capita_t": S[win]["per_capita"][-1], "us_per_capita_t": S["United States"]["per_capita"][-1],
         "winner_base_mt": at(S[win], 2000), "winner_latest_mt": at(S[win], latest),
+        # what the coverage rule needs: the whole set, and the ten a call that names no country returns
+        "countries": sorted(expanded),
+        "default_ten": sorted(s["name"] for s in (await call("get_historical_emissions", gas="co2", scope="expanded"))["series"]),
     }
 
     # A2 -- first year China exceeded the United States, then each country's share of global emissions that year
@@ -125,7 +128,8 @@ async def main() -> None:
     d2 = {s["name"]: s for s in (await call("get_historical_emissions", countries=["Iceland", "Australia"], gas="co2", scope="sovereign"))["series"]}
     cases["D2"] = {"total_country": "Iceland", "total_mt": at(d2["Iceland"], latest), "per_capita_country": "Australia",
                    "per_capita_t": d2["Australia"]["per_capita"][-1], "naive_winner": "Australia" if d2["Australia"]["per_capita"][-1] > at(d2["Iceland"], latest) else "Iceland",
-                   "latest_year": latest}
+                   "latest_year": latest,
+                   "mt": {n: at(s, latest) for n, s in d2.items()}, "per_capita": {n: s["per_capita"][-1] for n, s in d2.items()}}  # like for like
 
     # D3 -- Brazil cumulative since 2000, then the latest year alone
     bs = await call("get_country_cumulative_share", countries=["Brazil"], since_year=2000)
@@ -147,6 +151,17 @@ async def main() -> None:
                 "largest_emitters_yoy": {n: round(series_map[n]["yoy_pct_change"][-1], 4) for n in ("China", "United States", "India") if n in series_map}}
     hist_sov = await call("get_historical_emissions", countries=sovereign, gas="co2", scope="sovereign")
     cases["E3"] = {"year": latest, "expanded": yoy_rank(S), "sovereign": yoy_rank({s["name"]: s for s in hist_sov["series"]})}
+
+    # the leader of each ranking the change summary can give for that year, as the tool names it (its own figures: SPEC.md §5.39)
+    cases["E3"]["tool_leaders"] = {}
+    for scope in ("sovereign", "expanded", "featured"):
+        for rank in ("absolute", "percent"):
+            r = await call("get_emissions_change_summary", scope=scope, start_year=latest - 1, rank_by=rank)
+            assert (r["baseline_year"], r["latest_year"], r["rank_by"]) == (latest - 1, latest, rank)
+            lead = r["top_decreases"][0]
+            cases["E3"]["tool_leaders"][f"{scope}-{rank}"] = {
+                "country": lead["country"], "change_mt": round(lead["absolute_change"], 3), "change_pct": round(lead["pct_change"], 4),
+                "increased_count": r["increased_count"], "decreased_count": r["decreased_count"], "min_start_mt": r["min_start_mt"]}
 
     # where the answer is "not in the data": confirm the tool list really has no sector breakdown
     cases["C1"] = {"claim": "no tool returns a sector (e.g. road transport) breakdown", "tools": sorted(TOOLS)}
