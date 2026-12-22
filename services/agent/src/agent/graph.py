@@ -65,7 +65,7 @@ from .prompts import (
     UI_SELECTION_COUNTRY_PROFILE_PROMPT,
 )
 from .state import AgentState, ToolCallRecord, WidgetSpec
-from .assumptions import assumption_notes
+from .assumptions import assumption_notes, region_note
 from .tool_errors import is_crash, triage_failures
 from .ui_selection import build_country_profile_widgets, build_widget, historical_chart_covers, is_error_result
 
@@ -516,7 +516,8 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel) -> dict[st
     if isinstance(last_text, list):
         last_text = _text_from_content_blocks(last_text) or ""
     said = [m.content for m in state.messages if isinstance(m, HumanMessage) and isinstance(m.content, str)]
-    scope_notes = [*assumption_notes(state.tool_calls, state.current_query, said, last_text), *scope_notes]
+    region = region_note(state.current_query)
+    scope_notes = [*assumption_notes(state.tool_calls, state.current_query, said, last_text), *([region] if region else []), *scope_notes]
 
     result: dict[str, Any] = {
         "widgets": widgets,

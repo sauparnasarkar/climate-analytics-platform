@@ -128,7 +128,8 @@ def _choose_series(rows: list[dict], query: str) -> tuple[list[dict], str | None
     if len(rows) <= MAX_SUMMARY_SERIES:
         return rows, None
     falls, rises = bool(_FALL.search(query)), bool(_RISE.search(query))
-    year_on_year = _asks_year_on_year(query, max(x["last_year"] for x in rows))
+    # Methane and nitrous oxide have no year-on-year figures: never claim to have ranked by them.
+    year_on_year = _asks_year_on_year(query, max(x["last_year"] for x in rows)) and any(x.get("last_yoy_pct") is not None for x in rows)
     if year_on_year or falls or rises or _CHANGE.search(query) or _start_year(query):
         key = "last_yoy_pct" if year_on_year else "change_pct"
         # A question that names one direction gets that end of the list; "changed", or both directions, gets the largest changes either way.

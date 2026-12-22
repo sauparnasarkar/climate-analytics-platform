@@ -39,6 +39,10 @@ def _asked(*names, tool=HIST):
     return ToolCallRecord(tool_name=tool, args={"countries": list(names)}, result={"series": [{"name": n} for n in names]}, progress_label="Fetching emissions")
 
 
+def _failed_for(text, *names):
+    return ToolCallRecord(tool_name=HIST, args={"countries": list(names)}, result={"error": text}, progress_label="Fetching emissions")
+
+
 OK = _rec({"gas": "co2", "series": []})
 LISTED = _rec({"featured": []}, "list_countries")
 
@@ -56,6 +60,10 @@ LISTED = _rec({"featured": []}, "list_countries")
         ([_failed(KOREA), _asked("South Korea")], [], 0),
         ([_failed(KOREA), _asked("South Korea", tool="get_country_profile")], [], 0),
         ([_failed(CONGO), _asked("Congo-Brazzaville")], [], 0),
+        ([_failed_for(KOREA, "Korea", "Japan"), _asked("South Korea", tool="get_country_profile")], [], 1),  # Japan is still missing
+        ([_failed_for(KOREA, "Korea", "Japan"), _asked("South Korea", "Japan")], [], 0),
+        ([_failed_for(KOREA, "Korea", "Japan"), _asked("South Korea"), _asked("Japan")], [], 0),
+        ([_failed_for(KOREA, "Korea", "UK"), _asked("South Korea", "United Kingdom")], [], 0),
         ([_failed(CHNIA)], ["'Chnia' is not among the countries in this dataset. Closest name in the dataset: China."], 0),
         ([_failed(PREFIX)], [], 1),
         ([_failed(PREFIX), OK], [], 1),  # a crash: the later call may have asked for something else

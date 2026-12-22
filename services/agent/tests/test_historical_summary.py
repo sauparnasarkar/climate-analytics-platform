@@ -91,3 +91,11 @@ def test_a_neutral_change_question_keeps_the_largest_fall():
 def test_several_countries_are_labelled_as_the_ones_looked_up():
     assert "not all the data has" in _historical_summary({"gas": "co2", "series": _many()["series"][:5]})["countries_note"]
     assert "countries_note" not in _one(values=[1, 2, 3, 4])
+
+
+def test_no_year_on_year_ranking_is_claimed_for_a_gas_without_the_figures():
+    data = _many() | {"gas": "methane"}
+    for s in data["series"]:
+        s.pop("yoy_pct_change", None)
+    s = _historical_summary(data, "Which country's methane fell the most last year?")
+    assert s["series_note"] == "12 of 39 countries, chosen by percentage change since 1990, largest falls first."

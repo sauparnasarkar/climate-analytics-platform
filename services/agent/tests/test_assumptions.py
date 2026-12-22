@@ -1,9 +1,12 @@
 """A name that could mean several countries is never answered for one of them silently (SPEC.md §15.18)."""
 
+import ast
+from pathlib import Path
+
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
-from agent.assumptions import assumption_notes
+from agent.assumptions import assumption_notes, region_note
 from agent.graph import ui_selection_node
 from agent.state import AgentState
 
@@ -20,6 +23,13 @@ CONGO_ROC = "“Congo” could mean the Republic of the Congo or the Democratic 
         ("korean emissions", [_asked("South Korea")], [SOUTH]),
         ("How have Korea's emissions changed?", [_failed(KOREA), _asked("South Korea")], [SOUTH]),
         ("How have South Korea's emissions changed?", [_asked("South Korea")], []),
+        ("How have South Korea's emissions changed?", [_failed(KOREA), _asked("South Korea")], []),
+        ("North Korea's emissions", [_asked("North Korea")], []),
+        ("Compare North and South Korea", [_asked("North Korea", "South Korea")], []),
+        ("Compare North and South Korea", [_asked("South Korea")], []),
+        ("South Korean emissions", [_asked("South Korea")], []),
+        ("North-Korean emissions", [_asked("North Korea")], []),
+        ("What are Korean emissions per person?", [_asked("North Korea")], [SOUTH.replace("assumes South", "assumes North")]),
         ("Compare Korea and Japan", [_asked("Japan", "South Korea")], [SOUTH]),
         ("Compare Korea with North Korea", [_asked("South Korea", "North Korea")], []),
         ("What about the Republic of Korea?", [_asked("South Korea")], []),
@@ -53,3 +63,39 @@ async def test_it_reaches_the_reader_with_and_without_a_tool_call():
     for text, notes in (("South Korea emitted 580.6 Mt.", [SOUTH]), ("Do you mean North Korea or South Korea?", [])):
         reused = AgentState(current_query="Korea's emissions?", messages=[HumanMessage("Korea's emissions?"), AIMessage(text)])
         assert (await ui_selection_node(reused, llm=None))["scope_notes"] == notes
+
+
+@pytest.mark.parametrize(
+    "query, named",
+    [
+        ("How have Africa's emissions changed since 1990?", "Africa"),
+        ("Which African countries emit most?", "Africa"),
+        ("Compare South Africa and North  Africa", "North Africa"),
+        ("Compare Europe and Asia", "Europe or Asia"),
+        ("What are the EU's emissions?", "the European Union"),
+        ("Eastern European emissions", "Eastern Europe"),
+        ("emissions in the middle east", "the Middle East"),
+        ("G20 emissions", "the G20"),
+        ("How have South Africa's emissions changed?", None),
+        ("South African emissions", None),
+        ("Central African Republic", None),
+        ("What are the world's emissions?", None),
+        ("How have American emissions changed?", None),
+        ("Germany's emissions", None),
+    ],
+)
+def test_a_region_gets_the_fixed_sentence(query, named):
+    assert region_note(query) == (named and f"The dataset has no regional total for {named}: it has figures for individual countries only.")
+
+
+def test_every_region_the_server_refuses_is_recognised():
+    src = (Path(__file__).resolve().parents[2] / "mcp-server/src/mcp_server/resolution.py").read_text()
+    regions = next(ast.literal_eval(n.value) for n in ast.parse(src).body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) == "REGIONS")
+    assert len(regions) > 15
+    assert [r for r in sorted(regions) if region_note(r) is None] == ["the world", "world"]
+
+
+async def test_the_region_sentence_reaches_the_reader_whatever_was_called():
+    for calls in ([_asked("Nigeria", "Egypt")], [_failed(KOREA)], []):
+        state = AgentState(current_query="Africa's emissions?", messages=[HumanMessage("Africa's emissions?"), AIMessage("text")], tool_calls=calls)
+        assert region_note("Africa") in (await ui_selection_node(state, llm=None))["scope_notes"]

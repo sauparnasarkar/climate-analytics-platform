@@ -1381,4 +1381,6 @@ From the live checks of §15.17: "Korea" was answered for South Korea without sa
 
 A turn that calls no tool is judged by the countries its answer names.
 
-**Coverage.** An answer never says how many countries the data covers unless a tool gave the count (`n_ranked`, `countries_with_data`). The rule is in both prompts, and a historical summary with several countries carries `countries_note`, saying they are the ones looked up. For a region, the answer says there is no total for it and that the figures are for the countries looked up.
+**Coverage.** An answer never says how many countries the data covers unless a tool gave the count (`n_ranked`, `countries_with_data`). The rule is in both prompts, and a historical summary with several countries carries `countries_note`, saying they are the ones looked up. 
+
+**Regions.** When the question names a region or bloc ("Africa", "European", "the G20"), code adds a fixed sentence to `scope_notes`: "The dataset has no regional total for Africa: it has figures for individual countries only." "South Africa" and "Central African Republic" are countries, and the world is not a region here, because the tools do give its total. The compose prompt adds only that the figures shown are for the countries looked up.

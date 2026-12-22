@@ -1,4 +1,4 @@
-"""Country names that could mean more than one country -- SPEC.md §15.18.
+"""Country names that could mean more than one country, and regions -- SPEC.md §15.18.
 
 `services/mcp-server` refuses such a name, but a model often picks one before calling anything ("Korea" is sent as "South Korea"), so the server
 never sees it. These compare what the user wrote with what was looked up; the statement is fixed text, so no model can leave it out.
@@ -15,7 +15,7 @@ from .ui_selection import is_error_result
 _AMBIGUOUS = [
     (
         "Korea",
-        re.compile(r"(?<!north )(?<!south )(?<!n\. )(?<!s\. )(?<!republic of )\bkorean?\b(?!,? (?:north|south|republic|rep\b|dem))", re.I),
+        re.compile(r"(?<!north[ -])(?<!south[ -])(?<!n\. )(?<!s\. )(?<!republic of )\bkorean?\b(?!,? (?:north|south|republic|rep\b|dem))", re.I),
         {"North Korea": "North Korea", "South Korea": "South Korea"},
     ),
     (
@@ -24,13 +24,41 @@ _AMBIGUOUS = [
         {"Congo": "the Republic of the Congo", "Democratic Republic of Congo": "the Democratic Republic of Congo"},
     ),
 ]
-# Full names a user or model may write for a dataset name that is itself ambiguous.
+# Other names a model may switch between when it retries a call.
 _SAME_COUNTRY = {
     "republic of the congo": "congo", "the republic of the congo": "congo", "republic of congo": "congo", "congo-brazzaville": "congo",
     "democratic republic of the congo": "democratic republic of congo", "the democratic republic of congo": "democratic republic of congo",
+    "usa": "united states", "us": "united states", "uk": "united kingdom",
     "drc": "democratic republic of congo", "dr congo": "democratic republic of congo",
 }
 _CHOICES = re.compile(r"'(.+?)' could mean more than one country in this dataset\. Ask for the one intended by its full name: (.+)\.$")
+
+
+# Regions and blocs a visitor may name, with their adjectives -> the name to show. Longest first, so "North Africa" is not read as "Africa". The
+# first alternative is the countries whose names contain one. The world is not here: the tools do give a world total.
+_COUNTRY_NAMED_LIKE_A_REGION = r"south[ -]africa(?:ns?)?|central african republic"
+_REGIONS = {
+    r"sub-?\s?saharan africa": "Sub-Saharan Africa", r"north(?:ern)? africa": "North Africa", r"west(?:ern)? africa": "West Africa", r"east(?:ern)? africa": "East Africa",
+    r"central africa": "Central Africa", r"southern africa": "Southern Africa", r"african?s?": "Africa",
+    r"south-?\s?east(?:ern)? asian?": "Southeast Asia", r"south(?:ern)? asian?": "South Asia", r"central asian?": "Central Asia", r"east(?:ern)? asian?": "East Asia", r"asian?s?": "Asia",
+    r"european union|e\.u\.|eu": "the European Union", r"(?:western|eastern|northern|southern|central) europe(?:an)?": None, r"europe(?:an)?s?": "Europe",
+    r"north american?": "North America", r"south american?": "South America", r"latin american?": "Latin America", r"central american?": "Central America",
+    r"(?:the )?middle east(?:ern)?": "the Middle East", r"(?:the )?caribbean": "the Caribbean", r"scandinavian?": "Scandinavia", r"oceania": "Oceania",
+    r"g-?7": "the G7", r"g-?20": "the G20", r"brics": "BRICS", r"oecd": "the OECD", r"asean": "ASEAN",
+}
+_REGION = re.compile(rf"\b(?:(?P<country>{_COUNTRY_NAMED_LIKE_A_REGION})|{'|'.join(f'(?P<r{i}>{p})' for i, p in enumerate(_REGIONS))})(?!\w)", re.I)
+
+
+def region_note(query: str) -> str | None:
+    """The fixed sentence for a question that names a region: no tool has a total for one."""
+    names: list[str] = []
+    for m in _REGION.finditer(" ".join(query.split())):
+        if m.lastgroup == "country":
+            continue
+        name = list(_REGIONS.values())[int(m.lastgroup[1:])] or m.group().title().replace("European", "Europe")
+        if name not in names:
+            names.append(name)
+    return f"The dataset has no regional total for {_join(names, 'or')}: it has figures for individual countries only." if names else None
 
 
 def country_key(name: str) -> str:
@@ -38,17 +66,22 @@ def country_key(name: str) -> str:
     return _SAME_COUNTRY.get(key, key)
 
 
+def asked_countries(record: ToolCallRecord) -> list[str]:
+    values = [record.args.get(k) for k in ("country", "countries")]
+    return [n for v in values for n in ([v] if isinstance(v, str) else v or []) if isinstance(n, str)]
+
+
 def named_countries(record: ToolCallRecord) -> set[str]:
     """Keys of the countries a successful call asked for by name, as sent and as the server resolved them. Empty for a scope or ranking call: it
     returns many countries, which says nothing about which one was meant."""
     if is_error_result(record.result):
         return set()
-    asked = [v for k in ("country", "countries") for v in ([record.args[k]] if isinstance(record.args.get(k), str) else record.args.get(k) or [])]
+    asked = asked_countries(record)
     if not asked:
         return set()
     r = record.result if isinstance(record.result, dict) else {}
     got = [s.get("name") for s in r.get("series") or [] if isinstance(s, dict)] + [r.get("country")]
-    return {country_key(n) for n in [*asked, *got] if isinstance(n, str)}
+    return {country_key(n) for n in [*asked, *got] if n}
 
 
 def _join(names: list[str], word: str) -> str:
@@ -62,6 +95,7 @@ def _note(written: str, choices: list[str], used: list[str]) -> str:
 def assumption_notes(records: list[ToolCallRecord], query: str, said_before: list[str], answer: str = "") -> list[str]:
     """One statement per ambiguous name for which some, but not all, of the countries it could mean were used. `said_before`: the user's
     messages, where a full name settles what the short one means. `answer`: the text of a turn that called no tool."""
+    query = " ".join(query.split())
     used = set().union(*(named_countries(r) for r in records)) if records else set()
     notes: dict[str, str] = {}
     for written, bare, choices in _AMBIGUOUS:

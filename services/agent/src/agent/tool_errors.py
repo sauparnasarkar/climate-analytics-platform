@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from .assumptions import country_key, named_countries
+from .assumptions import asked_countries, country_key, named_countries
 from .state import ToolCallRecord
 from .ui_selection import is_error_result
 
@@ -67,7 +67,12 @@ def triage_failures(tool_calls: list[ToolCallRecord]) -> tuple[list[str], list[T
             continue
         later_calls = [later for later in tool_calls[i + 1 :] if not is_error_result(later.result)]
         if _NOT_IN_DATASET in reason or _AMBIGUOUS in reason:
-            put_right = any(named_countries(later) & _suggested(reason) for later in later_calls)
+            found = set().union(*(named_countries(later) for later in later_calls))
+            put_right = bool(found & _suggested(reason))
+            refused = country_key(reason.split("'")[1])
+            if put_right and {country_key(n) for n in asked_countries(record)} - {refused} - found:
+                unexplained.append(record)  # "Korea and Japan", retried with South Korea alone: Japan is still missing
+                continue
         else:
             put_right = any(later.tool_name == record.tool_name for later in later_calls)
         if put_right:

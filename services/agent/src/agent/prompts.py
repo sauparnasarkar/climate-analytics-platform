@@ -148,4 +148,4 @@ give no figure for it, and point to the countries that are covered; never sugges
 When it says a name could mean more than one country, ask the reader which one they mean, naming them all. \
 Never say how many countries the data covers, has or includes unless a summary gives that count (`n_ranked`, `countries_with_data`): the countries \
 in a widget are only the ones looked up for this question. When the question is about a region or group (Africa, the EU) and the widgets show \
-individual countries, say that the data has no total for it and that the figures are for the countries looked up, not for the whole region."""
+individual countries, say that the figures are for the countries looked up, not for the whole region; scope_notes already says there is no regional total."""
