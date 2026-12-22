@@ -1,5 +1,7 @@
 import json
+from pathlib import Path
 
+import pandas as pd
 import pytest
 
 
@@ -318,3 +320,58 @@ def test_an_absurd_number_of_values_is_refused_before_any_lookup(client):
     resp = client.get("/api/historical/timeseries", params={"countries": [f"Country {i}" for i in range(400)]})
     assert resp.status_code == 422 and "at most" in resp.json()["detail"]
     assert client.get("/api/historical/decade-composition", params={"countries": ["China"] * 400}).status_code == 422
+
+
+def test_change_summary_default_output_is_what_it_was_before_the_start_year(data_dir):
+    """change_summary_default.json was saved from the endpoint before `start_year` and `rank_by` existed."""
+    before = json.loads(Path(__file__).with_name("change_summary_default.json").read_text())
+    now = _change_summary_client(data_dir).get("/api/historical/change-summary").json()
+    assert {k: v for k, v in now.items() if k in before and not k.startswith("top_")} == {k: v for k, v in before.items() if not k.startswith("top_")}
+    for rows in ("top_increases", "top_decreases"):
+        assert [{k: v for k, v in r.items() if k != "co2_start"} for r in now[rows]] == before[rows]
+        assert all(r["co2_start"] == r["co2_1990"] for r in now[rows])
+    assert set(now) - set(before) == {"rank_by", "min_start_mt", "countries_ranked"}
+    assert (now["rank_by"], now["min_start_mt"], now["countries_ranked"]) == ("absolute", None, 6)
+
+
+def _start_year_client(data_dir):
+    from fastapi.testclient import TestClient
+
+    from api.main import app
+
+    from .conftest import owid_raw_change_summary_df
+
+    # 1990, 2023, 2024 (Mt)
+    spec = {"Bigland": (100, 200, 190), "Midland": (4, 5, 4), "Smallland": (1, 4.99, 1), "Newland": (0, 0, 9), "Growland": (50, 10, 12), "Late": (None, 20, 21)}
+    base = owid_raw_change_summary_df()
+    rows = [
+        {**base.iloc[0].to_dict(), "country": name, "iso_code": name[:3].upper(), "year": year, "co2": v}
+        for name, vals in spec.items() for year, v in zip((1990, 2023, 2024), vals) if v is not None
+    ]
+    pd.DataFrame(rows, columns=base.columns).to_csv(data_dir / "owid-co2-data.csv", index=False)
+    return TestClient(app)
+
+
+def test_change_summary_from_the_year_before_the_latest(data_dir):
+    body = _start_year_client(data_dir).get("/api/historical/change-summary", params={"start_year": 2023}).json()
+    assert (body["baseline_year"], body["latest_year"], body["countries_with_data"]) == (2023, 2024, 6)
+    assert (body["increased_count"], body["decreased_count"]) == (3, 3)
+    assert [r["country"] for r in body["top_decreases"]] == ["Bigland", "Smallland", "Midland"]
+    assert body["top_decreases"][0]["co2_start"] == 200 and body["top_decreases"][0]["co2_1990"] is None
+
+
+def test_change_summary_percent_ranking_has_a_minimum_in_the_start_year_and_the_counts_do_not(data_dir):
+    client = _start_year_client(data_dir)
+    body = client.get("/api/historical/change-summary", params={"start_year": 2023, "rank_by": "percent"}).json()
+    # Smallland fell 80% from 4.99 Mt, just under the minimum; Midland, at exactly 5 Mt, is ranked. Newland started at zero.
+    assert [r["country"] for r in body["top_decreases"]] == ["Midland", "Bigland"]
+    assert [r["country"] for r in body["top_increases"]] == ["Growland", "Late"]
+    assert (body["rank_by"], body["min_start_mt"], body["countries_ranked"]) == ("percent", 5.0, 4)
+    assert (body["countries_with_data"], body["increased_count"], body["decreased_count"]) == (6, 3, 3)
+
+
+@pytest.mark.parametrize("year", [1989, 2024, 2030])
+def test_change_summary_start_year_out_of_range_names_the_range(data_dir, year):
+    resp = _start_year_client(data_dir).get("/api/historical/change-summary", params={"start_year": year})
+    assert resp.status_code == 422
+    assert "from 1990 to 2023" in resp.json()["detail"] and "start_year=2023" in resp.json()["detail"]

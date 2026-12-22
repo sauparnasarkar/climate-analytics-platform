@@ -297,13 +297,15 @@ function ModelComparisonWidget({ widget }: WidgetProps) {
 interface MoverRow {
   country: string;
   co2_1990: number | null;
+  co2_start?: number | null;
   co2_latest: number | null;
   absolute_change: number | null;
   pct_change: number | null;
 }
 
 function EmissionsChangeSummaryWidget({ widget }: WidgetProps) {
-  const props = widget.props as { top_increases?: MoverRow[]; top_decreases?: MoverRow[] };
+  const props = widget.props as { baseline_year?: number; top_increases?: MoverRow[]; top_decreases?: MoverRow[] };
+  const startYear = props.baseline_year ?? 1990;
   // One combined table -- widget.title already carries the real increased/decreased counts
   // (ui_selection.py builds it from the tool's result, not args, specifically so
   // compose_response_node sees a real number), so this table's job is just to show the
@@ -315,7 +317,7 @@ function EmissionsChangeSummaryWidget({ widget }: WidgetProps) {
   const columns: DataTableColumn<Record<string, unknown>>[] = [
     { key: 'country', header: 'Country', valuesFilter: true },
     { key: 'direction', header: 'Direction', valuesFilter: true },
-    { key: 'co2_1990', header: '1990 (Mt)' },
+    { key: startYear === 1990 ? 'co2_1990' : 'co2_start', header: `${startYear} (Mt)` },
     { key: 'co2_latest', header: 'Latest (Mt)' },
     { key: 'absolute_change', header: 'Change (Mt)' },
     { key: 'pct_change', header: '% Change', decimals: PERCENT_DECIMALS },

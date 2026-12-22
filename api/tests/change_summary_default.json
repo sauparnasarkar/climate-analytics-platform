@@ -1,0 +1,49 @@
+{
+ "scope": "sovereign",
+ "baseline_year": 1990,
+ "latest_year": 2024,
+ "country_pool_size": 7,
+ "countries_with_data": 6,
+ "increased_count": 3,
+ "decreased_count": 2,
+ "unchanged_count": 1,
+ "top_increases": [
+  {
+   "country": "China",
+   "co2_1990": 2400.0,
+   "co2_latest": 12000.0,
+   "absolute_change": 9600.0,
+   "pct_change": 400.0
+  },
+  {
+   "country": "India",
+   "co2_1990": 500.0,
+   "co2_latest": 2800.0,
+   "absolute_change": 2300.0,
+   "pct_change": 459.99999999999994
+  },
+  {
+   "country": "Zeroland",
+   "co2_1990": 0.0,
+   "co2_latest": 50.0,
+   "absolute_change": 50.0,
+   "pct_change": null
+  }
+ ],
+ "top_decreases": [
+  {
+   "country": "Ukraine",
+   "co2_1990": 700.0,
+   "co2_latest": 140.0,
+   "absolute_change": -560.0,
+   "pct_change": -80.0
+  },
+  {
+   "country": "United Kingdom",
+   "co2_1990": 600.0,
+   "co2_latest": 300.0,
+   "absolute_change": -300.0,
+   "pct_change": -50.0
+  }
+ ]
+}

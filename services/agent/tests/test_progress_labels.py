@@ -32,6 +32,7 @@ def test_progress_label_emissions_change_summary_interpolates_scope():
     assert progress_label("get_emissions_change_summary", {}) == (
         "Counting emissions changes since 1990 (sovereign)"
     )
+    assert progress_label("get_emissions_change_summary", {"start_year": 2024}) == "Counting emissions changes since 2024 (sovereign)"
 
 
 def test_progress_label_truncates_long_country_lists():

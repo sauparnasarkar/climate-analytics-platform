@@ -38,7 +38,7 @@ _BUILDERS: dict[str, Callable[[dict], str]] = {
     "get_scenario_cumulative_impact": lambda args: f"Fetching cumulative scenario impact (sorted by {args.get('sort_by', 'BAU')})",
     "compare_scenarios_across_countries": lambda args: f"Comparing scenarios across {join_countries(args.get('countries'))}",
     "get_methodology_notes": lambda args: "Fetching methodology notes",
-    "get_emissions_change_summary": lambda args: f"Counting emissions changes since 1990 ({args.get('scope', 'sovereign')})",
+    "get_emissions_change_summary": lambda args: f"Counting emissions changes since {args.get('start_year') or 1990} ({args.get('scope', 'sovereign')})",
     # Area 2 climate-context tools. Plain-language, never the tool name.
     "get_co2_concentration": lambda args: "Fetching atmospheric CO₂ concentration",
     "get_temperature_anomaly": lambda args: "Fetching the global temperature anomaly",

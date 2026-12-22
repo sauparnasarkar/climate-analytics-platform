@@ -22,7 +22,7 @@ from .cache import cache_key
 from .progress_labels import join_countries
 from .source_lines import source_line
 from .state import ToolCallRecord, WidgetSpec
-from .summaries import widget_summary
+from .summaries import percent_ranking_scope, widget_summary
 
 # Tool -> (intent, chart_kind) for every tool with a single, unambiguous mapping (SPEC.md §3
 # table). get_top_emitters and get_country_profile are handled separately below/in graph.py.
@@ -370,6 +370,8 @@ def _build_widget(record: ToolCallRecord, current_query: str) -> WidgetSpec | No
             f"of {r.get('countries_with_data', '?')} countries ({r.get('scope', '')}) -- "
             f"table shows the {n_shown} biggest movers"
         )
+        if r.get("rank_by") == "percent":
+            title += f" by percentage, among {percent_ranking_scope(r)}"
         return WidgetSpec(intent="grid", title=title, source_tool_call=source, props=r)
 
     intent, chart_kind = _TOOL_INTENT.get(record.tool_name, ("text", None))
