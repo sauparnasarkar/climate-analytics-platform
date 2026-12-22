@@ -119,6 +119,33 @@ def test_every_region_has_members_and_every_member_is_a_country_in_the_data():
     assert len(MEMBERS["Africa"]) == 57 and len(MEMBERS["the European Union"]) == 27 and len(MEMBERS["the G20"]) == 19 and len(MEMBERS["the OECD"]) == 38
 
 
+@pytest.mark.parametrize("country, inside, outside", [
+    ("Egypt", ["Africa", "North Africa", "the Middle East", "Asia", "BRICS"], ["Sub-Saharan Africa", "Europe", "the G20"]),
+    ("Russia", ["Europe", "Eastern Europe", "Asia", "BRICS", "the G20"], ["the European Union", "Central Europe", "Central Asia", "the G7", "the OECD"]),
+    ("Turkey", ["Europe", "Asia", "the Middle East", "the G20", "the OECD"], ["the European Union", "Africa", "BRICS"]),
+    ("Cyprus", ["Europe", "Asia", "the European Union"], ["Africa"]), ("Georgia", ["Europe", "Asia"], ["the Middle East", "the European Union"]),
+    ("Sudan", ["Africa", "North Africa", "Sub-Saharan Africa"], ["the Middle East"]), ("Iran", ["Asia", "South Asia", "the Middle East", "BRICS"], ["Europe"]),
+    ("Taiwan", ["Asia", "East Asia"], ["Southeast Asia", "the G20"]), ("United Kingdom", ["Europe", "the G7"], ["the European Union"]),
+    ("Mexico", ["North America", "Latin America", "the OECD"], ["South America"]), ("Greenland", ["North America"], ["Europe", "Scandinavia"]),
+])
+def test_borderline_members(country, inside, outside):
+    assert [r for r in inside if country not in MEMBERS[r]] == [] and [r for r in outside if country in MEMBERS[r]] == []
+
+
+async def test_borderline_members_in_an_answer():
+    ranking = _changes(["Turkey", "Egypt", "China"], ["Russia", "Germany"])
+    for query, shown in (("Which European country changed most?", {"Turkey", "Russia", "Germany"}), ("Which African country changed most?", {"Egypt"}),
+                         ("Which Middle Eastern country changed most?", {"Turkey", "Egypt"}), ("Which EU country changed most?", {"Germany"})):
+        state = await _answer(query, [ranking], _ComposedResponse(response_text="See the table."))
+        assert countries_in(json.dumps([w.model_dump() for w in state.widgets])) == shown, query
+
+
+def test_the_text_a_replaced_answer_gets():
+    assert region_fallback("Africa") == (
+        "There is no single figure for Africa here, only figures for individual countries. Tell me which countries in Africa you are interested in, and I can show theirs."
+    )
+
+
 @pytest.mark.parametrize("text, found", [
     ("Tell us about Niger", {"Niger"}), ("Nigeria", {"Nigeria"}), ("the US and the UK", {"United States", "United Kingdom"}), ("Côte d’Ivoire", {"Cote d'Ivoire"}),
     ("Guinea-Bissau", {"Guinea-Bissau"}), ("the Democratic Republic of the Congo", {"Democratic Republic of Congo"}), ("South Africa's", {"South Africa"}), ("Southern Africa", set()),

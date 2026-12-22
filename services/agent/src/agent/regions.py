@@ -1,8 +1,12 @@
 """Which countries belong to a region a visitor names, and keeping an answer about one inside it -- SPEC.md §15.18.
 
 No tool knows regions, so a model asked about Africa tends to call a world ranking and list China and India. Here a result is cut to the region's
-countries before anything is built from it, and an answer that still names a country outside is replaced. Subregions follow the UN's geographic scheme
-(M49) with the dataset's own names; blocs are their member countries. Where usage differs (Turkey, Egypt, the Caucasus) both readings are allowed.
+countries before anything is built from it, and an answer that still names a country outside is replaced.
+
+Subregions are the UN Statistics Division's (M49), under the dataset's own names; checked on 2026-12-22 against the published table for every country in the
+dataset. The UN places neither Taiwan nor Antarctica: here Taiwan is in East Asia and Antarctica in no region. Blocs are their member countries at
+that date and have to be kept up by hand. "The Middle East", "Central Europe" and "Scandinavia" have no official list, so those are this file's own
+choice. Where usage differs (Egypt, Russia, Turkey, Cyprus, the Caucasus) a country is in both regions: the point is to keep out what is plainly outside.
 """
 
 from __future__ import annotations
@@ -53,7 +57,7 @@ MEMBERS: dict[str, frozenset[str]] = {
     "Africa": _AFRICA,
     "Asia": _of("Central Asia", "East Asia", "Southeast Asia", "South Asia", "Western Asia", extra="Russia, Egypt"),
     "Europe": _EUROPE,
-    "Central Europe": _of("Western Europe", "Eastern Europe", extra="Slovenia, Croatia, Lithuania, Latvia, Estonia"),
+    "Central Europe": frozenset("Austria, Croatia, Czechia, Germany, Hungary, Liechtenstein, Poland, Slovakia, Slovenia, Switzerland".split(", ")),
     "North America": _of("North America", "Central America", "the Caribbean"),
     "Latin America": _of("Central America", "the Caribbean", "South America"),
     "the European Union": frozenset(_EU.split(", ")),
@@ -61,7 +65,7 @@ MEMBERS: dict[str, frozenset[str]] = {
     "Scandinavia": frozenset({"Denmark", "Finland", "Iceland", "Norway", "Sweden", "Faroe Islands"}),
     "the G7": frozenset(_G7.split(", ")),
     "the G20": frozenset(f"{_G7}, Argentina, Australia, Brazil, China, India, Indonesia, Mexico, Russia, Saudi Arabia, South Africa, South Korea, Turkey".split(", ")),
-    "BRICS": frozenset("Brazil, Russia, India, China, South Africa, Egypt, Ethiopia, Indonesia, Iran, United Arab Emirates".split(", ")),
+    "BRICS": frozenset("Brazil, Russia, India, China, South Africa, Egypt, Ethiopia, Indonesia, Iran, Saudi Arabia, United Arab Emirates".split(", ")),
     "the OECD": frozenset(
         f"{_G7}, Australia, Austria, Belgium, Chile, Colombia, Costa Rica, Czechia, Denmark, Estonia, Finland, Greece, Hungary, Iceland, Ireland, Israel, Latvia, Lithuania, Luxembourg, Mexico, "
         "Netherlands, New Zealand, Norway, Poland, Portugal, Slovakia, Slovenia, South Korea, Spain, Sweden, Switzerland, Turkey".split(", ")
