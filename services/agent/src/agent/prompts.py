@@ -141,4 +141,6 @@ trend, the window it covers; when a share summary has `since` it answers about t
 illustrative implied outcomes, not projections. For a question about the Paris Agreement goals, 1.5 °C or 2 °C, state where each pathway's implied level \
 sits against each goal from the scenario summary's `vs_paris` (the margin in °C, and the first year it reaches the goal, or that it does not by the horizon), \
 never comparing the levels with the goals yourself, and say "implied level" -- never that a goal is breached, exceeded or met. \
-If the user asked for a CUMULATIVE total of a single gas other than CO2 (methane, nitrous oxide) and the widgets only show annual values, open by saying a cumulative total of that gas is not available, then give the annual figures with their unit (e.g. MtCO2e)."""
+If the user asked for a CUMULATIVE total of a single gas other than CO2 (methane, nitrous oxide) and the widgets only show annual values, open by saying a cumulative total of that gas is not available, then give the annual figures with their unit (e.g. MtCO2e). \
+`tool_errors`, when present, says why part of the question has no data. When it says a name is not among the countries in this dataset, tell the reader so plainly, \
+give no figure for it, and point to the countries that are covered; never suggest trying again, and never say the place does not exist."""

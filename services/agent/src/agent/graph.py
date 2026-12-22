@@ -65,6 +65,7 @@ from .prompts import (
     UI_SELECTION_COUNTRY_PROFILE_PROMPT,
 )
 from .state import AgentState, ToolCallRecord, WidgetSpec
+from .tool_errors import is_crash, triage_failures
 from .ui_selection import build_country_profile_widgets, build_widget, historical_chart_covers, is_error_result
 
 logger = logging.getLogger(__name__)
@@ -449,12 +450,14 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel) -> dict[st
                 widgets.append(widget)
 
     scope_notes = state.scope_notes
-    failed_records = [record for record in state.tool_calls if is_error_result(record.result)]
+    # Only failures with no reason to give: the rest reach compose_response_node as `tool_errors` (SPEC.md §15.17), and a note saying the
+    # service failed, or that data couldn't be retrieved, would contradict "Kosovo is not in this dataset".
+    _, failed_records = triage_failures(state.tool_calls)
     # Distinguishes "every tool call this turn failed" (a real backend/network problem) from
     # "tools succeeded but nothing matched a widget" -- without this, compose_response_node sees
     # an empty widgets list either way and invents a generic "try rephrasing" apology even when
     # the actual cause was a transient failure, not an ambiguous query.
-    if state.tool_calls and len(failed_records) == len(state.tool_calls):
+    if state.tool_calls and len(failed_records) == len(state.tool_calls) and all(is_crash(record) for record in failed_records):
         note = "The underlying data service didn't return results for this query – this looks like a transient failure, not a problem with the question itself."
         logger.warning("ui_selection_node: all %d tool call(s) this turn failed", len(state.tool_calls))
         scope_notes = [*scope_notes, note]
@@ -567,7 +570,12 @@ async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dic
             entry["summary"] = w.summary
         widgets_summary.append(entry)
     kpis = [k.model_dump(exclude_none=True) for k in state.kpis]
-    payload = json.dumps({"query": state.current_query, "widgets": widgets_summary, "kpis": kpis, "scope_notes": state.scope_notes})
+    payload_fields = {"query": state.current_query, "widgets": widgets_summary, "kpis": kpis, "scope_notes": state.scope_notes}
+    tool_errors, _ = triage_failures(state.tool_calls)
+    if tool_errors:
+        payload_fields["tool_errors"] = tool_errors
+    payload = json.dumps(payload_fields)
+    logger.info("compose_payload chars=%d", len(payload))
     result = await structured.ainvoke([SystemMessage(content=COMPOSE_RESPONSE_SYSTEM_PROMPT), HumanMessage(content=payload)])
     return {"response_text": result.response_text}
 
