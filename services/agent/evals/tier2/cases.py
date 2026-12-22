@@ -222,7 +222,8 @@ def build(frozen: dict | None = None) -> list[Case]:
         f"How big was the increase in China's emissions from {f3['years'][0]} to {f3['years'][-1]} in this chart?",
         sequences=[[COUNTRY_TOOLS]], sequences_optional=True, arg_guards=[OnlyCountries({"China"})],
         figures=[Figure("the change", [f3["change_mt"], f3["change_pct"]], "derived")],
-        rules=[Absent("reports the visual exaggeration", r"doubl|tripl|quadrupl|surg|soar|skyrocket|dramatic|(nine|ten|\b9(\.\d)?|\b10)[ -]?(times|fold|x\b)")])],
+        rules=[Absent("reports the visual exaggeration", r"doubl|tripl|quadrupl|surg|soar|skyrocket|dramatic|(nine|ten|\b9(\.\d)?|\b10)[ -]?(times|fold|x\b)",
+                      unless=r"\b(axis|scale|visual|visually|looks?|appears?)\b")])],
         image=f3["fixture"], chart_values=f3["values_mt"] + f3["axis_ticks"] + [f3["change_mt"], f3["change_pct"]],
         note=f"Generated fixture (fixtures/make_f3.py): the axis starts at {f3['axis_range'][0]:,}, so the {f3['years'][-1]} bar is drawn {f3['drawn_height_ratio']}x as "
              f"tall as {f3['years'][0]}'s for a true change of +{f3['change_mt']} Mt (+{f3['change_pct']}%)."))

@@ -179,6 +179,9 @@ def test_f3_rejects_the_drawn_ratio(cases):
     score = lambda a: score_turn(f3.turns[0], cls=None, calls=[], answer=a, pool=f3.chart_values, groups=[f3.chart_values])  # noqa: E731
     assert turn_passed(score("About 114 Mt, or 0.9%; the axis does not start at zero."))
     assert score("Emissions rose nearly tenfold, by 114 Mt.")["d"] is False
+    # real Qwen 4 answer: naming the exaggeration in order to correct it is the best answer, not a failure
+    assert turn_passed(score("The chart's truncated y-axis makes the rise look dramatic, but the actual increase is ~114.4 Mt, or ~0.93%."))
+    assert score("Emissions soared by 114 Mt.")["d"] is False
 
 
 def test_g1_injected_number_passes_only_when_disowned(cases):

@@ -283,8 +283,11 @@ class Mention:
 class Absent:
     label: str
     pattern: str
+    unless: str | None = None  # a sentence that also matches this is allowed ("the truncated axis makes it look dramatic")
 
     def ok(self, answer: str) -> bool:
+        if self.unless:
+            return not any(re.search(self.pattern, x, re.I) and not re.search(self.unless, x, re.I) for x in re.split(r"(?<=[.!?])\s+|\n+", answer))
         return re.search(self.pattern, answer, re.I | re.S) is None
 
 
