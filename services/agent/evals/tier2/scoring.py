@@ -459,7 +459,7 @@ class LeaderNamed:
     leaders: dict[str, str]
     start_year: int
 
-    def ok(self, answer: str, calls: list[Call]) -> bool:
+    def ok(self, answer: str, calls: list[Call] | tuple = ()) -> bool:
         asked = {f"{c.args.get('scope') or 'sovereign'}-{c.args.get('rank_by') or 'absolute'}" for c in calls
                  if c.tool == "get_emissions_change_summary" and c.args.get("start_year") == self.start_year and not c.failed}
         accepted = {self.leaders[k] for k in asked if k in self.leaders} or set(self.leaders.values())
