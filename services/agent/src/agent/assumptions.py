@@ -32,11 +32,11 @@ _BOTH = {
 }
 # Other names a model may switch between when it retries a call.
 _SAME_COUNTRY = {
-    "republic of the congo": "congo", "the republic of the congo": "congo", "republic of congo": "congo", "congo-brazzaville": "congo",
-    "democratic republic of the congo": "democratic republic of congo", "the democratic republic of congo": "democratic republic of congo",
-    "republic of korea": "south korea", "the republic of korea": "south korea", "rok": "south korea",
-    "dprk": "north korea", "democratic people's republic of korea": "north korea", "democratic people’s republic of korea": "north korea",
-    "usa": "united states", "us": "united states", "uk": "united kingdom",
+    "republic of the congo": "congo", "republic of congo": "congo", "congo-brazzaville": "congo",
+    "democratic republic of the congo": "democratic republic of congo",
+    "republic of korea": "south korea", "rok": "south korea",
+    "dprk": "north korea", "democratic people's republic of korea": "north korea",
+    "usa": "united states", "us": "united states", "united states of america": "united states", "uk": "united kingdom",
     "drc": "democratic republic of congo", "dr congo": "democratic republic of congo",
 }
 _CHOICES = re.compile(r"'(.+?)' could mean more than one country in this dataset\. Ask for the one intended by its full name: (.+)\.$")
@@ -70,7 +70,7 @@ def region_note(query: str) -> str | None:
 
 
 def country_key(name: str) -> str:
-    key = name.strip().casefold()
+    key = name.strip().casefold().removeprefix("the ").replace(".", "").replace("’", "'").strip()
     return _SAME_COUNTRY.get(key, key)
 
 

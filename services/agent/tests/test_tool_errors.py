@@ -71,6 +71,8 @@ LISTED = _rec({"featured": []}, "list_countries")
         ([_failed(CONGO), _asked("Congo-Brazzaville")], [], 0),
         ([_failed_for(KOREA, "Korea", "Japan"), _asked("South Korea", tool="get_country_profile")], [], 1),  # Japan is still missing
         ([_failed_for(KOREA, "Korea", "Japan"), _asked("South Korea", "Japan")], [], 0),
+        ([_failed_for(KOREA, "Korea", "D.P.R.K."), _asked("South Korea", "North Korea")], [], 0),
+        ([_failed_for(KOREA, "Korea", "The Democratic People’s Republic of Korea", "U.S."), _asked("South Korea", "North Korea", "United States")], [], 0),
         ([_failed_for(KOREA, "Korea", "Japan"), _asked("South Korea"), _asked("Japan")], [], 0),
         ([_failed_for(KOREA, "Korea", "UK"), _asked("South Korea", "United Kingdom")], [], 0),
         ([_failed(CHNIA)], ["'Chnia' is not among the countries in this dataset. Closest name in the dataset: China."], 0),

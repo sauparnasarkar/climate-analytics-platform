@@ -72,7 +72,6 @@ ALIASES = {
 AMBIGUOUS = {
     "congo": {"Republic of the Congo": "Congo", "Democratic Republic of Congo": "Democratic Republic of Congo"},
 }
-AMBIGUOUS["the congo"] = AMBIGUOUS["congo"]
 
 # Regions and blocs: out of scope for every tool, and never worth a suggestion ("Africa" is not a misspelling of South Africa).
 REGIONS = {
@@ -170,13 +169,17 @@ def _which_one(name: str, meanings: list[str]) -> str:
     return f"'{name}' could mean more than one country in this dataset. Ask for the one intended by its full name: {', '.join(meanings)}."
 
 
+def _plain(name: str) -> str:
+    return name.strip().casefold().removeprefix("the ").replace(".", "").strip()
+
+
 def _ambiguous(key: str, universe: list[str], beside: list[str]) -> list[str]:
     """The full names an AMBIGUOUS name could mean; empty when the same list also names the other country ("Congo" beside "Democratic Republic of
     Congo", as in a list copied from list_countries): then it can only be the first."""
     meanings = AMBIGUOUS.get(key, {})
     if not all(target in universe for target in meanings.values()):
         return []
-    others = {ALIASES.get(k, k).casefold() for n in beside if (k := n.strip().casefold()) != key}
+    others = {ALIASES.get(k, k).casefold() for n in beside if (k := _plain(n)) != key}
     return [] if any(t.casefold() in others for t in meanings.values() if t.casefold() != key) else list(meanings)
 
 
@@ -185,14 +188,14 @@ def match_country(name: str, universe: list[str], beside: list[str] | None = Non
     the name is not in the dataset, or could mean several countries, never that the place does not exist: the model repeats it to visitors."""
     key = name.strip().casefold()
     by_key = {c.casefold(): c for c in universe}
-    if meanings := _ambiguous(key, universe, beside or []):
+    # "The Republic of Korea", "D.P.R.K.", "The Bahamas", "Congo."
+    plain = _plain(name)
+    if meanings := _ambiguous(plain, universe, beside or []):
         raise CountryResolutionError(_which_one(name, meanings))
     if name in universe:
         return name
     if key in by_key:
         return by_key[key]
-    # "The Republic of Korea", "D.P.R.K.", "The Bahamas"
-    plain = key.removeprefix("the ").replace(".", "")
     for k in (key, plain):
         if ALIASES.get(k) in universe:
             return ALIASES[k]

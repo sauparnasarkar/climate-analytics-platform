@@ -49,7 +49,7 @@ def test_an_ambiguous_name_lists_every_country_it_could_mean():
     assert _message("Korea") == f"'Korea' {WHICH} North Korea, South Korea."
 
 
-@pytest.mark.parametrize("name", ["Congo", "congo", "the Congo"])
+@pytest.mark.parametrize("name", ["Congo", "congo", "the Congo", "Congo.", "The Congo."])
 def test_congo_alone_could_mean_either(name):
     assert _message(name) == f"'{name}' {WHICH} Republic of the Congo, Democratic Republic of Congo."
 
