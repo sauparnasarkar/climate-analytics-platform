@@ -147,6 +147,8 @@ async def test_a_year_that_cannot_be_read_is_left_out():
     ("Which country fell most last year?", [RECORD], "“Last year” is taken as 2025, the latest year in the data, compared with 2024."),
     ("Top emitters last year?", [ToolCallRecord(tool_name="get_top_emitters", args={}, result={"year": 2025}, progress_label="x")], "“Last year” is taken as 2025, the latest year in the data."),
     ("Which fell most since 1990?", [RECORD], None),
+    ("Top emitters last year?", [ToolCallRecord(tool_name="get_top_emitters", args={}, result={"year": 2024}, progress_label="x")], None),
+    ("Which country fell most last year?", [RECORD.model_copy(update={"result": CHANGES | {"baseline_year": 1990}})], None),
     ("What was the last year of growth?", [RECORD], None),
     ("Which country fell most last year?", [ToolCallRecord(tool_name="get_top_emitters", args={}, result={"error": "x"}, progress_label="x")], None),
 ])

@@ -55,7 +55,7 @@ from .follow_ups import follow_up_links
 from .kpis import build_kpis, scenario_lead
 from .data_years import LatestYear, last_year_note, year_prompt
 from .llm import get_llm
-from .regions import allowed_countries, countries_in, keep_region, label_cut, region_fallback
+from .regions import allowed_countries, countries_in, keep_region, label_cut, region_fallback, region_label
 from .mcp_client import get_mcp_tools
 from .payload_cap import cap_for_model, compact_json
 from .prompt_limit import estimate_tokens, fit_messages, fit_payload, message_tokens, schema_tokens
@@ -487,12 +487,25 @@ async def tools_node(
     }
 
 
+def _own_answer(state: AgentState) -> str | None:
+    """The agent step's own closing text, when that is the answer: the turn called no tool, or only read the list of countries. The answer step sees
+    neither that list nor why nothing else was looked up, so for "Kosovo" it offered to try another year."""
+    if any(r.tool_name != "list_countries" or is_error_result(r.result) for r in state.tool_calls):
+        return None
+    last = state.messages[-1] if state.messages else None
+    if state.tool_calls and (not isinstance(last, AIMessage) or last.tool_calls):
+        return None
+    content = getattr(last, "content", "")
+    text = (_text_from_content_blocks(content) if isinstance(content, list) else content) or ""
+    return text or (None if state.tool_calls else "(no response text)")
+
+
 async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_year: LatestYear | None = None) -> dict[str, Any]:
     widgets: list[WidgetSpec] = []
     # SPEC.md §15.18: a question about a region is answered with that region's countries only. `records` is what everything the reader sees is built from.
     regions = named_regions(state.current_query)
     allowed = allowed_countries(regions, state.current_query)
-    kept = keep_region(state.tool_calls, allowed) if regions else [(r, False) for r in state.tool_calls]
+    kept = keep_region(state.tool_calls, allowed, state.current_query) if regions else [(r, False) for r in state.tool_calls]
     records = [r for r, _ in kept]
     originals = {id(r): next(o for o in state.tool_calls if o.tool_name == r.tool_name and o.args == r.args) for r, was_cut in kept if was_cut}
     for record in records:
@@ -527,7 +540,7 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
             widget = build_widget(record, state.current_query)
             if widget is not None:
                 if id(record) in originals:
-                    label_cut(widget, record, originals[id(record)], _joined(regions))
+                    label_cut(widget, record, originals[id(record)], region_label(regions, state.current_query))
                 widgets.append(widget)
 
     scope_notes = state.scope_notes
@@ -592,13 +605,11 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
     scope_notes = [*scope_notes, *(n for n in mandatory_notes(state.tool_calls, state.current_query) if n not in scope_notes)]
 
     # SPEC.md §15.18: which country an ambiguous name ("Korea") was taken to mean. First, since the figures depend on it.
-    last_text = getattr(state.messages[-1], "content", "") if state.messages and not state.tool_calls else ""
-    if isinstance(last_text, list):
-        last_text = _text_from_content_blocks(last_text) or ""
+    own_answer = _own_answer(state)
     said = [m.content for m in state.messages if isinstance(m, HumanMessage) and isinstance(m.content, str)]
     region = region_note(state.current_query)
     years = last_year_note(state.current_query, await latest_year.get() if latest_year else None, state.tool_calls)
-    scope_notes = [*assumption_notes(state.tool_calls, state.current_query, said, last_text), *(n for n in (region, years) if n), *scope_notes]
+    scope_notes = [*assumption_notes(state.tool_calls, state.current_query, said, own_answer or ""), *(n for n in (region, years) if n), *scope_notes]
 
     result: dict[str, Any] = {
         "widgets": widgets,
@@ -608,7 +619,7 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
         "kpis": build_kpis([r for r, was_cut in kept if not was_cut]),
     }
 
-    if not state.tool_calls:
+    if own_answer is not None:
         # A data_query turn that made zero tool calls at all -- confirmed reachable (SPEC.md
         # correction #21), and confirmed *correct* model behavior, not a bug: with a substantial
         # prior tool result still in context (e.g. a previous turn's get_historical_emissions),
@@ -627,10 +638,7 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
         # -- meant to flag off_topic/opinion's short guardrail text as an InlineAlert -- also
         # caught this path's substantive, often markdown-table-heavy answers, showing them inside
         # an alert box instead of as a normal response. Confirmed live before this fix.
-        last = state.messages[-1]
-        content = last.content
-        text = _text_from_content_blocks(content) if isinstance(content, list) else content
-        text = text or "(no response text)"
+        text = own_answer
         if regions and countries_in(text) - allowed:
             text = region_fallback(_joined(regions))
         result["response_text"] = text
@@ -643,7 +651,7 @@ def route_after_ui_selection(state: AgentState) -> Literal["compose_response", "
     # Zero tool calls this turn means ui_selection_node already set response_text directly from
     # agent_node's own answer -- compose_response_node has no widgets to synthesize from in that
     # case and would overwrite a good answer with an apology. See ui_selection_node's own comment.
-    return "compose_response" if state.tool_calls else "finalize"
+    return "compose_response" if _own_answer(state) is None else "finalize"
 
 
 async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dict[str, Any]:

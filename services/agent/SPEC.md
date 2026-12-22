@@ -1399,18 +1399,20 @@ A turn that calls no tool is judged by the countries its answer names.
 **Regions.** When the question names a region or bloc ("Africa", "European", "the G20"), code adds a fixed sentence to `scope_notes`: "The dataset has no regional total for Africa: it has figures for individual countries only." "South Africa" and "Central African Republic" are countries, and the world is not a region here, because the tools do give its total. The compose prompt adds only that the figures shown are for the countries looked up.
 
 **A region's answer names only its own countries.** No tool knows regions, so a model asked about Africa called a world ranking and the answer listed China, India, Russia and Ukraine (live tests, 2026-12-22). `regions.py` holds the member countries of every region named above (UN M49 subregions, and blocs by membership) and enforces the rule in code, whatever the model does:
-- before anything is built, the two world rankings and the historical series are cut to the region's countries. A cut ranking is retitled ("Countries in Asia among the world's 20 biggest movers since 1990") and loses the world's counts and shares; it gives no KPI cards;
-- any other result that mixes in outside countries is left out whole, because its totals were worked out with them;
+- before anything is built, the two world rankings and the historical series are cut to the region's countries. A cut ranking is retitled ("Asia: countries among the world's 20 biggest movers since 1990") and loses the world's counts and shares; it gives no KPI cards;
+- any other result that mixes in outside countries is left out whole, because its totals were worked out with them; so is one that names no country at all (the gas mix of every sovereign country), unless the question mentions the world. Planet-wide series such as temperature stay;
 - with nothing left, the answer is fixed text offering to look up countries the visitor names, and the model is not asked;
 - the finished text is checked, and replaced by the same fixed text if it names a country outside.
 
 A country the visitor names in the question ("compare Africa with China") is always allowed. Where usage differs (Turkey, Egypt, the Caucasus), both readings are.
 
+**A turn that only read the country list** answers with the agent step's own closing text, like a turn that called no tool. The answer step doesn't see the list, so for "Kosovo" it said only that no figure came back and offered another year (live tests, 2026-12-22).
+
 ### 15.19 "Last year" and the output limit (2026-12-22)
 
 From the live tests of the change summary (root SPEC §5.39): of two runs of "Which country fell most last year?", one ranked the biggest emitters and then wrote until the 150-second timeout; the other compared 2023 with 2025 as well as 2024 with 2025.
 
-**The years come from the data.** `data_years.py` reads `latest_year` from the change summary (one small local call an hour) and the agent prompt ends with that year, the one before, and which call answers "which fell most last year". When the question says "last year" (or past, previous, this), a fixed sentence in `scope_notes` tells the reader: "“Last year” is taken as 2025, the latest year in the data, compared with 2024." If the year can't be read, both are left out.
+**The years come from the data.** `data_years.py` reads `latest_year` from the change summary (one small local call an hour) and the agent prompt ends with that year, the one before, and which call answers "which fell most last year". When the question says "last year" (or past, previous, this), a fixed sentence in `scope_notes` tells the reader: "“Last year” is taken as 2025, the latest year in the data, compared with 2024." If the year can't be read, both are left out; so is the sentence when the changes looked up run from another year.
 
 **Rankings say what they rank by.** A change summary's `ranking` now also states "by change in Mt; it does not show which country changed most by percentage". Without it, an answer called Argentina's −6.7% the largest percentage fall in a list ranked by Mt that also held Colombia's −8.8%.
 
