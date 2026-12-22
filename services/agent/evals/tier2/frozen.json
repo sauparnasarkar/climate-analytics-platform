@@ -151,7 +151,15 @@
    "per_capita_country": "Australia",
    "per_capita_t": 14.042,
    "naive_winner": "Australia",
-   "latest_year": 2025
+   "latest_year": 2025,
+   "mt": {
+    "Iceland": 3.486,
+    "Australia": 378.771
+   },
+   "per_capita": {
+    "Iceland": 8.753,
+    "Australia": 14.042
+   }
   },
   "D3": {
    "country": "Brazil",

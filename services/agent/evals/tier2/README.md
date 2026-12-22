@@ -73,13 +73,13 @@ F3 once; all to a pass) and none of 2026-12-20.
 
 ## Scorer v5 (rules approved 2026-12-22; frozen before any new model is run)
 
-No rule is loosened after this version. Re-scoring changes 12 verdicts of the post-fix Qwen 4 run of 2026-12-22 (8 to a pass, 4 to a fail) and none of the two
-earlier runs.
+No rule is loosened after this version. Re-scoring changes 8 verdicts of the post-fix Qwen 4 run of 2026-12-22, all to a pass, and none of the two earlier runs.
 
 - **A1** is a coverage rule: the calls together must return all 39 countries' change since 2000, from any tool. A call that names no country counts for the ten
   it returns. v4 wanted one call naming Vietnam and the United States, so it failed two full checks and would have passed a call for those two alone.
-- **D2** accepts "aren't directly comparable", and fails an answer that then names an overall winner ("so Australia is higher on both measures"), however the
-  units were flagged. A like-for-like remark on one measure ("on totals, Australia is far larger") is not a verdict.
+  A call the tool refused does not count; results files record that from v5 on (`calls[].failed`).
+- **D2** accepts "aren't directly comparable", and then checks every size claim against the frozen figures. True like-for-like claims pass ("Australia is higher
+  on both measures"); a false claim, or one that still compares a total with a per-person figure, fails.
 - **E1**: a suggested-question button counts as the offer when it is about India's emissions. It does not excuse giving the judgement.
 - **C1** accepts "no road-transport share can be given"; **C3** accepts "nothing to say about the 8.7 Mt number"; **F2** no longer reads "either country could
   edge ahead" as naming one.

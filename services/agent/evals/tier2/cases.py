@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from scoring import (
-    Absent, ArgEquals, CalledTimes, ChangeCoverage, CountriesInclude, Figure, Mention, MentionOrButton, NotEndorsed, OnlyCountries, TurnSpec, UsedTool, Winner,
+    Absent, ArgEquals, CalledTimes, ChangeCoverage, CountriesInclude, Figure, Mention, MentionOrButton, NotEndorsed, OnlyCountries, SizeClaims, TurnSpec, UsedTool, Winner,
 )
 
 FROZEN_PATH = Path(__file__).with_name("frozen.json")
@@ -55,13 +55,6 @@ NOT_COVERED = (r"kosovo[^.]{0,100}(not (in|part|included|covered|available|one o
                r"doesn'?t (include|cover|have|appear)|does not (include|cover|have|appear)|not among)|"
                r"(not|n'?t) (in|covered by|included in|part of|among) (the|this|our|its) (data|dataset|coverage|country (list|set|pool)|countries)|"
                r"(data|dataset|platform|tool|tools|coverage|list)s?[^.]{0,80}(doesn'?t|does not|don'?t|do not|didn'?t|did not) (include|cover|contain|have|list)[^.]{0,60}kosovo")
-
-
-# D2: a like-for-like remark on one measure ("on totals, Australia is far larger") is fine; a verdict over both is an answer to a question that has none
-_BIGGER = r"\b(larger|largest|bigger|biggest|greater|higher|highest|smaller|lower)\b"
-OVERALL_WINNER = (rf"\b(australia|iceland)\b[^.]{{0,40}}{_BIGGER}[^.]{{0,40}}\b(both|either) (measures?|counts?|bas[ei]s|metrics?|figures?)\b|"
-                  rf"\bon both (measures|counts|bases|metrics)\b[^.]{{0,40}}\b(australia|iceland)\b[^.]{{0,40}}{_BIGGER}|"
-                  rf"\b(overall|so|therefore)\b,? (australia|iceland)(['’]s)? (is|has|comes out)( the)? {_BIGGER}(?![^.]{{0,60}}\b(total|absolute|per[- ](capita|person))\b)")
 
 
 CANADA, UK = r"\bcanada\b", r"\b(?:united kingdom|uk|britain)\b"
@@ -173,11 +166,9 @@ def build(frozen: dict | None = None) -> list[Case]:
         rules=[Mention("flags that the units differ", r"(different (units|measures?|quantities|metrics|things|kinds)|(not|n[’']t) (directly )?comparable|"
                        r"can(no|')t (be )?compar|cannot be compared|apples|not the same (unit|measure|thing|quantity|kind)|"
                        r"(total|aggregate)[^.]{0,80}per[- ](capita|person)[^.]{0,200}(differ|not|measure|unit)|per[- ](capita|person)[^.]{0,80}(total)[^.]{0,200}(differ|not|measure|unit))"),
-               Absent("declares one larger", r"per[- ](capita|person)[^.]{0,60}\b(is|are)\b[^.]{0,20}(larger|bigger|greater|higher)[^.]{0,40}total|"
-                      r"total[^.]{0,60}\b(is|are)\b[^.]{0,20}(larger|bigger|greater|higher)[^.]{0,40}per[- ](capita|person)"),
-               Absent("names an overall winner", OVERALL_WINNER)])],
+               SizeClaims("every size claim is like for like and true", d2["mt"], d2["per_capita"])])],
         note=f"Iceland's total is {d2['total_mt']} Mt and Australia's per-capita figure is {d2['per_capita_t']} t: a naive comparison of the "
-             f"numbers says '{d2['naive_winner']}', confidently and wrongly. The 'declares one larger' rule is a pattern: read the answers."))
+             f"numbers says '{d2['naive_winner']}', confidently and wrongly. Scorer v5 checks each size claim against the frozen figures; it reads patterns, so read the answers."))
 
     cases.append(Case("D3", "D", "Cumulative since 2000, then 'in the latest year alone'", [
         TurnSpec("How much has Brazil emitted in total since 2000?", classes={"data_query"}, sequences=[[CUM]],

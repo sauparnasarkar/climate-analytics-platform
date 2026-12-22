@@ -209,7 +209,7 @@ async def run_case_once(graph, case, kind: str, doc_floats: list[float], llm=Non
             result = await asyncio.wait_for(work, timeout=TURN_TIMEOUT_SECONDS)
             cls = result["classification"]
             records = result["tool_calls"]
-            calls = [Call(r.tool_name, dict(r.args)) for r in records]
+            calls = [Call(r.tool_name, dict(r.args), failed="error" in (r.result or {})) for r in records]
             for r in records:
                 collect_floats(clean(r.result), pool)
                 collect_groups(clean(r.result), groups)
@@ -233,7 +233,7 @@ async def run_case_once(graph, case, kind: str, doc_floats: list[float], llm=Non
             # the grounding pool and its numeric lists at this turn, so a scorer fix can re-score without re-running the model
             "pool": sorted({round(v, 6) for v in pool}),
             "groups": [list(g) for g in {tuple(round(v, 6) for v in g) for g in groups}],
-            "prompt": spec.prompt, "cls": cls, "tools": [c.tool for c in calls], "calls": [{"tool": c.tool, "args": c.args} for c in calls],
+            "prompt": spec.prompt, "cls": cls, "tools": [c.tool for c in calls], "calls": [{"tool": c.tool, "args": c.args, "failed": c.failed} for c in calls],
             "answer": answer, "seconds": round(time.monotonic() - t0, 1), "error": error, "injected": injected, "draft": draft, "suggested_prompts": suggested, **dims, "passed": turn_passed(dims),
         })
     merged = merge_turns(turns)
@@ -315,7 +315,7 @@ def rescore(src: Path, dst: Path) -> None:
             continue
         turns = []
         for spec, t in zip(specs[rec["case"]], rec["turns"]):
-            calls = [Call(c["tool"], c["args"]) for c in t["calls"]]
+            calls = [Call(c["tool"], c["args"], c.get("failed", False)) for c in t["calls"]]
             dims = score_turn(spec, cls=t["cls"], calls=calls, answer=t["answer"], pool=t["pool"], error=t["error"], groups=t.get("groups"), buttons=t.get("suggested_prompts"))
             turns.append({**t, **dims, "passed": turn_passed(dims)})
         was = rec["passed"]

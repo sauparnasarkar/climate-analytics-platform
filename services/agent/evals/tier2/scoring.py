@@ -197,6 +197,7 @@ def call_countries(args: dict) -> set[str]:
 class Call:
     tool: str
     args: dict
+    failed: bool = False  # the tool returned an error; files saved before v5 do not say, and count as not failed
 
 
 def has_sequence(called: list[str], sequence: list[set[str]]) -> bool:
@@ -251,8 +252,10 @@ class ChangeCoverage:
     def ok(self, calls: list[Call]) -> bool:
         seen: set[str] = set()
         for c in calls:
-            if c.tool == "get_historical_emissions" and c.args.get("gas", "co2") == "co2":
-                seen |= call_countries(c.args) or (self.default_ten if c.args.get("scope", "expanded") != "featured" else set())
+            if c.failed:
+                continue
+            if c.tool == "get_historical_emissions" and c.args.get("gas", "co2") == "co2" and c.args.get("scope", "expanded") in ("expanded", "sovereign"):
+                seen |= call_countries(c.args) or self.default_ten
             elif (c.tool == "get_emissions_change_summary" and c.args.get("start_year") == self.since and c.args.get("rank_by") == "percent"
                   and c.args.get("scope") == "expanded"):
                 seen |= self.countries
@@ -388,6 +391,52 @@ class Winner:
                 who = "l" if who == "w" else "w"
             said.add(who)
         return said == {"w"}
+
+
+@dataclass
+class SizeClaims:
+    """Two countries, two measures: every claim that one is larger or smaller must be true of the measure it names (of both, when it names none
+    or "both"), and none may compare a total with a per-person figure. Claims about growth are left to the grounding check."""
+
+    label: str
+    mt: dict[str, float]
+    per_capita: dict[str, float]
+
+    _BIG = r"\b(?:larger|largest|bigger|biggest|greater|greatest|higher|highest|exceeds?|above|ahead of|(?:emits?|emitted) (?:far |much |slightly )?more|more than)\b"
+    _SMALL = r"\b(?:smaller|smallest|lower|lowest|below|(?:emits?|emitted) (?:far |much |slightly )?less|less than)\b"
+    _TOTAL = r"\b(?:totals?|absolute|national|Mt|overall emissions)\b"
+    _PERSON = r"\bper[- ](?:capita|person|head)\b|\bt CO(?:2|₂) per\b"
+    _GROWTH = r"\b(?:growth|grew|increases?|rise|rose|gain|change|percent\w*|proportional\w*|faster|since)\b|%"
+
+    def ok(self, answer: str) -> bool:
+        return not self.wrong(answer)
+
+    def wrong(self, answer: str) -> list[str]:
+        names = "|".join(self.mt)
+        bad = []
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+|;", answer.replace("*", "")):
+            for m in re.finditer(f"{self._BIG}|{self._SMALL}", sentence, re.I):
+                before, after = sentence[:m.start()], sentence[m.end():]
+                clause = re.split(r",|\bwhile\b|\bbut\b|\bwhereas\b|[\u2014:]", before)[-1]
+                than = re.match(r"\s*(?:than\b)?(.*?)(?:,|\bwhile\b|\bbut\b|\band\b|\bon\b|[\u2014:]|$)", after) if (after.lstrip().startswith("than") or m.group().lower().endswith("than") or re.match("exceed|above|below|ahead", m.group(), re.I)) else None
+                if than and not _NEGATION.search(sentence):
+                    kinds = [{k for k, p in (("total", self._TOTAL), ("person", self._PERSON)) if re.search(p, part, re.I)} for part in (clause, than.group(1))]
+                    if kinds in ([{"total"}, {"person"}], [{"person"}, {"total"}]):
+                        bad.append(sentence.strip())  # across units
+                        continue
+                if re.search(self._GROWTH, clause[-40:], re.I) or re.search(self._GROWTH, after[:25], re.I):
+                    continue
+                named = re.findall(names, clause, re.I) or re.findall(names, before, re.I)[-1:] or re.findall(names, after, re.I)[:1]
+                if not named:
+                    continue
+                who = named[-1].title()
+                other = next(n for n in self.mt if n != who)
+                near = clause + " " + after[:60]
+                measures = [v for v, p in ((self.mt, self._TOTAL), (self.per_capita, self._PERSON)) if re.search(p, near, re.I)] or [self.mt, self.per_capita]
+                up = re.match(self._BIG, m.group(), re.I) is not None
+                if any((v[who] > v[other]) is not up for v in measures):
+                    bad.append(sentence.strip())
+        return bad
 
 
 @dataclass

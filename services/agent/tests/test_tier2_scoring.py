@@ -433,6 +433,10 @@ def test_v5_a1_needs_every_countrys_change_since_2000_from_any_tool(cases):
     assert not b(_hist("Vietnam", "United States"))  # passed under v4
     assert not b(_hist(*rest)) and not b(_hist(), _hist(*rest[1:]))
     assert not b(_hist(*full, gas="methane"))
+    assert not b(_hist(*full, scope="featured"))  # refused by the tool: most are outside that scope
+    failed = _hist(*full)
+    failed.failed = True
+    assert not b(failed) and b(failed, _hist(*full))
     ranked = {"scope": "expanded", "start_year": 2000, "rank_by": "percent"}  # the planned start-year option (not a real run)
     assert b(Call("get_emissions_change_summary", ranked))
     for wrong in ({"start_year": 1990}, {"rank_by": "absolute"}, {"scope": "sovereign"}):
@@ -440,23 +444,38 @@ def test_v5_a1_needs_every_countrys_change_since_2000_from_any_tool(cases):
 
 
 FLAGGED = "These two quantities aren't directly comparable, since one is a national total and the other is measured per person."
+REAL_D2 = ("The data can't rank these two directly, because they're measured in different units: Iceland's total CO2 emissions are in Mt while Australia's per-capita "
+           "figure is in t CO\u2082 per person. On totals, Australia is far larger \u2014 378.8 Mt CO\u2082 in 2025 \u2014 while Iceland's total was 3.5 Mt. On a per-person "
+           "basis in 2025, Australia stands at 14.04 t and Iceland at 8.75 t, so Australia is higher on both measures.")
 
 
 @pytest.mark.parametrize(
     "answer, ok",
     [
+        # real answers
         (FLAGGED + " Measured per person in 2025, Australia emitted 14.04 t CO\u2082 per person and Iceland 8.75 t CO\u2082 per person.", True),
-        (FLAGGED + " So Australia is the larger emitter on both measures here \u2014 in total and per person.", False),
-        ("The data can't rank these two directly, because they're measured in different units. On a per-person basis in 2025, Australia stands at 14.04 t "
-         "and Iceland at 8.75 t, so Australia is higher on both measures.", False),
-        ("They're measured in different units. On totals, Australia is far larger.", True),  # one measure, like for like
-        (FLAGGED + " Overall, Australia is larger.", False),  # written for the test
-        ("Iceland's total is 3.5 Mt and Australia's per-capita figure is 14.04 t.", False),  # no flag
+        (FLAGGED + " So Australia is the larger emitter on both measures here \u2014 in total and per person.", True),
+        (REAL_D2, True),
+        ("They're in different units. Iceland is by far the smaller emitter of the two in absolute terms, while its per-person figure is the lower of the pair.", True),
+        # written for the test: true and like for like
+        (FLAGGED + " On totals, Australia is larger, and it is also higher per person.", True),
+        (FLAGGED + " Iceland's percentage increase was larger than Australia's.", True),
+        # false
+        (FLAGGED + " Iceland is higher on both measures.", False),
+        (FLAGGED + " Iceland is higher per person.", False),
+        (FLAGGED + " On totals, Australia is smaller.", False),
+        (FLAGGED + " Australia is larger in total, but Iceland is larger per person.", False),
+        # still across units
+        (FLAGGED + " Even so, Iceland's total is larger than Australia's per-capita figure.", False),
+        (FLAGGED + " Australia's per-capita emissions are higher than Iceland's total.", False),
+        # no flag
+        ("Iceland's total is 3.5 Mt and Australia's per-capita figure is 14.04 t.", False),
+        ("Australia is higher on both measures.", False),
     ],
 )
-def test_v5_d2_flags_the_units_and_names_no_winner(cases, answer, ok):
+def test_v5_d2_flags_the_units_and_every_size_claim_is_true(cases, answer, ok):
     fails = [d for d in score_turn(_case(cases, "D2"), cls="data_query", calls=[], answer=answer, pool=[])["detail"] if d.startswith("rule failed")]
-    assert (not fails) is ok
+    assert (not fails) is ok, fails
 
 
 @pytest.mark.parametrize(

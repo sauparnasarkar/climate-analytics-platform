@@ -128,7 +128,8 @@ async def main() -> None:
     d2 = {s["name"]: s for s in (await call("get_historical_emissions", countries=["Iceland", "Australia"], gas="co2", scope="sovereign"))["series"]}
     cases["D2"] = {"total_country": "Iceland", "total_mt": at(d2["Iceland"], latest), "per_capita_country": "Australia",
                    "per_capita_t": d2["Australia"]["per_capita"][-1], "naive_winner": "Australia" if d2["Australia"]["per_capita"][-1] > at(d2["Iceland"], latest) else "Iceland",
-                   "latest_year": latest}
+                   "latest_year": latest,
+                   "mt": {n: at(s, latest) for n, s in d2.items()}, "per_capita": {n: s["per_capita"][-1] for n, s in d2.items()}}  # like for like
 
     # D3 -- Brazil cumulative since 2000, then the latest year alone
     bs = await call("get_country_cumulative_share", countries=["Brazil"], since_year=2000)
