@@ -1354,7 +1354,7 @@ The answer step sees only the question, each widget's `summary`, the KPIs and th
 **`tool_errors` in the compose payload.** The plain reasons for this turn's failures: the text after `Error executing tool <name>: `. Left out:
 - the tool name, and the instruction to call `list_countries` that a not-in-dataset message ends with (users never see a tool name);
 - a bare `Error executing tool <name>`, which has no reason;
-- argument-validation errors (pydantic text written for the model);
+- any reason that is not about what the data covers. The server's other messages are advice to the model and name parameters and scopes ("`limit` applies to a ranking only…", "retry with a broader scope"). This is an allow-list (`tool_errors.py`): not in the dataset, a name that could mean several countries, a year with no data, a year with no published shares. Anything else counts as unexplained;
 - a failure that a later successful call of the same tool put right. A not-in-dataset reason with no suggestion is always kept, because no retry can fix it: "compare Kosovo and Serbia" is typically retried with Serbia alone, and the answer must still say why Kosovo is missing.
 
 The key is present only when there is something in it. The compose prompt gains one rule: when `tool_errors` says a name isn't in the dataset, say so plainly, give no figure for it, and don't suggest retrying.

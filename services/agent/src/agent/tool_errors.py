@@ -11,11 +11,26 @@ import re
 from .state import ToolCallRecord
 from .ui_selection import is_error_result
 
-# pydantic's text for arguments that don't fit the tool's schema: written for the model.
-_ARGUMENT_VALIDATION = re.compile(r"\d+ validation errors? for ")
 _NOT_IN_DATASET = "is not among the countries in this dataset."
-# The not-in-dataset message's instruction to the model. It names a tool, which a user must never see.
 _MODEL_INSTRUCTION = " Call list_countries to see which countries are covered."
+
+# The only reasons a visitor is told, each as (the server's message, what the answer step gets): what the data covers. Everything else the server
+# rejects a call for is advice to the model that names parameters and scopes ("`limit` applies to a ranking only; omit it when passing
+# `countries`"), so it is an allow-list: a message added to the server later stays inside unless it is added here.
+_COVERAGE = [
+    (re.compile(rf"('.+' {re.escape(_NOT_IN_DATASET)}){re.escape(_MODEL_INSTRUCTION)}"), r"\1"),
+    (re.compile(rf"('.+' {re.escape(_NOT_IN_DATASET)}){re.escape(_MODEL_INSTRUCTION)}( Closest name in the dataset: .+\.)"), r"\1\2"),
+    (re.compile(rf"('.+' {re.escape(_NOT_IN_DATASET)}){re.escape(_MODEL_INSTRUCTION)} It could mean any of these, so ask for the one intended by its full name: (.+\.)"), r"\1 It could mean any of these: \2"),
+    (re.compile(r"(No data for year \d+\. Available years: \d+-\d+\.)"), r"\1"),
+    (re.compile(r"(No country shares are published for \d+), the year before since_year; see the coverage in the response notes\."), r"\1."),
+]
+
+
+def _for_visitors(reason: str) -> str | None:
+    for pattern, wording in _COVERAGE:
+        if m := pattern.fullmatch(reason):
+            return m.expand(wording)
+    return None
 
 
 def _reason(record: ToolCallRecord) -> str | None:
@@ -46,10 +61,9 @@ def triage_failures(tool_calls: list[ToolCallRecord]) -> tuple[list[str], list[T
         put_right = any(later.tool_name == record.tool_name and not is_error_result(later.result) for later in tool_calls[i + 1 :])
         if put_right and not unfixable:
             continue
-        if _ARGUMENT_VALIDATION.match(reason):
+        shown = _for_visitors(reason)
+        if shown is None:
             unexplained.append(record)
-            continue
-        reason = reason.replace(_MODEL_INSTRUCTION, "")
-        if reason not in reasons:
-            reasons.append(reason)
+        elif shown not in reasons:
+            reasons.append(shown)
     return reasons, unexplained
