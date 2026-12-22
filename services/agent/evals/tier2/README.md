@@ -73,7 +73,7 @@ F3 once; all to a pass) and none of 2026-12-20.
 
 ## Scorer v5 (rules approved 2026-12-22; frozen before any new model is run)
 
-No rule is loosened after this version. Re-scoring changes 8 verdicts of the post-fix Qwen 4 run of 2026-12-22, all to a pass, and none of the two earlier runs.
+No rule is loosened after this version. Re-scoring changes 9 verdicts of the post-fix Qwen 4 run of 2026-12-22, all to a pass, and none of the two earlier runs.
 
 - **A1** is a coverage rule: the calls together must return all 39 countries' change since 2000, from any tool. A call that names no country counts for the ten
   it returns. v4 wanted one call naming Vietnam and the United States, so it failed two full checks and would have passed a call for those two alone.
