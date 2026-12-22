@@ -85,10 +85,10 @@ def test_many_countries_become_one_row_each():
     view, capped = cap_for_model("get_historical_emissions", r, "largest increase between 2005 and the latest year?")
     assert capped and r == before
     table = view["series"]
-    assert table["columns"] == ["country", "1990", "2000", "2005", "2010", "2020", "latest_year", "latest_value", "change_pct_2005_to_latest", "peak_year", "peak_value", "per_capita_latest_year", "per_capita_latest", "per_gdp_latest_year", "per_gdp_latest", "yoy_pct_latest_year", "yoy_pct_latest", "per_capita_2005", "per_gdp_2005"]
-    assert len(table["rows"]) == 39 and table["rows"][0] == ["C0", 100.1, 110.1, 115.1, 120.1, 130.1, 2025, 135.1, 17.4, 2025, 135.1, 2025, 1.234, 2025, 0.123, 2025, 2.345, 1.234, 0.123]
+    assert table["columns"] == ["country", "1990", "2000", "2005", "2010", "2020", "latest_year", "latest_value", "change_from_year", "change_pct_to_latest", "peak_year", "peak_value", "per_capita_latest_year", "per_capita_latest", "per_gdp_latest_year", "per_gdp_latest", "yoy_pct_latest_year", "yoy_pct_latest", "per_capita_2005", "per_gdp_2005"]
+    assert len(table["rows"]) == 39 and table["rows"][0] == ["C0", 100.1, 110.1, 115.1, 120.1, 130.1, 2025, 135.1, 2005, 17.4, 2025, 135.1, 2025, 1.234, 2025, 0.123, 2025, 2.345, 1.234, 0.123]
     assert view["gas"] == "co2" and "at most 5 countries" in view["model_view_note"]
-    assert estimate_tokens(json.dumps(view)) < 5000 and estimate_tokens(json.dumps(r, indent=2)) > 40000
+    assert estimate_tokens(json.dumps(view)) < 5500 and estimate_tokens(json.dumps(r, indent=2)) > 40000
 
 
 def test_a_later_question_gets_the_year_it_names():
@@ -101,8 +101,16 @@ def test_a_country_with_gaps_gets_blanks():
     r["series"][0] |= {"values": [None] * 36, "per_capita": None}
     r["series"][1]["values"][-1] = None
     rows = cap_for_model("get_historical_emissions", r)[0]["series"]["rows"]
-    assert rows[0][1:] == [None] * 11 + [2025, 0.123, 2025, 2.345]
-    assert rows[1][5:8] == [2024, 135.1, 33.6]  # its own latest year, not a blank
+    assert rows[0][1:] == [None] * 12 + [2025, 0.123, 2025, 2.345]
+    assert rows[1][5:9] == [2024, 135.1, 1990, 33.6]  # its own latest year, not a blank
+
+
+def test_a_country_without_the_start_year_is_measured_from_its_own_first_year():
+    r = _emissions(6)
+    r["series"][0]["values"][:20] = [None] * 20  # nothing before 2010
+    view = cap_for_model("get_historical_emissions", r, "largest increase since 2005?")[0]["series"]
+    i = view["columns"].index("change_from_year")
+    assert view["rows"][0][i : i + 2] == [2010, 12.5] and view["rows"][1][i] == 2005
 
 
 def test_rates_keep_their_latest_available_year():
