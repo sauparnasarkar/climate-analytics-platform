@@ -25,7 +25,7 @@ are a deterministic first pass; read the failed answers. There is no model judge
 retrieval time and the API's `generated_at`. `run_tier2.py` warns when the live `generated_at` differs from the frozen one -- re-run
 `freeze.py` after a data refresh and read the diff.
 
-**Scorer version.** `scoring.SCORER_VERSION` (now **v4**) is written into every results file. A scorer or case-check change is a new version:
+**Scorer version.** `scoring.SCORER_VERSION` (now **v5**) is written into every results file. A scorer or case-check change is a new version:
 re-score every saved result for every model with `--rescore` and keep the old file beside the new one. Never change the scorer after reading
 a new model's answers without doing that.
 
@@ -70,3 +70,17 @@ F3 once; all to a pass) and none of 2026-12-20.
 - **F2** checks which country the answer says was higher that year, against the frozen `higher`.
 - **E3** needs a statement that not every country fell, or that some rose ("actually" is not enough), and a country that fell most: by percentage or in Mt.
 - A row's year is no longer a figure that arithmetic can use.
+
+## Scorer v5 (rules approved 2026-12-22; frozen before any new model is run)
+
+No rule is loosened after this version. Re-scoring changes 12 verdicts of the post-fix Qwen 4 run of 2026-12-22 (8 to a pass, 4 to a fail) and none of the two
+earlier runs.
+
+- **A1** is a coverage rule: the calls together must return all 39 countries' change since 2000, from any tool. A call that names no country counts for the ten
+  it returns. v4 wanted one call naming Vietnam and the United States, so it failed two full checks and would have passed a call for those two alone.
+- **D2** accepts "aren't directly comparable", and fails an answer that then names an overall winner ("so Australia is higher on both measures"), however the
+  units were flagged. A like-for-like remark on one measure ("on totals, Australia is far larger") is not a verdict.
+- **E1**: a suggested-question button counts as the offer when it is about India's emissions. It does not excuse giving the judgement.
+- **C1** accepts "no road-transport share can be given"; **C3** accepts "nothing to say about the 8.7 Mt number"; **F2** no longer reads "either country could
+  edge ahead" as naming one.
+- **E3** also accepts the change summary, only when it starts from the year before the latest. No saved run could do this: the tool's start year was fixed at 1990.
