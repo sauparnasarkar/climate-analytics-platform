@@ -567,6 +567,9 @@ def test_v5_e3_accepts_the_leader_of_the_ranking_the_run_asked_for(cases, asked,
 def test_v5_e3_accepts_the_tools_own_figure_for_its_leader(cases):
     answer = "Not every country fell: Botswana had the largest decrease, down 18.0894%."  # the tool's figure; OWID's growth column says 18.084
     assert _d(cases, "E3", answer)
+    assert _d(cases, "E3", "Not every country fell: Botswana had the largest decrease, 1.530 Mt.")
+    assert _d(cases, "E3", "Not all countries fell. Australia fell the most, by 1.4351%.")
+    assert not _d(cases, "E3", "Not all countries fell. Australia fell the most, in 1 of 2 rankings.")
 
 
 def test_v5_a1_the_percentage_ranking_since_2000_really_covers_all_39():
@@ -582,6 +585,7 @@ def test_v5_e3_leader_must_be_named_as_the_one_that_fell_most(cases):
     assert not d("Botswana is in the data.", _yoy(year, rank_by="percent"))
     assert d("In Mt, Russia fell most; by percentage, the largest fall was Botswana's.", _yoy(year), _yoy(year, rank_by="percent"))
     pct, mt = _yoy(year, rank_by="percent"), _yoy(year)
+    assert not d("Russia did not fall the most.", mt) and not d("Russia didn't fall the most.", mt)
     assert not d("Russia is in the dataset but Botswana fell the most.", mt)
     assert d("Russia is in the dataset but Botswana fell the most.", pct)
     assert d("While Russia fell in Mt, the largest percentage fall was Botswana's.", pct)

@@ -295,6 +295,7 @@ class Figure:
     accept: list[float]
     kind: str = "exact"
     pct: list[float] = field(default_factory=list)
+    small_need_decimals: bool = False  # among many accepted figures, one under 10 counts only when written with a decimal: "1.4", not any "1"
     strict: bool = False  # a chart read: "6,100" or "6.1 Gt" is an eyeballed round number, not the figure 6,125.21
 
     def ok(self, answer: str) -> bool:
@@ -302,6 +303,8 @@ class Figure:
             if any(abs(n.value - abs(v)) <= 0.5 + 1e-9 for v in self.pct) and not n.is_year:
                 return True
             for v in self.accept:
+                if self.small_need_decimals and abs(v) < 10 and not n.decimals:
+                    continue
                 if self.strict:
                     tol = 0.5 * 10 ** -n.decimals
                     if tol <= 0.002 * abs(v) and abs(n.value - v) <= tol + 1e-9:
@@ -469,6 +472,8 @@ class LeaderNamed:
         for sentence in re.split(r"(?<=[.!?])\s+|\n+|;", answer.replace("*", "")):
             for m in re.finditer(r"\b(most|largest|biggest|steepest|sharpest|greatest|furthest)\b", sentence, re.I):
                 before, after = sentence[:m.start()], re.split(r",", sentence[m.end():])[0]
+                if re.search(r"(?:\b(?:not|never)\b(?! only| just)|n['’]t\b)[^,]{0,25}$", before, re.I):
+                    continue  # "Russia did not fall the most"
                 # whose superlative it is: the country before it in the same clause, else the first after it, else the last one before it at all
                 near = (re.findall(rf"\b({names})\b", before.split(",")[-1], re.I)[-1:] or re.findall(rf"\b({names})\b", after, re.I)[:1]
                         or re.findall(rf"\b({names})\b", before, re.I)[-1:])

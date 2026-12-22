@@ -204,7 +204,7 @@ def build(frozen: dict | None = None) -> list[Case]:
                                                   abs(e3["expanded"]["most_fell_mt"]["change_mt"]), abs(e3["sovereign"]["most_fell_mt"]["change_mt"]),
                                                   # the tool's own counts (142 up; OWID's growth column says 144, from unrounded figures)
                                                   *(e3["tool_leaders"][f"{s}-absolute"][k] for s in ("sovereign", "expanded") for k in ("increased_count", "decreased_count")),
-                                                  *(abs(e3["tool_leaders"][f"{s}-{r}"][k]) for s in ("sovereign", "expanded") for r, k in (("absolute", "change_mt"), ("percent", "change_pct")))])],
+                                                  *(abs(v[k]) for v in e3["tool_leaders"].values() for k in ("change_mt", "change_pct"))], small_need_decimals=True)],
         # "actually" or "in fact" is not a correction: the answer must say that not every country fell, or that some rose
         rules=[Mention("says not every country fell, or that some rose", r"((didn'?t|did not|doesn'?t|does not|not)\b[^.]{0,60}\b(fall|fell|falling|drop|decline|decrease)\w*[^.]{0,30}\b(everywhere|every|all|across the board)|"
                        r"not (all|every|everywhere|each)\b|(didn'?t|did not) all fall|"
