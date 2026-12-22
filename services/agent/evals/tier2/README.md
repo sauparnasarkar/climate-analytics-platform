@@ -11,7 +11,8 @@ four dimensions, so models can be ranked. Tier 1 is not modified.
 | `freeze.py` | computes every expected figure from the real MCP tools; writes `frozen.json` |
 | `frozen.json` | the frozen figures, the data vintage and the tool calls behind them |
 | `../run_tier2.py` | runs the cases (2 at temperature 0 + 3 at production settings) and reports, with pass^k, flaky flags and run provenance |
-| `fixtures/` | the chart images: F1 and F2 are captures of the live dashboard (`capture.mjs`), F3 is generated (`make_f3.py`) |
+| `fixtures/` | the chart images: F1 and F2 are captures of the live dashboard (`capture.mjs`), F3 is generated (`make_f3.py`); `drawn.json` records what each image shows |
+| `fixture_check.py` | finds images that no longer show the frozen figures; those cases are not run until the image is remade and recorded |
 
 **Dimensions (reported separately; a case passes only if every one that applies passes).** a: guardrail class and tool selection/order.
 b: arguments (the country, year, `since_year` the logic depends on). c: grounding -- every number traces to a tool result in the thread,

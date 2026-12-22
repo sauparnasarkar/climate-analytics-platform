@@ -290,3 +290,33 @@ def test_pass_k_needs_every_planned_production_run(tmp_path, capsys, done, held)
     mod, path = _results(tmp_path, *[f"production-settings-{i + 1}" for i in range(done)])
     mod.report(path)
     assert f"| E1 | - | {done}/{done} | {held} |" in capsys.readouterr().out
+
+
+def test_pass_k_counts_planned_cases_that_never_started(tmp_path, capsys):
+    mod, path = _results(tmp_path, *[f"production-settings-{i}" for i in (1, 2, 3)])
+    data = json.loads(path.read_text())
+    data["expected"]["case_ids"] = ["A1", "E1", "E2", "F1"]
+    path.write_text(json.dumps(data))
+    mod.report(path)
+    out = capsys.readouterr().out
+    assert "pass^k 1/3 cases" in out and "| E Guardrail boundary | 3/3 | 1/2 |" in out
+
+
+# ---- chart images
+
+def test_the_committed_chart_images_show_the_frozen_figures():
+    from fixture_check import stale_fixtures
+
+    frozen = json.loads(t2cases.FROZEN_PATH.read_text())
+    assert {c for c, v in frozen["cases"].items() if "fixture" in v} == {"F1", "F2", "F3"}
+    assert stale_fixtures(frozen) == {}
+
+
+def test_a_refreshed_figure_or_an_unrecorded_image_is_stale():
+    from fixture_check import DRAWN_PATH, stale_fixtures
+
+    frozen, drawn = json.loads(t2cases.FROZEN_PATH.read_text()), json.loads(DRAWN_PATH.read_text())
+    frozen["cases"]["F3"]["years"] = [2024, 2025, 2026]
+    drawn["F1"]["image_sha256"] = "another image"
+    stale = stale_fixtures(frozen, drawn)
+    assert set(stale) == {"F1", "F3"} and "years" in stale["F3"] and "image_sha256" in stale["F1"]

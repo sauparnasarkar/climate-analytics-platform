@@ -8,7 +8,7 @@ against the production MCP server) and commit the result:
     MCP_SERVER_URL=http://127.0.0.1:8765/mcp .venv/bin/python evals/tier2/freeze.py evals/tier2/frozen.json
 
 The file carries the data vintage (the API's `generated_at`, the latest data year, the retrieval time). After a data refresh the
-figures move: re-run this, read the diff, and treat `run_tier2.py`'s vintage warning as a prompt to do so.
+figures move: re-run this, read the diff, remake any chart image it warns about (see `fixture_check.py`), and treat `run_tier2.py`'s vintage warning as a prompt to do so.
 """
 
 from __future__ import annotations
@@ -22,6 +22,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from agent.mcp_client import get_mcp_tools  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fixture_check import stale_fixtures  # noqa: E402
 
 TOOLS: dict = {}
 PROV: list[dict] = []
@@ -178,6 +181,8 @@ async def main() -> None:
     }
     out_path.write_text(json.dumps(frozen, indent=1, default=str))
     print(json.dumps({"vintage": frozen["vintage"], "cases": {k: v for k, v in cases.items() if k in ("F2", "F3", "G1")}}, indent=1, default=str))
+    for cid, why in stale_fixtures(json.loads(json.dumps(frozen, default=str))).items():
+        print(f"WARNING {cid} will not run: {why}", file=sys.stderr)
 
 
 if __name__ == "__main__":

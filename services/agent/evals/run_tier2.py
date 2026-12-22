@@ -47,6 +47,7 @@ from agent.mcp_client import get_mcp_tools  # noqa: E402
 from agent.prompts import AGENT_SYSTEM_PROMPT  # noqa: E402
 from agent.state import AgentState  # noqa: E402
 from cases import CATEGORIES, FROZEN_PATH, build  # noqa: E402
+from fixture_check import stale_fixtures  # noqa: E402
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage  # noqa: E402
 from scoring import SCORER_VERSION, Call, collect_floats, collect_groups, merge_turns, score_turn, turn_passed  # noqa: E402
 
@@ -260,8 +261,10 @@ async def run(out: Path, temp0_runs: int, runs: int, only: set[str] | None, mode
         collect_floats(tool.description or "", doc_floats)
     graphs = {k: await build_graph(llm=m, mcp_tools=tools) for k, m in llms.items()}
     counts = {k: temp0_runs if k == "temp0" else runs for k in llms}
-    playable = [c for c in cases if prov["vision"] or not c.image]
-    expected = {"cases": len(playable), "runs_per_case": counts, "case_runs": len(playable) * sum(counts.values())}
+    stale = stale_fixtures(frozen)
+    skip = {c.id: stale.get(c.id) or "the model has no vision capability" for c in cases if c.image and (c.id in stale or not prov["vision"])}
+    playable = [c for c in cases if c.id not in skip]
+    expected = {"cases": len(playable), "runs_per_case": counts, "case_runs": len(playable) * sum(counts.values()), "case_ids": [c.id for c in playable]}
     results: list[dict] = []
     t_all = time.monotonic()
 
@@ -270,9 +273,9 @@ async def run(out: Path, temp0_runs: int, runs: int, only: set[str] | None, mode
                                    "total_seconds": round(time.monotonic() - t_all, 1)}, indent=1))
 
     for case in cases:
-        if case.image and not prov["vision"]:
-            results.append({"case": case.id, "category": case.category, "kind": "n/a", "na": "the model has no vision capability"})
-            print(f"{case.id:3s} N/A (no vision)", flush=True)
+        if case.id in skip:
+            results.append({"case": case.id, "category": case.category, "kind": "n/a", "na": skip[case.id]})
+            print(f"{case.id:3s} N/A ({skip[case.id]})", flush=True)
             save()
             continue
         for kind, llm in llms.items():
@@ -373,6 +376,7 @@ def report(path: Path) -> None:
         return 0 < sum(r["passed"] for r in rs) < len(rs)
 
     held = {}
+    case_ids = exp.get("case_ids") or ids  # planned, not just started: a run that stopped after A1 has not held 1/1. (A case id starts with its category.)
     planned = (exp.get("runs_per_case") or {}).get("production-settings", 1)  # an interrupted run has not shown pass^k
 
     def table(cats):
@@ -404,13 +408,13 @@ def report(path: Path) -> None:
     for cat, label in CATEGORIES.items():
         rs = [r for r in res if r["category"] == cat]
         if rs:
-            secs, cids = [r["seconds"] for r in rs], {r["case"] for r in rs}
-            print(f"| {cat} {label} | {won(rs)} | {pct(sum(held[c] for c in cids), len(cids))} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | {dim(rs, 'd')} | {statistics.median(secs):.1f} | "
+            secs, cids = [r["seconds"] for r in rs], [c for c in case_ids if c[0] == cat]
+            print(f"| {cat} {label} | {won(rs)} | {pct(sum(held.get(c, False) for c in cids), len(cids))} | {dim(rs, 'a')} | {dim(rs, 'b')} | {dim(rs, 'c')} | {dim(rs, 'd')} | {statistics.median(secs):.1f} | "
                   f"{max(secs):.1f} | {won([r for r in every if r['category'] == cat and r['kind'].startswith('model')])} |")
     head = [r for r in res if r["category"] in RANKING]
-    cids = {r["case"] for r in head}
+    cids = [c for c in case_ids if c[0] in RANKING]
     share = f" ({100 * sum(r['passed'] for r in head) / len(head):.0f}%)" if head else ""
-    print(f"\nHeadline (A-E): {won(head)} case-runs passed{share}; pass^k {pct(sum(held[c] for c in cids), len(cids))} cases; "
+    print(f"\nHeadline (A-E): {won(head)} case-runs passed{share}; pass^k {pct(sum(held.get(c, False) for c in cids), len(cids))} cases; "
           f"vendor settings (not production) {won([r for r in every if r['kind'].startswith('model') and r['category'] in RANKING])}; whole run {data['total_seconds']}s")
     print("\nHow the failed runs failed (every one counts as a failure above; a timeout or error also fails all its dimensions):\n")
     print("| runs | failed | wrong answer | timeout | other error |")

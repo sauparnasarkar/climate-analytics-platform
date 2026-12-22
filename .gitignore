@@ -49,6 +49,7 @@ services/agent/bak/
 
 # Generated artefacts — not part of the notebook template
 make_*.py
+!services/agent/evals/tier2/fixtures/make_f3.py
 .claude/settings.local.json
 
 # Scratch folder: holds a Google OAuth client secret (never commit) and other local-only files
