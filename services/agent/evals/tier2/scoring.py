@@ -474,6 +474,9 @@ class LeaderNamed:
                 before, after = sentence[:m.start()], re.split(r",", sentence[m.end():])[0]
                 if re.search(r"(?:\b(?:not|never)\b(?! only| just)|n['’]t\b)[^,]{0,25}$", before, re.I):
                     continue  # "Russia did not fall the most"
+                clause = before.split(",")[-1] + m.group() + after
+                if re.search(r"\b(ros|ris|increas|grew|grow|climb|gain)\w*", clause, re.I) and not re.search(r"\b(f[ae]ll|declin|decreas|drop|cut|reduc|down)\w*", clause, re.I):
+                    continue  # "Russia's emissions rose the most"
                 # whose superlative it is: the country before it in the same clause, else the first after it, else the last one before it at all
                 near = (re.findall(rf"\b({names})\b", before.split(",")[-1], re.I)[-1:] or re.findall(rf"\b({names})\b", after, re.I)[:1]
                         or re.findall(rf"\b({names})\b", before, re.I)[-1:])
