@@ -134,7 +134,8 @@ def _cap_historical(result: dict, query: str) -> bool:
             for k in ("values", "per_capita", "per_gdp", "yoy_pct_change")
         }
         values = {y: v for y, v in by_year["values"].items() if v is not None}
-        a, b = values.get(start), values.get(last)
+        own_last = max(values, default=None)  # a country's data can end before the others'
+        a, b = values.get(start), values.get(own_last)
         peak = max(values, key=values.get, default=None)
         latest = {
             k: max(((y, v) for y, v in by_year[k].items() if v is not None), default=(None, None))
@@ -144,6 +145,8 @@ def _cap_historical(result: dict, query: str) -> bool:
             [
                 s.get("name"),
                 *(_short(values.get(y)) for y in years),
+                own_last,
+                _short(b),
                 round((b - a) / a * 100, 1) if a and b is not None and a > 0 else None,
                 peak,
                 _short(values.get(peak)),
@@ -161,7 +164,9 @@ def _cap_historical(result: dict, query: str) -> bool:
         "columns": [
             "country",
             *(str(y) for y in years),
-            f"change_pct_{start}_to_{last}",
+            "latest_year",
+            "latest_value",
+            f"change_pct_{start}_to_latest",
             "peak_year",
             "peak_value",
             "per_capita_latest_year",
