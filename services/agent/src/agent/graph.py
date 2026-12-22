@@ -38,6 +38,7 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import BaseTool
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
@@ -53,7 +54,8 @@ from .follow_ups import follow_up_links
 from .kpis import build_kpis, scenario_lead
 from .llm import get_llm
 from .mcp_client import get_mcp_tools
-from .payload_cap import cap_for_model
+from .payload_cap import cap_for_model, compact_json
+from .prompt_limit import estimate_tokens, fit_messages, fit_payload, message_tokens
 from .progress_labels import progress_label
 from .prompts import (
     AGENT_SYSTEM_PROMPT,
@@ -151,7 +153,7 @@ def _reset_turn_fields() -> dict[str, Any]:
 async def guardrail_router_node(state: AgentState, *, llm: BaseChatModel) -> dict[str, Any]:
     classifier = llm.with_structured_output(_Classification)
     result = await classifier.ainvoke(
-        [SystemMessage(content=GUARDRAIL_SYSTEM_PROMPT), *state.messages, HumanMessage(content=state.current_query)]
+        [SystemMessage(content=GUARDRAIL_SYSTEM_PROMPT), *fit_messages([*state.messages, HumanMessage(content=state.current_query)], reserved=estimate_tokens(GUARDRAIL_SYSTEM_PROMPT))]
     )
     return {
         **_reset_turn_fields(),
@@ -283,8 +285,12 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
         system_message = SystemMessage(
             content=[{"type": "text", "text": AGENT_SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}]
         )
-    messages = [system_message, *state.messages]
+    reserved = estimate_tokens(AGENT_SYSTEM_PROMPT) + sum(estimate_tokens(json.dumps(convert_to_openai_tool(t))) for t in mcp_tools)
+    messages = [system_message, *fit_messages(state.messages, reserved=reserved)]
     ai_message: AIMessage = await bound.ainvoke(messages)
+    if usage := getattr(ai_message, "usage_metadata", None):
+        estimate = reserved + sum(message_tokens(m) for m in messages[1:])
+        logger.info("prompt_tokens node=agent actual=%s estimate=%d", usage.get("input_tokens"), estimate)
     return {"messages": [ai_message]}
 
 
@@ -373,7 +379,7 @@ async def tools_node(
             record = tool_cache[key]
             is_error = isinstance(record.result, dict) and "error" in record.result
             # The model sees the capped view (payload_cap.py); the record keeps the full result.
-            content = record.result["error"] if is_error else json.dumps(cap_for_model(call["name"], record.result)[0])
+            content = record.result["error"] if is_error else compact_json(cap_for_model(call["name"], record.result, state.current_query)[0])
             new_messages.append(
                 ToolMessage(content=content, tool_call_id=call["id"], status="error" if is_error else "success")
             )
@@ -403,11 +409,12 @@ async def tools_node(
                 logger.info("tool_call name=%s cache=miss status=%s elapsed=%.3fs", call["name"], status, elapsed)
                 record = ToolCallRecord(tool_name=call["name"], args=call["args"], result=result, progress_label=label)
                 # SPEC.md §15.4: `record.result` stays full (widget source, thread cache); the model
-                # is handed a capped copy when the tool's payload has anything it can't use.
-                model_view, capped = cap_for_model(call["name"], result)
-                if capped:
+                # is handed a capped copy when the tool's payload has anything it can't use. Always written as
+                # compact JSON, whatever layout the server used.
+                model_view, _ = cap_for_model(call["name"], result, state.current_query)
+                if status == "success" and isinstance(model_view, (dict, list)):
                     tool_message = ToolMessage(
-                        content=json.dumps(model_view),
+                        content=compact_json(model_view),
                         tool_call_id=call["id"],
                         status=tool_message.status,
                         name=tool_message.name,
@@ -574,7 +581,7 @@ async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dic
     tool_errors, _ = triage_failures(state.tool_calls)
     if tool_errors:
         payload_fields["tool_errors"] = tool_errors
-    payload = json.dumps(payload_fields)
+    payload = fit_payload(payload_fields, reserved=estimate_tokens(COMPOSE_RESPONSE_SYSTEM_PROMPT))
     logger.info("compose_payload chars=%d", len(payload))
     result = await structured.ainvoke([SystemMessage(content=COMPOSE_RESPONSE_SYSTEM_PROMPT), HumanMessage(content=payload)])
     return {"response_text": result.response_text}

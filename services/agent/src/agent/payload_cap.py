@@ -8,14 +8,19 @@ SPEC.md §5.1 convention 3), so this server-agnostic trimming lives on the agent
 What is capped is only what the model cannot use: long evenly-sampled series (its `summary`,
 `fit` and envelope already describe the full series), and bulky provenance/diagnostic blocks that
 answer no question (per-source methodology prose, the land-use weight scan). Envelope fields
-(`note`, `caveats`, `attribution`) and every `summary` are never touched. Tools not listed here
-(all the Stage 1 emissions tools) pass through unchanged.
+(`note`, `caveats`, `attribution`) and every `summary` are never touched. Yearly emissions for more
+than MAX_FULL_SERIES countries become one row per country: in full, 39 countries were 67,000 tokens.
+Tools not listed here pass through unchanged, and prompt_limit.py bounds the whole prompt.
 """
 
 from __future__ import annotations
 
 import copy
+import json
+import re
 from typing import Any
+
+from .summaries import _start_year
 
 MODEL_POINT_CAP = 25
 SAMPLE_NOTE = (
@@ -25,6 +30,11 @@ SAMPLE_NOTE = (
 # Source-record fields that are long prose or URLs, not answer material; the licence, coverage,
 # release and caveats stay.
 _SOURCE_DROP = ("methodology", "citations", "required_citation_format", "source_urls", "land_use_license_note")
+
+
+def compact_json(value: Any) -> str:
+    """JSON as every model sees it: no layout, and "CO₂" as itself instead of an escape."""
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
 def sample_evenly(items: list, cap: int = MODEL_POINT_CAP) -> list:
@@ -93,6 +103,51 @@ def _cap_methodology(result: dict) -> bool:
     return False
 
 
+MAX_FULL_SERIES = 5
+_ROW_YEARS = (1990, 2000, 2010, 2020)
+_YEAR_IN_QUERY = re.compile(r"\b(?:19|20)\d\d\b")
+
+
+def _short(value: Any) -> Any:
+    return value if not isinstance(value, (int, float)) else round(value, 1 if abs(value) >= 10 else 3)
+
+
+def _cap_historical(result: dict, query: str) -> bool:
+    """One row per country: the start of each decade, any year the question names and the latest year, then the change, the peak and the latest
+    per-capita and year-on-year figures. A repeat of the call in a later turn is built for that turn's question."""
+    series = [s for s in result.get("series") or [] if isinstance(s, dict)]
+    if len(series) <= MAX_FULL_SERIES:
+        return False
+    all_years = sorted({y for s in series for y in s.get("years") or []})
+    if not all_years:
+        return False
+    first, last = all_years[0], all_years[-1]
+    asked = {int(y) for y in _YEAR_IN_QUERY.findall(query)}
+    years = sorted(({first, last, *_ROW_YEARS} | asked) & set(all_years))
+    start = _start_year(query)
+    start = start if start in years else first
+    rows = []
+    for s in series:
+        by_year = {k: dict(zip(s.get("years") or [], s.get(k) or [])) for k in ("values", "per_capita", "yoy_pct_change")}
+        values = {y: v for y, v in by_year["values"].items() if v is not None}
+        a, b = values.get(start), values.get(last)
+        peak = max(values, key=values.get, default=None)
+        rows.append(
+            [s.get("name"), *(_short(values.get(y)) for y in years), round((b - a) / a * 100, 1) if a and b is not None and a > 0 else None,
+             peak, _short(values.get(peak)), _short(by_year["per_capita"].get(last)), _short(by_year["yoy_pct_change"].get(last))]
+        )
+    result["series"] = {
+        "columns": ["country", *(str(y) for y in years), f"change_pct_{start}_to_{last}", "peak_year", "peak_value", f"per_capita_{last}", f"yoy_pct_{last}"],
+        "rows": rows,
+    }
+    return True
+
+
+ROWS_NOTE = (
+    "One row per country instead of every year; the user's chart has them all. For other years, call again with at most "
+    f"{MAX_FULL_SERIES} countries. Do not split a list you already have here into several calls."
+)
+
 _CAPPERS = {
     "get_co2_concentration": _cap_points,
     "get_temperature_anomaly": _cap_points,
@@ -104,8 +159,14 @@ _CAPPERS = {
 }
 
 
-def cap_for_model(tool_name: str, result: Any) -> tuple[Any, bool]:
+def cap_for_model(tool_name: str, result: Any, query: str = "") -> tuple[Any, bool]:
     """(what the model sees, whether anything was trimmed). The input is never mutated."""
+    if tool_name == "get_historical_emissions" and isinstance(result, dict) and "error" not in result:
+        view = dict(result)
+        if not _cap_historical(view, query):
+            return result, False
+        view["model_view_note"] = ROWS_NOTE
+        return view, True
     capper = _CAPPERS.get(tool_name)
     if capper is None or not isinstance(result, dict) or "error" in result:
         return result, False

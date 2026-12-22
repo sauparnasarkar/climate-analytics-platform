@@ -14,7 +14,7 @@ from mcp import Client
 import mcp_server.client as mcp_client
 from mcp_server.client import NO_DETAIL, ApiClient, error_detail
 from mcp_server.resolution import ALIASES, CountryLists, CountryResolutionError, resolve_country
-from mcp_server.server import mcp
+from mcp_server.server import _compact, mcp
 
 # The real country lists (names only), captured from `list_countries` on 2026-12-22: the matching rules are only as good as the names they meet.
 LISTS = CountryLists(**json.loads((Path(__file__).parent / "country_lists.json").read_text()))
@@ -123,3 +123,22 @@ async def test_the_share_ranking_summary_carries_each_countrys_share_of_that_yea
     body = await get_country_cumulative_share()
     for top, row in zip(body["summary"]["top"], body["rows"]):
         assert top["annual_share_pct"] == round(row["annual_share_pct"], 2)
+
+
+async def test_every_result_is_compact_json_and_nothing_else_changes(api_client):
+    async with Client(mcp) as client:
+        for name, args in (("list_countries", {}), ("get_historical_emissions", {"countries": ["China"]}), ("get_top_emitters", {})):
+            result = await client.call_tool(name, args)
+            text = result.content[0].text
+            assert text == json.dumps(json.loads(text), ensure_ascii=False, separators=(",", ":")), name
+            assert result.structured_content in (None, json.loads(text)), name
+
+
+@pytest.mark.parametrize("text", ["plain text", "{not json", "", "[broken"])
+def test_text_that_is_not_json_is_left_alone(text):
+    assert _compact(text) == text
+
+
+def test_compacting_keeps_every_value():
+    value = {"a": [1.0, 2.5, None, True, 12417.493, 1e-07], "b": "CO₂\n line", "c": {}}
+    assert json.loads(_compact(json.dumps(value, indent=2))) == value

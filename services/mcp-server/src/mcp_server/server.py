@@ -13,7 +13,9 @@ Cloudflare Access's job, not this server's -- see SPEC.md §8.2 for why.
 
 from __future__ import annotations
 
+import json
 import os
+from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
@@ -124,7 +126,29 @@ and get_methodology_notes(topic='climate'). Quote their `summary`, mention their
 not proof of cause, and never attribute a global temperature change to any single country.\
 """
 
-mcp = MCPServer("climate-emissions", instructions=SERVER_INSTRUCTIONS)
+def _compact(text: str) -> str:
+    """The same JSON without layout; anything that isn't a JSON object or list is returned as it is."""
+    if not text.lstrip().startswith(("{", "[")):
+        return text
+    try:
+        return json.dumps(json.loads(text), ensure_ascii=False, separators=(",", ":"))
+    except ValueError:
+        return text
+
+
+class CompactMCPServer(MCPServer):
+    """The SDK writes a tool's result as JSON with a two-space indent and no setting to change it. For a table of figures that puts every number on a line of
+    its own and about doubles what a model has to read (SPEC.md §3.6). Only the layout changes: `structured_content` and errors are untouched."""
+
+    async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
+        result = await super().call_tool(name, arguments, context)
+        for block in getattr(result, "content", None) or []:
+            if getattr(block, "type", None) == "text":
+                block.text = _compact(block.text)
+        return result
+
+
+mcp = CompactMCPServer("climate-emissions", instructions=SERVER_INSTRUCTIONS)
 
 
 @mcp.tool()

@@ -141,6 +141,11 @@ Every tool returns structured data (+ optional `scope_note` per §3.2) and never
 directive. UI selection is a separate, later concern (Stage 3 of the broader project) —
 this separation is what keeps this stage decoupled from the generative-UI stage.
 
+### 3.6 Compact JSON
+Every tool's text result is JSON without layout (2026-12-22). The SDK writes it with a two-space indent and has no setting for it
+(`func_metadata.py`), which puts each number of a series on its own line and about doubles what a model reads.
+`CompactMCPServer.call_tool` rewrites the text; values, `structured_content` and error messages are unchanged.
+
 ## 4. Dependency on API changes
 
 `get_historical_emissions` and `get_gas_composition_by_decade` (§5) both require the `scope`
