@@ -97,9 +97,14 @@ def _peak(s: dict) -> dict:
 
 
 _QUERY_YEAR = re.compile(r"\b(?:19|20)\d\d\b")
+_LOWEST = re.compile(r"\b(?:lowest|least|smallest|fewest|cleanest)\b", re.IGNORECASE)
+_RATES = [
+    (re.compile(r"\b(?:carbon[- ]intensity|intensity|per[- ](?:unit of )?gdp)\b", re.IGNORECASE), "per_gdp", "carbon intensity"),
+    (re.compile(r"\bper[- ](?:capita|person|head)\b", re.IGNORECASE), "per_capita", "per-capita emissions"),
+]
 
 
-def _latest_rates(s: dict, query: str = "") -> dict:
+def _latest_rates(s: dict, last_year: int, query: str = "") -> dict:
     """Latest rate/intensity values with their own years, plus the latest year-on-year change."""
     years, out = s.get("years") or [], {}
     pc = _first_last(s.get("per_capita") or [], years)
@@ -108,9 +113,10 @@ def _latest_rates(s: dict, query: str = "") -> dict:
     per_gdp = _first_last(s.get("per_gdp") or [], years)
     if per_gdp:
         out["last_per_gdp_year"], out["last_per_gdp"] = per_gdp[1][0], round(per_gdp[1][1], 3)
-    yoy = _first_last(s.get("yoy_pct_change") or [], years)
-    if yoy:
-        out["last_yoy_year"], out["last_yoy_pct"] = yoy[1][0], round(yoy[1][1], 1)
+    # Only for the series' own latest year: "last year" must not be answered with an older year's change.
+    yoy = dict(zip(years, s.get("yoy_pct_change") or [])).get(last_year)
+    if yoy is not None:
+        out["last_yoy_pct"] = round(yoy, 1)
     by_year = {
         key: dict(zip(years, s.get(key) or []))
         for key in ("per_capita", "per_gdp")
@@ -128,27 +134,20 @@ def _choose_series(rows: list[dict], query: str) -> tuple[list[dict], str | None
     (39 of them alphabetically left out Vietnam, the answer), and a note saying how."""
     if len(rows) <= MAX_SUMMARY_SERIES:
         return rows, None
-    per_gdp = bool(re.search(r"\b(?:carbon intensity|per[- ]gdp|intensity)\b", query, re.IGNORECASE))
-    per_capita = bool(re.search(r"\bper[- ]capita\b", query, re.IGNORECASE))
-    years = sorted({int(y) for y in _QUERY_YEAR.findall(query)})
-    rate_year = years[-1] if years else None
     falls = bool(_FALL.search(query)) and not _RISE.search(query)
-    if per_gdp:
-        key = f"per_gdp_{rate_year}" if rate_year else "last_per_gdp"
-        rows = sorted(rows, key=lambda x: x.get(key) or 0, reverse=True)
-        how = f"carbon intensity in {rate_year}, largest first" if rate_year else "latest carbon intensity, largest first"
-        return rows[:MAX_SUMMARY_SERIES], f"{MAX_SUMMARY_SERIES} of {len(rows)} countries, chosen by {how}."
-    if per_capita:
-        key = f"per_capita_{rate_year}" if rate_year else "last_per_capita"
-        rows = sorted(rows, key=lambda x: x.get(key) or 0, reverse=True)
-        how = f"per-capita emissions in {rate_year}, largest first" if rate_year else "latest per-capita emissions, largest first"
-        return rows[:MAX_SUMMARY_SERIES], f"{MAX_SUMMARY_SERIES} of {len(rows)} countries, chosen by {how}."
     if falls or _RISE.search(query) or _start_year(query):
         missing = float("inf") if falls else float("-inf")
         rows = sorted(rows, key=lambda x: x["change_pct"] if x["change_pct"] is not None else missing, reverse=not falls)
         starts = sorted({x["change_from_year"] for x in rows})
         since = f"since {starts[0]}" if len(starts) == 1 else "since each one's change_from_year"
         how = f"percentage change {since}, {'largest falls' if falls else 'largest'} first"
+    elif rate := next((r for r in _RATES if r[0].search(query)), None):
+        # Only when the question isn't about change: "the largest increase, and its per-capita figure" is.
+        _, key, label = rate
+        year = max((int(y) for y in _QUERY_YEAR.findall(query)), default=None)
+        field, lowest = f"{key}_{year}" if year else f"last_{key}", bool(_LOWEST.search(query))
+        rows = sorted(rows, key=lambda x: (False, x[field] if lowest else -x[field]) if x.get(field) is not None else (True, 0))
+        how = (f"{label} in {year}" if year else f"latest {label}") + (", smallest first" if lowest else ", largest first")
     else:
         rows = sorted(rows, key=lambda x: x["last_value"], reverse=True)
         how = "latest value, largest first"
@@ -163,7 +162,7 @@ def _historical_summary(r: dict, query: str = "") -> dict | None:
             (y0, v0), (y1, v1) = fl
             rows.append(
                 {"name": s.get("name"), "first_year": y0, "first_value": round(v0, 1), "last_year": y1, "last_value": round(v1, 1)}
-                | _change(s, query) | _peak(s) | _latest_rates(s, query)
+                | _change(s, query) | _peak(s) | _latest_rates(s, y1, query)
             )
     if not rows:
         return None

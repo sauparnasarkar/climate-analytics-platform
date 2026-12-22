@@ -31,7 +31,7 @@ def test_per_capita_is_the_latest_available_and_names_its_year():
         yoy_pct_change=[None, 1, 1, -0.08],
     )
     row = s["series"][0]
-    assert (row["last_year"], row["last_per_capita_year"], row["last_per_capita"], row["last_yoy_year"], row["last_yoy_pct"]) == (2025, 2005, 8.75, 2025, -0.1)
+    assert (row["last_year"], row["last_per_capita_year"], row["last_per_capita"], row["last_yoy_pct"]) == (2025, 2005, 8.75, -0.1)
     assert (row["last_per_gdp_year"], row["last_per_gdp"]) == (2005, 0.346)
     assert s["per_capita_unit"] == "t CO₂ per person"
 
@@ -43,9 +43,8 @@ def test_missing_rates_are_left_out():
     assert "per_capita_unit" not in bare and "last_per_capita" not in bare["series"][0]
 
 
-def test_yoy_uses_its_latest_available_year():
-    row = _one(values=[1, 2, 3, 4], yoy_pct_change=[None, 1, 2, None])["series"][0]
-    assert (row["last_yoy_year"], row["last_yoy_pct"]) == (2005, 2)
+def test_an_older_years_change_is_not_given_as_the_latest():
+    assert "last_yoy_pct" not in _one(values=[1, 2, 3, 4], yoy_pct_change=[None, 1, 2, None])["series"][0]
 
 
 @pytest.mark.parametrize(
@@ -111,3 +110,27 @@ def test_historical_rate_questions_use_the_named_year(query, field, year):
     assert summary["series"][0]["name"] == "Aland"
     assert summary["series"][0][field] == len(body["series"])
     assert "in " in summary["series_note"]
+
+
+A1 = ("Among the major emitters in the expanded country set, which country had the largest percentage increase in CO2 emissions between 2000 and the latest year, "
+      "and how does its latest per-capita figure compare with the United States'?")
+
+
+@pytest.mark.parametrize(
+    "query, first, how",
+    [
+        (A1, "Vietnam", "percentage change since 2000, largest first"),
+        ("Which country's emissions fell the most, and what is its carbon intensity?", "Aland", "percentage change since 1990, largest falls first"),
+        ("Which country has the lowest per-capita emissions?", "C05", "latest per-capita emissions, smallest first"),
+        ("Which emits the most per person?", "C09", "latest per-capita emissions, largest first"),
+        ("Which country has the lowest carbon intensity in 2005?", "C07", "carbon intensity in 2005, smallest first"),
+    ],
+)
+def test_a_change_question_that_mentions_a_rate_is_still_about_change(query, first, how):
+    body = _many()
+    for row in body["series"]:
+        row["per_capita"] = [1, 1, 1, {"C05": 0.1, "C09": 50}.get(row["name"], 5)]
+        row["per_gdp"] = [1, 1, 0.01 if row["name"] == "C07" else 1, 1]
+    body["series"][3]["per_capita"] = body["series"][3]["per_gdp"] = [None] * 4  # no figure: never first
+    s = _historical_summary(body, query)
+    assert s["series"][0]["name"] == first and s["series_note"] == f"12 of 39 countries, chosen by {how}."
