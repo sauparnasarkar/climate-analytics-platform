@@ -59,6 +59,11 @@ ALIASES = {
     "republic of congo": "Congo",
     "congo republic": "Congo",
     "congo-brazzaville": "Congo",
+    "republic of korea": "South Korea",
+    "rok": "South Korea",
+    "democratic people's republic of korea": "North Korea",
+    "democratic people’s republic of korea": "North Korea",
+    "dprk": "North Korea",
     "micronesia": "Micronesia (country)",
 }
 

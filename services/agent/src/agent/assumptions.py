@@ -34,6 +34,8 @@ _BOTH = {
 _SAME_COUNTRY = {
     "republic of the congo": "congo", "the republic of the congo": "congo", "republic of congo": "congo", "congo-brazzaville": "congo",
     "democratic republic of the congo": "democratic republic of congo", "the democratic republic of congo": "democratic republic of congo",
+    "republic of korea": "south korea", "the republic of korea": "south korea", "rok": "south korea",
+    "dprk": "north korea", "democratic people's republic of korea": "north korea", "democratic people’s republic of korea": "north korea",
     "usa": "united states", "us": "united states", "uk": "united kingdom",
     "drc": "democratic republic of congo", "dr congo": "democratic republic of congo",
 }
@@ -151,4 +153,8 @@ def _full_name(dataset_name: str) -> re.Pattern:
         return re.compile(r"(?<!democratic )\brepublic of (?:the )?congo\b|\bcongo[- (]+brazzaville", re.I)
     if dataset_name == "Democratic Republic of Congo":
         return re.compile(r"\bdemocratic republic of (?:the )?congo\b|\bdr congo\b|\bdrc\b|\bcongo[- (]+kinshasa", re.I)
+    if dataset_name == "South Korea":
+        return re.compile(r"\bsouth korea\b|(?<!people's )(?<!people’s )(?<!peoples )(?<!democratic )\brepublic of korea\b|\brok\b", re.I)
+    if dataset_name == "North Korea":
+        return re.compile(r"\bnorth korea\b|\bdemocratic people['’]?s republic of korea\b|\bdprk\b|\bd\.p\.r\.k\b", re.I)
     return re.compile(rf"\b{re.escape(dataset_name)}\b", re.I)
