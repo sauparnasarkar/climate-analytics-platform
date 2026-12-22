@@ -57,8 +57,7 @@ _REGIONS = {
 _REGION = re.compile(rf"\b(?:(?P<country>{_COUNTRY_NAMED_LIKE_A_REGION})|{'|'.join(f'(?P<r{i}>{p})' for i, p in enumerate(_REGIONS))})(?!\w)", re.I)
 
 
-def region_note(query: str) -> str | None:
-    """The fixed sentence for a question that names a region: no tool has a total for one."""
+def named_regions(query: str) -> list[str]:
     names: list[str] = []
     for m in _REGION.finditer(" ".join(query.split())):
         if m.lastgroup == "country":
@@ -66,6 +65,12 @@ def region_note(query: str) -> str | None:
         name = list(_REGIONS.values())[int(m.lastgroup[1:])] or m.group().title().replace("European", "Europe")
         if name not in names:
             names.append(name)
+    return names
+
+
+def region_note(query: str) -> str | None:
+    """The fixed sentence for a question that names a region: no tool has a total for one."""
+    names = named_regions(query)
     return f"The dataset has no regional total for {_join(names, 'or')}: it has figures for individual countries only." if names else None
 
 

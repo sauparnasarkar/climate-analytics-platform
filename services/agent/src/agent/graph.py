@@ -40,6 +40,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langchain_core.tools import BaseTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_openai import ChatOpenAI
+from openai import LengthFinishReasonError
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
@@ -52,7 +53,9 @@ from .caveats import mandatory_notes
 from .follow_up_prompts import follow_up_prompts
 from .follow_ups import follow_up_links
 from .kpis import build_kpis, scenario_lead
+from .data_years import LatestYear, last_year_note, year_prompt
 from .llm import get_llm
+from .regions import allowed_countries, countries_in, keep_region, label_cut, region_fallback
 from .mcp_client import get_mcp_tools
 from .payload_cap import cap_for_model, compact_json
 from .prompt_limit import estimate_tokens, fit_messages, fit_payload, message_tokens, schema_tokens
@@ -67,7 +70,7 @@ from .prompts import (
     UI_SELECTION_COUNTRY_PROFILE_PROMPT,
 )
 from .state import AgentState, ToolCallRecord, WidgetSpec
-from .assumptions import assumption_notes, region_note
+from .assumptions import assumption_notes, named_regions, region_note
 from .tool_errors import is_crash, triage_failures
 from .ui_selection import build_country_profile_widgets, build_widget, historical_chart_covers, is_error_result
 
@@ -214,6 +217,9 @@ async def opinion_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list
                 ),
             ]
         )
+    except LengthFinishReasonError:
+        logger.warning("opinion_node: output limit reached; using the fixed reply")
+        return {"response_text": OPINION_FALLBACK_TEXT, "suggested_prompts": []}
     except (ValidationError, OutputParserException) as exc:
         # The model answered in plain text instead of the schema. Seen on gpt-oss:120b: 4 of 9 runs of three opinion
         # prompts with the real tool catalog in the prompt (2 of 10 opinion-type cases in the 2026-11-04 battery), e.g.
@@ -272,12 +278,30 @@ async def general_climate_node(state: AgentState, *, llm: BaseChatModel) -> dict
     # isn't explicitly configured off. Reproduced live 2026-08-24: a general_climate_node response
     # crashed finalize with a pydantic ValidationError on response_text.
     text = _text_from_content_blocks(content) if isinstance(content, list) else content
+    if _cut_short(response):
+        text = _whole_sentences(text or "") or CUT_SHORT_TEXT
     text = text or "(no response text)"
     widget = WidgetSpec(intent="text", title="Climate context", source_tool_call="general_climate", props={"text": text})
     return {"response_text": text, "widgets": [widget]}
 
 
-async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[BaseTool]) -> dict[str, Any]:
+CUT_SHORT_TEXT = "I couldn't finish working that one out. Please try asking it another way, for example by naming the countries or years you want."
+CUT_SHORT_NOTE = "Working this out took too long and was stopped early, so the answer may not cover the whole question."
+SUMMARY_CUT_SHORT_TEXT = "The written summary couldn't be finished. The figures are shown below."
+
+
+def _cut_short(message: Any) -> bool:
+    """The model hit its output limit (`llm.OLLAMA_MAX_OUTPUT_TOKENS`): what it wrote is unfinished, or all of it was thinking and there is no text at all."""
+    return (getattr(message, "response_metadata", None) or {}).get("finish_reason") == "length"
+
+
+def _whole_sentences(text: str) -> str:
+    """`text` up to its last finished sentence; "" if it has none."""
+    ends = [m.end() for m in re.finditer(r"[.!?](?=\s|$)", text)]
+    return text[: ends[-1]].strip() if ends else ""
+
+
+async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[BaseTool], latest_year: LatestYear | None = None) -> dict[str, Any]:
     bound = llm.bind_tools(mcp_tools)
     # cache_control on the system block caches AGENT_SYSTEM_PROMPT *and* the ~13 MCP tool
     # schemas bound above -- Anthropic's render order is tools -> system -> messages, so one
@@ -298,17 +322,26 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
     # inject ChatOpenAI directly without setting LLM_PROVIDER), so the env var isn't authoritative
     # over what was actually passed in. ScriptedChatModel (the fake used in tests) isn't a
     # ChatOpenAI instance, so the unit test pinning this block's presence still exercises it.
+    year = await latest_year.get() if latest_year else None
+    prompt = AGENT_SYSTEM_PROMPT + (year_prompt(year) if year else "")
     if isinstance(llm, ChatOpenAI):
-        system_message = SystemMessage(content=AGENT_SYSTEM_PROMPT)
+        system_message = SystemMessage(content=prompt)
     else:
         system_message = SystemMessage(
-            content=[{"type": "text", "text": AGENT_SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}]
+            content=[{"type": "text", "text": prompt, "cache_control": {"type": "ephemeral"}}]
         )
     reserved = message_tokens(system_message) + sum(
         estimate_tokens(compact_json(convert_to_openai_tool(t))) + 8 for t in mcp_tools
     )
     messages = [system_message, *fit_messages(state.messages, reserved=reserved)]
     ai_message: AIMessage = await bound.ainvoke(messages)
+    if _cut_short(ai_message):  # the same question often finishes normally the next time
+        logger.warning("agent_node: output limit reached; trying once more")
+        ai_message = await bound.ainvoke(messages)
+    if _cut_short(ai_message):
+        # Twice. Its text and any tool call in it are unfinished, so neither is used: the answer is written from what this turn has already looked up, if anything.
+        logger.warning("agent_node: output limit reached again; ending the turn")
+        return {"messages": [AIMessage(content=CUT_SHORT_TEXT)], "scope_notes": [*state.scope_notes, CUT_SHORT_NOTE] if state.tool_calls else state.scope_notes}
     if usage := getattr(ai_message, "usage_metadata", None):
         estimate = reserved + sum(message_tokens(m) for m in messages[1:])
         logger.info("prompt_tokens node=agent actual=%s estimate=%d", usage.get("input_tokens"), estimate)
@@ -454,13 +487,19 @@ async def tools_node(
     }
 
 
-async def ui_selection_node(state: AgentState, *, llm: BaseChatModel) -> dict[str, Any]:
+async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_year: LatestYear | None = None) -> dict[str, Any]:
     widgets: list[WidgetSpec] = []
-    for record in state.tool_calls:
+    # SPEC.md §15.18: a question about a region is answered with that region's countries only. `records` is what everything the reader sees is built from.
+    regions = named_regions(state.current_query)
+    allowed = allowed_countries(regions, state.current_query)
+    kept = keep_region(state.tool_calls, allowed) if regions else [(r, False) for r in state.tool_calls]
+    records = [r for r, _ in kept]
+    originals = {id(r): next(o for o in state.tool_calls if o.tool_name == r.tool_name and o.args == r.args) for r, was_cut in kept if was_cut}
+    for record in records:
         if is_error_result(record.result):
             continue  # no widget from a failed call, and no point spending an LLM call on it
         if record.tool_name == "get_country_profile":
-            if historical_chart_covers(record, state.tool_calls):
+            if historical_chart_covers(record, records):
                 # A historical chart for this country is already in the turn: the profile contributes
                 # its KPI card only, and the "chart or card?" LLM judgment call is not needed.
                 widgets.extend(build_country_profile_widgets(record, include_chart=False))
@@ -468,21 +507,27 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel) -> dict[st
             structured = llm.with_structured_output(_CountryProfileSelection)
             start = time.monotonic()
             system_message = SystemMessage(content=UI_SELECTION_COUNTRY_PROFILE_PROMPT)
-            selection = await structured.ainvoke(
-                [
-                    system_message,
-                    *fit_messages(
-                        [HumanMessage(content=state.current_query)],
-                        reserved=message_tokens(system_message)
-                        + schema_tokens(_CountryProfileSelection),
-                    ),
-                ]
-            )
+            try:
+                selection = await structured.ainvoke(
+                    [
+                        system_message,
+                        *fit_messages(
+                            [HumanMessage(content=state.current_query)],
+                            reserved=message_tokens(system_message) + schema_tokens(_CountryProfileSelection),
+                        ),
+                    ]
+                )
+                include_chart = selection.include_chart
+            except LengthFinishReasonError:
+                logger.warning("ui_selection_node: output limit reached; showing the card only")
+                include_chart = False
             logger.info("llm_call node=ui_selection elapsed=%.3fs", time.monotonic() - start)
-            widgets.extend(build_country_profile_widgets(record, include_chart=selection.include_chart))
+            widgets.extend(build_country_profile_widgets(record, include_chart=include_chart))
         else:
             widget = build_widget(record, state.current_query)
             if widget is not None:
+                if id(record) in originals:
+                    label_cut(widget, record, originals[id(record)], _joined(regions))
                 widgets.append(widget)
 
     scope_notes = state.scope_notes
@@ -552,14 +597,15 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel) -> dict[st
         last_text = _text_from_content_blocks(last_text) or ""
     said = [m.content for m in state.messages if isinstance(m, HumanMessage) and isinstance(m.content, str)]
     region = region_note(state.current_query)
-    scope_notes = [*assumption_notes(state.tool_calls, state.current_query, said, last_text), *([region] if region else []), *scope_notes]
+    years = last_year_note(state.current_query, await latest_year.get() if latest_year else None, state.tool_calls)
+    scope_notes = [*assumption_notes(state.tool_calls, state.current_query, said, last_text), *(n for n in (region, years) if n), *scope_notes]
 
     result: dict[str, Any] = {
         "widgets": widgets,
         "scope_notes": scope_notes,
-        "follow_up_links": follow_up_links(state.tool_calls, state.current_query),
-        "follow_up_prompts": follow_up_prompts(state.tool_calls, state.current_query),
-        "kpis": build_kpis(state.tool_calls),
+        "follow_up_links": follow_up_links(records, state.current_query),
+        "follow_up_prompts": [p for p in follow_up_prompts(records, state.current_query) if not regions or countries_in(p) <= allowed],
+        "kpis": build_kpis([r for r, was_cut in kept if not was_cut]),
     }
 
     if not state.tool_calls:
@@ -585,6 +631,8 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel) -> dict[st
         content = last.content
         text = _text_from_content_blocks(content) if isinstance(content, list) else content
         text = text or "(no response text)"
+        if regions and countries_in(text) - allowed:
+            text = region_fallback(_joined(regions))
         result["response_text"] = text
         result["widgets"] = [WidgetSpec(intent="text", title="Answer", source_tool_call="context_reuse", props={"text": text})]
 
@@ -605,6 +653,10 @@ async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dic
     lead = scenario_lead(state.tool_calls, state.current_query)
     if lead is not None:
         return {"response_text": lead}
+    regions = named_regions(state.current_query)
+    tool_errors, _ = triage_failures(state.tool_calls)
+    if regions and not state.widgets and not tool_errors:
+        return {"response_text": region_fallback(_joined(regions))}  # nothing about the region was looked up, so there is nothing to describe
     widgets_summary = []
     for w in state.widgets:
         entry = w.model_dump(exclude={"props", "summary", "source_line", "badge"})
@@ -615,7 +667,6 @@ async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dic
         widgets_summary.append(entry)
     kpis = [k.model_dump(exclude_none=True) for k in state.kpis]
     payload_fields = {"query": state.current_query, "widgets": widgets_summary, "kpis": kpis, "scope_notes": state.scope_notes}
-    tool_errors, _ = triage_failures(state.tool_calls)
     if tool_errors:
         payload_fields["tool_errors"] = tool_errors
     system_message = SystemMessage(content=COMPOSE_RESPONSE_SYSTEM_PROMPT)
@@ -624,8 +675,19 @@ async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dic
         reserved=message_tokens(system_message) + schema_tokens(_ComposedResponse) + 8,
     )
     logger.info("compose_payload chars=%d", len(payload))
-    result = await structured.ainvoke([system_message, HumanMessage(content=payload)])
-    return {"response_text": result.response_text}
+    try:
+        text = (await structured.ainvoke([system_message, HumanMessage(content=payload)])).response_text
+    except LengthFinishReasonError:
+        logger.warning("compose_response_node: output limit reached; using the fixed text")
+        text = SUMMARY_CUT_SHORT_TEXT if state.widgets else CUT_SHORT_TEXT
+    if regions and (outside := countries_in(text) - allowed_countries(regions, state.current_query)):
+        logger.warning("compose_response_node: the answer named %d countries outside the region; using the fixed text", len(outside))
+        text = region_fallback(_joined(regions))
+    return {"response_text": text}
+
+
+def _joined(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 async def finalize_node(state: AgentState) -> dict[str, Any]:
@@ -685,6 +747,7 @@ async def build_graph(
     llm = llm or get_llm()
     if mcp_tools is None:
         mcp_tools = await get_mcp_tools()
+    latest_year = LatestYear(mcp_tools)
 
     graph: StateGraph[AgentState] = StateGraph(AgentState)
     model = _model_name(llm)
@@ -692,10 +755,10 @@ async def build_graph(
     graph.add_node("off_topic", off_topic_node)
     graph.add_node("opinion", _timed_node("opinion", functools.partial(opinion_node, llm=llm, mcp_tools=mcp_tools), model=model))
     graph.add_node("general_climate", _timed_node("general_climate", functools.partial(general_climate_node, llm=llm), model=model))
-    graph.add_node("agent", _timed_node("agent", functools.partial(agent_node, llm=llm, mcp_tools=mcp_tools), model=model))
+    graph.add_node("agent", _timed_node("agent", functools.partial(agent_node, llm=llm, mcp_tools=mcp_tools, latest_year=latest_year), model=model))
     graph.add_node("tools", _timed_node("tools", functools.partial(tools_node, mcp_tools=mcp_tools)))
     graph.add_node("call_cap_notice", call_cap_notice_node)
-    graph.add_node("ui_selection", _timed_node("ui_selection", functools.partial(ui_selection_node, llm=llm), model=model))
+    graph.add_node("ui_selection", _timed_node("ui_selection", functools.partial(ui_selection_node, llm=llm, latest_year=latest_year), model=model))
     graph.add_node("compose_response", _timed_node("compose_response", functools.partial(compose_response_node, llm=llm), model=model))
     graph.add_node("finalize", finalize_node)
 

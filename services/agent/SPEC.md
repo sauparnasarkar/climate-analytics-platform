@@ -1397,3 +1397,25 @@ A turn that calls no tool is judged by the countries its answer names.
 **Coverage.** An answer never says how many countries the data covers unless a tool gave the count (`n_ranked`, `countries_with_data`). The rule is in both prompts, and a historical summary with several countries carries `countries_note`, saying they are the ones looked up. 
 
 **Regions.** When the question names a region or bloc ("Africa", "European", "the G20"), code adds a fixed sentence to `scope_notes`: "The dataset has no regional total for Africa: it has figures for individual countries only." "South Africa" and "Central African Republic" are countries, and the world is not a region here, because the tools do give its total. The compose prompt adds only that the figures shown are for the countries looked up.
+
+**A region's answer names only its own countries.** No tool knows regions, so a model asked about Africa called a world ranking and the answer listed China, India, Russia and Ukraine (live tests, 2026-12-22). `regions.py` holds the member countries of every region named above (UN M49 subregions, and blocs by membership) and enforces the rule in code, whatever the model does:
+- before anything is built, the two world rankings and the historical series are cut to the region's countries. A cut ranking is retitled ("Countries in Asia among the world's 20 biggest movers since 1990") and loses the world's counts and shares; it gives no KPI cards;
+- any other result that mixes in outside countries is left out whole, because its totals were worked out with them;
+- with nothing left, the answer is fixed text offering to look up countries the visitor names, and the model is not asked;
+- the finished text is checked, and replaced by the same fixed text if it names a country outside.
+
+A country the visitor names in the question ("compare Africa with China") is always allowed. Where usage differs (Turkey, Egypt, the Caucasus), both readings are.
+
+### 15.19 "Last year" and the output limit (2026-12-22)
+
+From the live tests of the change summary (root SPEC §5.39): of two runs of "Which country fell most last year?", one ranked the biggest emitters and then wrote until the 150-second timeout; the other compared 2023 with 2025 as well as 2024 with 2025.
+
+**The years come from the data.** `data_years.py` reads `latest_year` from the change summary (one small local call an hour) and the agent prompt ends with that year, the one before, and which call answers "which fell most last year". When the question says "last year" (or past, previous, this), a fixed sentence in `scope_notes` tells the reader: "“Last year” is taken as 2025, the latest year in the data, compared with 2024." If the year can't be read, both are left out.
+
+**Rankings say what they rank by.** A change summary's `ranking` now also states "by change in Mt; it does not show which country changed most by percentage". Without it, an answer called Argentina's −6.7% the largest percentage fall in a list ranked by Mt that also held Colombia's −8.8%.
+
+**Output limit.** A call to a local model may write 4,096 tokens, thinking included (`OLLAMA_MAX_OUTPUT_TOKENS`). Of about 1,880 calls that day the longest was 2,975; five others never stopped. A runaway now ends in about 40 seconds. What is unfinished is never shown:
+- the agent step tries once more; cut off again, it answers from what the turn has already looked up, with a note, or with a plain sentence asking for another wording;
+- the summary step shows the figures with a plain sentence; the opinion step uses its fixed reply; a general answer keeps its whole sentences.
+
+The classifier has no fallback: guessing a class could let an opinion question through, so that turn ends with the usual error message.

@@ -538,4 +538,5 @@ def test_a_percentage_ranking_states_its_minimum_in_the_summary_and_the_title():
     title = build_widget(rec, "which fell most last year?").title
     assert title.startswith("Emissions change since 2024: 142 up, 69 down of 220") and title.endswith("by percentage, among countries that emitted at least 5 Mt in 2024")
     plain = _rec("get_emissions_change_summary", r | {"rank_by": "absolute", "min_start_mt": None})
-    assert "ranking" not in widget_summary(plain) and build_widget(plain, "q").title.endswith("biggest movers")
+    assert widget_summary(plain)["ranking"] == "by change in Mt; it does not show which country changed most by percentage"
+    assert build_widget(plain, "q").title.endswith("biggest movers")

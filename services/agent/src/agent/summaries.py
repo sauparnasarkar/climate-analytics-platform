@@ -380,7 +380,7 @@ def _change_summary(r: dict) -> dict | None:
         "decreased_count": r.get("decreased_count"),
         "top_increases": _movers(r.get("top_increases")),
         "top_decreases": _movers(r.get("top_decreases")),
-    } | ({"ranking": f"by percentage change, among the {r.get('countries_ranked')} {percent_ranking_scope(r)}"} if r.get("rank_by") == "percent" else {})
+    } | ({"ranking": f"by percentage change, among the {r.get('countries_ranked')} {percent_ranking_scope(r)}"} if r.get("rank_by") == "percent" else {"ranking": "by change in Mt; it does not show which country changed most by percentage"})
 
 
 def _gas_by_decade_summary(r: dict) -> dict | None:
