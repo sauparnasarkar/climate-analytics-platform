@@ -35,12 +35,12 @@ KOREA_REASON = "'Korea' could mean more than one country in this dataset: North 
 CONGO = KOREA.replace("'Korea'", "'Congo'").replace("North Korea, South Korea", "Republic of the Congo, Democratic Republic of Congo")
 
 
-def _asked(*names, tool=HIST):
-    return ToolCallRecord(tool_name=tool, args={"countries": list(names)}, result={"series": [{"name": n} for n in names]}, progress_label="Fetching emissions")
+def _asked(*names, tool=HIST, **args):
+    return ToolCallRecord(tool_name=tool, args={"countries": list(names), **args}, result={"series": [{"name": n} for n in names]}, progress_label="Fetching emissions")
 
 
-def _failed_for(text, *names):
-    return ToolCallRecord(tool_name=HIST, args={"countries": list(names)}, result={"error": text}, progress_label="Fetching emissions")
+def _failed_for(text, *names, **args):
+    return ToolCallRecord(tool_name=HIST, args={"countries": list(names), **args}, result={"error": text}, progress_label="Fetching emissions")
 
 
 OK = _rec({"gas": "co2", "series": []})
@@ -58,7 +58,10 @@ LISTED = _rec({"featured": []}, "list_countries")
         ([_failed(CHNIA), OK], ["'Chnia' is not among the countries in this dataset. Closest name in the dataset: China."], 0),  # a ranking names no country
         ([_failed(KOREA), _asked("Serbia")], [KOREA_REASON], 0),
         ([_failed(KOREA), _asked("South Korea")], [], 0),
-        ([_failed(KOREA), _asked("South Korea", tool="get_country_profile")], [], 0),
+        ([_failed(KOREA), _asked("South Korea", tool="get_country_profile")], [], 1),  # the name is settled, the series is not back
+        ([_failed_for(KOREA, "Korea", "Japan", gas="methane"), _asked("South Korea", "Japan")], [], 1),  # CO₂, not methane
+        ([_failed_for(KOREA, "Korea", "Japan", gas="methane"), _asked("South Korea", "Japan", gas="methane")], [], 0),
+        ([_failed_for(KOREA, "Korea", gas="co2", scope="expanded"), _asked("South Korea", scope="sovereign")], [], 0),
         ([_failed(CONGO), _asked("Congo-Brazzaville")], [], 0),
         ([_failed_for(KOREA, "Korea", "Japan"), _asked("South Korea", tool="get_country_profile")], [], 1),  # Japan is still missing
         ([_failed_for(KOREA, "Korea", "Japan"), _asked("South Korea", "Japan")], [], 0),

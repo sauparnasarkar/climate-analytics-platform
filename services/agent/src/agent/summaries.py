@@ -128,16 +128,21 @@ def _choose_series(rows: list[dict], query: str) -> tuple[list[dict], str | None
     if len(rows) <= MAX_SUMMARY_SERIES:
         return rows, None
     falls, rises = bool(_FALL.search(query)), bool(_RISE.search(query))
-    # Methane and nitrous oxide have no year-on-year figures: never claim to have ranked by them.
-    year_on_year = _asks_year_on_year(query, max(x["last_year"] for x in rows)) and any(x.get("last_yoy_pct") is not None for x in rows)
+    # Only figures for the same year are ranked: a series that ends earlier has another year's. Methane and nitrous oxide have none at all, so never
+    # claim to have ranked by them.
+    latest = max(x["last_year"] for x in rows)
+    yoy = {x["name"]: x["last_yoy_pct"] for x in rows if x["last_year"] == latest and x.get("last_yoy_pct") is not None}
+    year_on_year = bool(yoy) and _asks_year_on_year(query, latest)
     if year_on_year or falls or rises or _CHANGE.search(query) or _start_year(query):
-        key = "last_yoy_pct" if year_on_year else "change_pct"
+        value = (lambda x: yoy.get(x["name"])) if year_on_year else (lambda x: x["change_pct"])
         # A question that names one direction gets that end of the list; "changed", or both directions, gets the largest changes either way.
         size, order = (lambda v: -v, "largest falls first") if falls and not rises else (lambda v: v, "largest first") if rises and not falls else (abs, "largest rises or falls first")
-        rows = sorted(rows, key=lambda x: size(x[key]) if x.get(key) is not None else float("-inf"), reverse=True)
+        rows = sorted(rows, key=lambda x: size(v) if (v := value(x)) is not None else float("-inf"), reverse=True)
         starts = sorted({x["change_from_year"] for x in rows})
-        since = "on the year before" if year_on_year else f"since {starts[0]}" if len(starts) == 1 else "since each one's change_from_year"
+        since = f"in {latest} on the year before" if year_on_year else f"since {starts[0]}" if len(starts) == 1 else "since each one's change_from_year"
         how = f"percentage change {since}, {order}"
+        if year_on_year and len(yoy) < len(rows):
+            how += f"; ranked last, with no such figure for {latest}: {len(rows) - len(yoy)}"
     else:
         rows = sorted(rows, key=lambda x: x["last_value"], reverse=True)
         how = "latest value, largest first"

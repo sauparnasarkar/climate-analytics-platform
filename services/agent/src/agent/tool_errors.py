@@ -47,6 +47,14 @@ def _suggested(reason: str) -> set[str]:
     return {country_key(name) for name in m.group(1).split(", ")} if m else set()
 
 
+def _request(record: ToolCallRecord) -> tuple[str, dict]:
+    """What a call asked for apart from its countries. A default sent explicitly is the same request as one left out."""
+    args = {k: v for k, v in record.args.items() if k not in ("country", "countries", "scope") and v is not None}
+    if args.get("gas") == "co2":
+        del args["gas"]
+    return record.tool_name, args
+
+
 def is_crash(record: ToolCallRecord) -> bool:
     """A failure with no reason at all, as opposed to a rejected call."""
     return is_error_result(record.result) and _reason(record) is None
@@ -67,11 +75,13 @@ def triage_failures(tool_calls: list[ToolCallRecord]) -> tuple[list[str], list[T
             continue
         later_calls = [later for later in tool_calls[i + 1 :] if not is_error_result(later.result)]
         if _NOT_IN_DATASET in reason or _AMBIGUOUS in reason:
-            found = set().union(*(named_countries(later) for later in later_calls))
-            put_right = bool(found & _suggested(reason))
-            refused = country_key(reason.split("'")[1])
-            if put_right and {country_key(n) for n in asked_countries(record)} - {refused} - found:
-                unexplained.append(record)  # "Korea and Japan", retried with South Korea alone: Japan is still missing
+            # The name is settled once any later call uses a suggested country, but the data is back only if the same request (tool, gas, years)
+            # then covered the other countries too: not for "Korea and Japan" retried with South Korea alone, or methane followed by a CO₂ profile.
+            put_right = any(named_countries(later) & _suggested(reason) for later in later_calls)
+            found = set().union(*(named_countries(later) for later in later_calls if _request(later) == _request(record)))
+            others = {country_key(n) for n in asked_countries(record)} - {country_key(reason.split("'")[1])}
+            if put_right and not (found & _suggested(reason) and others <= found):
+                unexplained.append(record)
                 continue
         else:
             put_right = any(later.tool_name == record.tool_name for later in later_calls)
