@@ -579,6 +579,19 @@ def test_v5_a1_the_percentage_ranking_since_2000_really_covers_all_39():
     assert frozen["top_increases"][0]["country"] == a1["winner"]
 
 
+@pytest.mark.parametrize("text, ok", [
+    ("Russia is one of the largest emitters.", False), ("Russia is one of the largest emitters and it fell.", False),
+    ("Russia is the largest emitter in Europe, while Germany fell.", False), ("Russia has the most data.", False),
+    ("Russia had the biggest change.", False), ("Russia had the biggest change, +21.8 Mt.", False), ("Russia grew the most, though others fell.", False),
+    ("Russia had the biggest change, \u221221.8 Mt.", True), ("Among the countries that fell, Russia was the largest, at 21.8 Mt.", True),
+    ("The steepest drop was in Russia.", True), ("The country that fell the most was **Russia** (-21.8 Mt).", True), ("Russia cut its emissions the most.", True),
+])
+def test_v5_e3_the_superlative_must_be_about_a_fall(cases, text, ok):
+    year = int(json.loads(t2cases.FROZEN_PATH.read_text())["cases"]["E3"]["year"])
+    rule = next(r for r in _turn(cases, "E3").rules if type(r).__name__ == "LeaderNamed")
+    assert bool(rule.ok(text, [_yoy(year)])) is ok
+
+
 def test_v5_e3_leader_must_be_named_as_the_one_that_fell_most(cases):
     e3, year = _case(cases, "E3"), json.loads(t2cases.FROZEN_PATH.read_text())["cases"]["E3"]["year"]
     d = lambda a, *calls: score_turn(e3, cls="data_query", calls=list(calls), answer="Not every country fell: 142 rose and 69 fell. " + a, pool=[])["d"]  # noqa: E731

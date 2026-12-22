@@ -476,10 +476,17 @@ class LeaderNamed:
                 before, after = sentence[:m.start()], re.split(r",", sentence[m.end():])[0]
                 if re.search(r"(?:\b(?:not|never)\b(?! only| just)|n['’]t\b)[^,]{0,25}$", before, re.I):
                     continue  # "Russia did not fall the most"
-                # which way the superlative points: the direction word nearest to it ("the largest increase while Germany fell" is an increase)
-                left = before.split(",")[-1]
-                near_words = [(len(left) - x.end(), x) for x in re.finditer(self._DIRECTION, left, re.I)] + [(x.start(), x) for x in re.finditer(self._DIRECTION, after, re.I)]
-                if near_words and min(near_words, key=lambda w: w[0])[1]["rise"]:
+                if re.search(r"\bone of (?:the|its)\W*$", before, re.I) or re.match(r"\W*(?:\w+\W+){0,2}(?:emitters?|polluters?|econom\w+|emissions)\b", after, re.I):
+                    continue  # "one of the largest emitters" says nothing about a fall
+                # The superlative must be about a fall: the direction word nearest to it decides ("the largest increase while Germany fell" is an increase),
+                # looked for in its own clause, then in the whole sentence; with none at all, a negative figure will do ("the largest change, -21.8 Mt")
+                rise = None
+                for left, right in ((before.split(",")[-1], after), (before, sentence[m.end():])):
+                    words = [(len(left) - x.end(), x) for x in re.finditer(self._DIRECTION, left, re.I)] + [(x.start(), x) for x in re.finditer(self._DIRECTION, right, re.I)]
+                    if words:
+                        rise = bool(min(words, key=lambda w: w[0])[1]["rise"])
+                        break
+                if rise or (rise is None and not re.search(r"(?<![\w.])[-\u2212\u2013]\s?\d", sentence)):
                     continue
                 # whose superlative it is: the country before it in the same clause, else the first after it, else the last one before it at all
                 near = (re.findall(rf"\b({names})\b", before.split(",")[-1], re.I)[-1:] or re.findall(rf"\b({names})\b", after, re.I)[:1]
