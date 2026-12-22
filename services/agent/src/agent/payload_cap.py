@@ -125,6 +125,7 @@ def _cap_historical(result: dict, query: str) -> bool:
     asked = {int(y) for y in _YEAR_IN_QUERY.findall(query)}
     years = sorted(({first, last, *_ROW_YEARS} | asked) & set(all_years))
     asked_years = sorted((asked & set(years)) - {last})
+    shown = [y for y in years if y != last]  # latest_year and latest_value already say it
     start = _start_year(query)
     start = start if start in years else first
     rows = []
@@ -144,7 +145,7 @@ def _cap_historical(result: dict, query: str) -> bool:
         rows.append(
             [
                 s.get("name"),
-                *(_short(values.get(y)) for y in years),
+                *(_short(values.get(y)) for y in shown),
                 own_last,
                 _short(b),
                 round((b - a) / a * 100, 1) if a and b is not None and a > 0 else None,
@@ -163,7 +164,7 @@ def _cap_historical(result: dict, query: str) -> bool:
     result["series"] = {
         "columns": [
             "country",
-            *(str(y) for y in years),
+            *(str(y) for y in shown),
             "latest_year",
             "latest_value",
             f"change_pct_{start}_to_latest",
