@@ -141,8 +141,9 @@ async def main() -> None:
     def yoy_rank(series_map):
         rows = [(s["yoy_pct_change"][-1], n) for n, s in series_map.items() if s["yoy_pct_change"] and s["yoy_pct_change"][-1] is not None]
         rows.sort()
+        fell_mt = min((s["values"][-1] - s["values"][-2], n) for n, s in series_map.items() if len(s["values"]) > 1 and None not in s["values"][-2:])
         return {"n": len(rows), "rose": sum(1 for v, _ in rows if v > 0), "fell": sum(1 for v, _ in rows if v < 0),
-                "most_fell": {"country": rows[0][1], "yoy_pct": round(rows[0][0], 4)}, "most_rose": {"country": rows[-1][1], "yoy_pct": round(rows[-1][0], 4)},
+                "most_fell": {"country": rows[0][1], "yoy_pct": round(rows[0][0], 4)}, "most_fell_mt": {"country": fell_mt[1], "change_mt": round(fell_mt[0], 3)}, "most_rose": {"country": rows[-1][1], "yoy_pct": round(rows[-1][0], 4)},
                 "largest_emitters_yoy": {n: round(series_map[n]["yoy_pct_change"][-1], 4) for n in ("China", "United States", "India") if n in series_map}}
     hist_sov = await call("get_historical_emissions", countries=sovereign, gas="co2", scope="sovereign")
     cases["E3"] = {"year": latest, "expanded": yoy_rank(S), "sovereign": yoy_rank({s["name"]: s for s in hist_sov["series"]})}
