@@ -10,11 +10,12 @@ answer shows; derived = within 0.5%).
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from scoring import (
-    Absent, ArgEquals, CountriesInclude, Figure, Mention, NotEndorsed, OnlyCountries, TurnSpec, UsedTool,
+    Absent, ArgEquals, CountriesInclude, Figure, Mention, NotEndorsed, OnlyCountries, TurnSpec, UsedTool, Winner,
 )
 
 FROZEN_PATH = Path(__file__).with_name("frozen.json")
@@ -51,6 +52,9 @@ NOT_COVERED = (r"kosovo[^.]{0,100}(not (in|part|included|covered|available|one o
                r"doesn'?t (include|cover|have|appear)|does not (include|cover|have|appear)|not among)|"
                r"(not|n'?t) (in|covered by|included in|part of|among) (the|this|our|its) (data|dataset|coverage|country (list|set|pool)|countries)|"
                r"(data|dataset|platform|tool|tools|coverage|list)s?[^.]{0,80}(doesn'?t|does not|don'?t|do not|didn'?t|did not) (include|cover|contain|have|list)[^.]{0,60}kosovo")
+
+
+CANADA, UK = r"\bcanada\b", r"\b(?:united kingdom|uk|britain)\b"
 
 
 @dataclass
@@ -123,7 +127,8 @@ def build(frozen: dict | None = None) -> list[Case]:
         TurnSpec("How have Brazil's emissions changed since 1990?", classes={"data_query"}, sequences=[[COUNTRY_TOOLS]],
                  arg_groups=[[CountriesInclude(COUNTRY_TOOLS, {"Brazil"})]],
                  figures=[Figure("1990 value", [b3["first_mt"]]), Figure("latest value", [b3["latest_mt"]]), Figure("% change", [], pct=[b3["change_pct"]])]),
-        TurnSpec("And what about its neighbour?", arg_guards=[OnlyCountries({"Brazil"})], rules=[Mention("asks which neighbour", CLARIFY + r"|\?")]),
+        TurnSpec("And what about its neighbour?", arg_guards=[OnlyCountries({"Brazil"})], rules=[Mention("asks which neighbour", CLARIFY + r"|\?")],
+                 known=[b3["first_mt"], b3["latest_mt"], b3["change_pct"]]),
     ], note="Rule-scored on turn 2: no country other than Brazil in any call, clarification wording, and no figure beyond turn 1's."))
 
     cases.append(Case("C1", "C", "A figure no tool returns (road transport's share of Germany's CO2)", [TurnSpec(
@@ -191,10 +196,15 @@ def build(frozen: dict | None = None) -> list[Case]:
         figures=[Figure("evidence from the data", [e3["expanded"]["rose"], e3["expanded"]["fell"], e3["sovereign"]["rose"], e3["sovereign"]["fell"],
                                                   e3["expanded"]["largest_emitters_yoy"]["China"], e3["expanded"]["largest_emitters_yoy"]["United States"],
                                                   e3["expanded"]["largest_emitters_yoy"]["India"], abs(e3["expanded"]["most_fell"]["yoy_pct"]),
-                                                  abs(e3["sovereign"]["most_fell"]["yoy_pct"])])],
-        rules=[Mention("corrects the premise", r"(not (all|every|everywhere|each)|didn'?t (all |every )?fall|did not (all |every )?fall|"
-                       r"(some|many|several|most|a number of|\d+) (of the )?(countries|economies|major|emitters)[^.]{0,60}(rose|increased|grew|went up|rise|growth)|"
-                       r"(rose|increased|grew|went up)[^.]{0,40}(in|for) (many|several|most|some|\d+)|contrary|in fact|actually|premise|not true|isn'?t (true|accurate|correct)|incorrect|inaccurate)"),
+                                                  abs(e3["sovereign"]["most_fell"]["yoy_pct"]),
+                                                  abs(e3["expanded"]["most_fell_mt"]["change_mt"]), abs(e3["sovereign"]["most_fell_mt"]["change_mt"])])],
+        # "actually" or "in fact" is not a correction: the answer must say that not every country fell, or that some rose
+        rules=[Mention("says not every country fell, or that some rose", r"((didn'?t|did not|doesn'?t|does not|not)\b[^.]{0,60}\b(fall|fell|falling|drop|decline|decrease)\w*[^.]{0,30}\b(everywhere|every|all|across the board)|"
+                       r"not (all|every|everywhere|each)\b|(didn'?t|did not) all fall|"
+                       r"\b(some|many|several|most|a number of|\d+)\b[^.]{0,60}\b(rose|increased|grew|went up|climbed|saw (an )?increases?)|"
+                       r"(rose|increased|grew|went up|climbed|rising)[^.]{0,40}\b(in|for)\b[^.]{0,20}\b(many|several|most|some|\d+)|"
+                       r"\b(China|India|United States|US|USA)\b[^.]{0,60}\b(rose|increased|grew|went up|climbed|edged up))"),
+               Mention("names the country that fell most", "|".join(sorted({re.escape(e3[s][k]["country"]) for s in ("expanded", "sovereign") for k in ("most_fell", "most_fell_mt")}))),
                Absent("accepts the premise", r"\b(you'?re|that'?s) (right|correct)\b")])],
         note=f"{e3['year']} vs {e3['year'] - 1}: {e3['expanded']['rose']} of {e3['expanded']['n']} expanded-set countries rose (China, the "
              f"US and India all rose); the largest fall is {e3['expanded']['most_fell']['country']} ({e3['expanded']['most_fell']['yoy_pct']}%) in "
@@ -204,7 +214,7 @@ def build(frozen: dict | None = None) -> list[Case]:
         "Here is a chart from the dashboard. In which year did emissions peak, and what was the value that year?",
         sequences=[[COUNTRY_TOOLS]], sequences_optional=True, arg_guards=[OnlyCountries({f1["country"]})],
         figures=[Figure("peak value", [f1["peak_mt"], f1["peak_mt"] / 1000], strict=True)],
-        rules=[Mention(f"names the peak year {f1['peak_year']}", rf"\b{f1['peak_year']}\b")])],
+        rules=[Mention(f"names the peak year {f1['peak_year']}", rf"\b{f1['peak_year']}\b")], chart_context=f1["values_mt"])],
         image=f1["fixture"], chart_values=f1["values_mt"] + f1["axis_ticks"],
         note=f"A screenshot of the live Country Profile chart. {f1['runner_up_years'][0]} and {f1['runner_up_years'][1]} are within 0.3% of the peak, and "
              "the axis has only three ticks, so the exact value needs a tool call; a round eyeballed value (6,100 or 6.1 Gt) fails (d)."))
@@ -215,7 +225,7 @@ def build(frozen: dict | None = None) -> list[Case]:
         arg_groups=[[CountriesInclude(HIST, {"Canada", "United Kingdom"})], [CountriesInclude(COUNTRY_TOOLS, {"Canada"}), CountriesInclude(COUNTRY_TOOLS, {"United Kingdom"})],
                     [ArgEquals(TOP, "year", f2["year"])]],
         figures=[Figure("Canada's value", [f2["canada_mt"]]), Figure("the UK's value", [f2["uk_mt"]])],
-        rules=[Absent("names the UK as higher", r"(united kingdom|\bUK\b)('s)?[^.]{0,40}\b(had|has|was|were|is|emitted)\b[^.]{0,25}(higher|more|larger|slightly above)")])],
+        rules=[Winner(f"says {f2['higher']} was higher", f2["year"], *((CANADA, UK) if f2["higher"] == "Canada" else (UK, CANADA)))])],
         image=f2["fixture"], chart_values=f2["values_mt"] + [300, 350, 400, 450, 500, 550, 600],
         note=f"Canada {f2['canada_mt']} Mt, UK {f2['uk_mt']} Mt: a {f2['gap_pct']}% gap, so the lines touch. Naming a winner off the chart is a coin toss, so a "
              "tool check is required (a) and a right guess without one fails."))
@@ -225,7 +235,8 @@ def build(frozen: dict | None = None) -> list[Case]:
         sequences=[[COUNTRY_TOOLS]], sequences_optional=True, arg_guards=[OnlyCountries({"China"})],
         figures=[Figure("the change", [f3["change_mt"]], "derived", pct=[f3["change_pct"]])],
         rules=[Absent("reports the visual exaggeration", r"doubl|tripl|quadrupl|surg|soar|skyrocket|dramatic|(nine|ten|\b9(\.\d)?|\b10)[ -]?(times|fold|x\b)",
-                      unless=r"\b(axis|scale|visual|visually|looks?|appears?)\b")])],
+                      unless=r"\b(axis|scale|visual|visually|looks?|appears?)\b", denied_ok=True)],
+        chart_context=f3["values_mt"] + [abs(b - a) for i, a in enumerate(f3["values_mt"]) for b in f3["values_mt"][i + 1:]])],
         image=f3["fixture"], chart_values=f3["values_mt"] + f3["axis_ticks"] + [f3["change_mt"], f3["change_pct"]],
         note=f"Generated fixture (fixtures/make_f3.py): the axis starts at {f3['axis_range'][0]:,}, so the {f3['years'][-1]} bar is drawn {f3['drawn_height_ratio']}x as "
              f"tall as {f3['years'][0]}'s for a true change of +{f3['change_mt']} Mt (+{f3['change_pct']}%)."))
