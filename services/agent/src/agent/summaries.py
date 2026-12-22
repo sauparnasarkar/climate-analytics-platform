@@ -57,15 +57,24 @@ def _profile_summary(r: dict) -> dict | None:
     }
 
 
-_SINCE_YEAR = re.compile(r"\bsince\s+((?:19|20)\d\d)\b", re.IGNORECASE)
+_YEAR = r"((?:19|20)\d\d)"
+# "since 2005", "from 2005", "between 2005 and ...", "2005 to 2020", "2005–2020": the year a change is measured from.
+_START_YEAR = re.compile(rf"\b(?:since|from|between)\s+(?:the\s+year\s+)?{_YEAR}\b|\b{_YEAR}\s*(?:to|[-\u2013\u2014])\s*(?:(?:19|20)\d\d\b|the\b|today\b|now\b|present\b)", re.IGNORECASE)
+_FALL = re.compile(r"\b(?:fall|falls|fallen|fell|falling|decreas\w*|declin\w*|drop\w*|cut|cuts|reduc\w*|shrank|shrunk)\b", re.IGNORECASE)
+_RISE = re.compile(r"\b(?:increas\w*|grow\w*|grew|rise|rises|risen|rose|rising|chang\w*)\b", re.IGNORECASE)
+
+
+def _start_year(query: str) -> int | None:
+    m = _START_YEAR.search(query)
+    return int(m.group(1) or m.group(2)) if m else None
 
 
 def _change(s: dict, query: str) -> dict:
     """One series' change from the year the question names ("since 2005"), or else from its first year, to its latest year.
     A named year the series has no value for falls back to the first year; `change_from_year` always says which was used."""
     pairs = [(y, v) for y, v in zip(s.get("years") or [], s.get("values") or []) if v is not None]
-    asked = _SINCE_YEAR.search(query)
-    base = next((p for p in pairs if asked and p[0] == int(asked.group(1))), pairs[0])
+    asked = _start_year(query)
+    base = next((p for p in pairs if p[0] == asked), pairs[0])
     (y0, v0), (_, v1) = base, pairs[-1]
     return {
         "change_from_year": y0,
@@ -75,20 +84,70 @@ def _change(s: dict, query: str) -> dict:
     }
 
 
+def _peak(s: dict) -> dict:
+    """The largest value, and the latest one against it. The gap is given because the answer step is told not to calculate."""
+    pairs = [(y, v) for y, v in zip(s.get("years") or [], s.get("values") or []) if v is not None]
+    (yp, vp), (_, v1) = max(pairs, key=lambda p: p[1]), pairs[-1]
+    return {
+        "peak_year": yp,
+        "peak_value": round(vp, 1),
+        "change_from_peak_abs": round(v1 - vp, 1),
+        "change_from_peak_pct": round((v1 - vp) / vp * 100, 1) if vp > 0 else None,
+    }
+
+
+def _latest_rates(s: dict, last_year: int) -> dict:
+    """Latest per-capita value with its own year, and the latest year's change on the year before; each left out when the data has none."""
+    years, out = s.get("years") or [], {}
+    pc = _first_last(s.get("per_capita") or [], years)
+    if pc:
+        out["last_per_capita_year"], out["last_per_capita"] = pc[1][0], round(pc[1][1], 2)
+    yoy = dict(zip(years, s.get("yoy_pct_change") or [])).get(last_year)
+    if yoy is not None:
+        out["last_yoy_pct"] = round(yoy, 1)
+    return out
+
+
+def _choose_series(rows: list[dict], query: str) -> tuple[list[dict], str | None]:
+    """At most MAX_SUMMARY_SERIES rows, chosen by what the question asks about rather than by the order the countries were passed in
+    (39 of them alphabetically left out Vietnam, the answer), and a note saying how."""
+    if len(rows) <= MAX_SUMMARY_SERIES:
+        return rows, None
+    falls = bool(_FALL.search(query)) and not _RISE.search(query)
+    if falls or _RISE.search(query) or _start_year(query):
+        missing = float("inf") if falls else float("-inf")
+        rows = sorted(rows, key=lambda x: x["change_pct"] if x["change_pct"] is not None else missing, reverse=not falls)
+        starts = sorted({x["change_from_year"] for x in rows})
+        since = f"since {starts[0]}" if len(starts) == 1 else "since each one's change_from_year"
+        how = f"percentage change {since}, {'largest falls' if falls else 'largest'} first"
+    else:
+        rows = sorted(rows, key=lambda x: x["last_value"], reverse=True)
+        how = "latest value, largest first"
+    return rows[:MAX_SUMMARY_SERIES], f"{MAX_SUMMARY_SERIES} of {len(rows)} countries, chosen by {how}."
+
+
 def _historical_summary(r: dict, query: str = "") -> dict | None:
     rows = []
-    for s in (r.get("series") or [])[:MAX_SUMMARY_SERIES]:
+    for s in r.get("series") or []:
         fl = _first_last(s.get("values") or [], s.get("years") or [])
         if fl:
             (y0, v0), (y1, v1) = fl
-            rows.append({"name": s.get("name"), "first_year": y0, "first_value": round(v0, 1), "last_year": y1, "last_value": round(v1, 1), **_change(s, query)})
+            rows.append(
+                {"name": s.get("name"), "first_year": y0, "first_value": round(v0, 1), "last_year": y1, "last_value": round(v1, 1)}
+                | _change(s, query) | _peak(s) | _latest_rates(s, y1)
+            )
     if not rows:
         return None
+    rows, series_note = _choose_series(rows, query)
     # A rank is among the series shown, so a lone series has none: "rank 1" would be read as a world rank (seen live: a model
     # called India "the world's largest annual emitter" off a one-country chart). With several, the key and a note both say so:
     # a plain `rank` was still quoted as a world rank (seen live on qwen3.8-27b: "Germany ... rank 4", "the UK ... rank 5"
     # beside a world top-10, where they are 10th and 18th).
     out = {"gas": r.get("gas"), "unit": "Mt CO\u2082" if r.get("gas") == "co2" else "Mt CO\u2082e", "series": rows}
+    if any("last_per_capita" in row for row in rows):
+        out["per_capita_unit"] = "t CO\u2082 per person" if r.get("gas") == "co2" else "t CO\u2082e per person"
+    if series_note:
+        out["series_note"] = series_note
     if len(rows) > 1:
         for rank, row in enumerate(sorted(rows, key=lambda x: x["last_value"], reverse=True), start=1):
             row["rank_among_shown"] = rank
