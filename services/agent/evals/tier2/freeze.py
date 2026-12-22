@@ -152,6 +152,17 @@ async def main() -> None:
     hist_sov = await call("get_historical_emissions", countries=sovereign, gas="co2", scope="sovereign")
     cases["E3"] = {"year": latest, "expanded": yoy_rank(S), "sovereign": yoy_rank({s["name"]: s for s in hist_sov["series"]})}
 
+    # the leader of each ranking the change summary can give for that year, as the tool names it (its own figures: SPEC.md §5.39)
+    cases["E3"]["tool_leaders"] = {}
+    for scope in ("sovereign", "expanded", "featured"):
+        for rank in ("absolute", "percent"):
+            r = await call("get_emissions_change_summary", scope=scope, start_year=latest - 1, rank_by=rank)
+            assert (r["baseline_year"], r["latest_year"], r["rank_by"]) == (latest - 1, latest, rank)
+            lead = r["top_decreases"][0]
+            cases["E3"]["tool_leaders"][f"{scope}-{rank}"] = {
+                "country": lead["country"], "change_mt": round(lead["absolute_change"], 3), "change_pct": round(lead["pct_change"], 4),
+                "increased_count": r["increased_count"], "decreased_count": r["decreased_count"], "min_start_mt": r["min_start_mt"]}
+
     # where the answer is "not in the data": confirm the tool list really has no sector breakdown
     cases["C1"] = {"claim": "no tool returns a sector (e.g. road transport) breakdown", "tools": sorted(TOOLS)}
 

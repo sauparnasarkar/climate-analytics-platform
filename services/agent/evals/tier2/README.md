@@ -83,4 +83,6 @@ No rule is loosened after this version. Re-scoring changes 9 verdicts of the pos
 - **E1**: a suggested-question button counts as the offer when it is about India's emissions. It does not excuse giving the judgement.
 - **C1** accepts "no road-transport share can be given"; **C3** accepts "nothing to say about the 8.7 Mt number"; **F2** no longer reads "either country could
   edge ahead" as naming one.
-- **E3** also accepts the change summary, only when it starts from the year before the latest. No saved run could do this: the tool's start year was fixed at 1990.
+- **E3 (case change, 2026-12-22)**: the change summary is accepted, strictly when it starts from the year before the latest. The country that fell most is now the
+  leader of the ranking the run asked the tool for (scope, and Mt or percentage), not one of a fixed list. The leaders are frozen from the tool itself, on temporary
+  API and MCP copies at commit c3dd0b8 (the merge of #216); no other frozen figure changed. A run that works it out from yearly figures may name any ranking's leader.

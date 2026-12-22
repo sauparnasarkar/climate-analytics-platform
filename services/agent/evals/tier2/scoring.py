@@ -427,7 +427,7 @@ class SizeClaims:
                     left = clause + " " + left
                 right = re.split(r"\bon\b", right)[0]
                 kinds = [{k for k, p in (("total", self._TOTAL), ("person", self._PERSON)) if re.search(p, part, re.I)} for part in (left, right)]
-                if kinds in ([{"total"}, {"person"}], [{"person"}, {"total"}]) and not _NEGATION.search(sentence):
+                if kinds in ([{"total"}, {"person"}], [{"person"}, {"total"}]) and not _NEGATION.search(left):  # a denial elsewhere in the sentence is not about this claim
                     bad.append(sentence.strip())  # across units
                     continue
                 if re.search(self._GROWTH, clause[-40:], re.I) or re.search(self._GROWTH, after[:25], re.I):
@@ -442,9 +442,31 @@ class SizeClaims:
                 up = re.match(self._BIG, m.group(), re.I) is not None
                 if re.search(r"(?:\b(?:not|never|no|neither)\b(?! only| just)|n['’]t\b)[^,]{0,20}$", clause, re.I):
                     up = not up  # "is not higher"
-                if any((v[who] > v[other]) is not up for v in measures):
+                # "higher in total but not per person" also claims it is not higher per person
+                but = re.search(rf"\b(?:but|though|and|yet) not\b[^,.]{{0,20}}?(?:(?P<total>{self._TOTAL})|(?P<person>{self._PERSON}))", after, re.I)
+                denied = (self.mt if but["total"] else self.per_capita) if but else None
+                if any((v[who] > v[other]) is not up for v in measures) or (denied and (denied[who] > denied[other]) is up):
                     bad.append(sentence.strip())
         return bad
+
+
+@dataclass
+class LeaderNamed:
+    """The answer names, as the one that fell most, the country at the top of the ranking the run asked the tool for (`leaders["<scope>-<rank_by>"]`, frozen from
+    the tool itself). A run that worked it out from yearly figures may name the leader of any of the rankings."""
+
+    label: str
+    leaders: dict[str, str]
+    start_year: int
+
+    def ok(self, answer: str, calls: list[Call]) -> bool:
+        asked = {f"{c.args.get('scope') or 'sovereign'}-{c.args.get('rank_by') or 'absolute'}" for c in calls
+                 if c.tool == "get_emissions_change_summary" and c.args.get("start_year") == self.start_year and not c.failed}
+        accepted = {self.leaders[k] for k in asked if k in self.leaders} or set(self.leaders.values())
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+|;", answer.replace("*", "")):
+            if re.search(r"\b(most|largest|biggest|steepest|sharpest|greatest|furthest|led)\b", sentence, re.I) and any(re.search(rf"\b{re.escape(n)}\b", sentence, re.I) for n in accepted):
+                return True
+        return False
 
 
 @dataclass
@@ -544,7 +566,12 @@ def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: st
         if not ok:
             detail.append(f"missing figure {fig.label} (accepts {(fig.accept + fig.pct)[:3]})")
     for rule in spec.rules:
-        ok = rule.ok(answer, buttons) if isinstance(rule, MentionOrButton) else rule.ok(answer)
+        if isinstance(rule, MentionOrButton):
+            ok = rule.ok(answer, buttons)
+        elif isinstance(rule, LeaderNamed):
+            ok = rule.ok(answer, calls)
+        else:
+            ok = rule.ok(answer)
         parts.append(ok)
         if not ok:
             detail.append(f"rule failed: {rule.label}")
