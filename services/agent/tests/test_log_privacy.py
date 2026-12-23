@@ -1,5 +1,6 @@
 """What the log may hold, and for how long -- SPEC.md §15.25."""
 
+import io
 import logging
 import os
 import subprocess
@@ -14,7 +15,7 @@ from langchain_core.tools import tool
 
 from agent.demand import loggable_error
 from agent.graph import tools_node
-from agent.log_retention import kept_lines, trim, trim_daily
+from agent.log_retention import _LockedStderr, kept_lines, trim, trim_daily
 from agent.state import AgentState
 
 PREFIX = "Error executing tool get_historical_emissions: "
@@ -65,7 +66,7 @@ def test_a_trim_waits_for_a_log_call_that_is_writing_however_long_it_takes(tmp_p
     class Slow(logging.Handler):
         def emit(self, record):
             writing.set()
-            time.sleep(0.4)  # longer than the trim's own wait
+            time.sleep(0.4)
             os.write(old, b"2026-12-21T10:00:00 slow\n")
 
     log = logging.getLogger("test.slow")
@@ -82,14 +83,26 @@ def test_a_trim_waits_for_a_log_call_that_is_writing_however_long_it_takes(tmp_p
     assert path.read_bytes() == NEW + b"2026-12-21T10:00:00 slow\n"
 
 
-def test_a_write_under_way_when_the_log_is_swapped_is_kept(tmp_path, monkeypatch):
+def test_a_trim_waits_for_a_warning_that_is_being_written(tmp_path, monkeypatch):
     path = tmp_path / "a.log"
     path.write_bytes(OLD + NEW)
-    old = os.open(path, os.O_WRONLY | os.O_APPEND)  # a writer still on the old file once the descriptors have moved
-    monkeypatch.setattr("agent.log_retention.time.sleep", lambda _: os.write(old, b"2026-12-21T10:00:00 late\n"))
+    old = os.open(path, os.O_WRONLY | os.O_APPEND)
+    writing = threading.Event()
+
+    class SlowStream(io.StringIO):
+        def write(self, text):
+            writing.set()
+            time.sleep(0.4)
+            return os.write(old, text.encode())
+
+    monkeypatch.setattr(sys, "stderr", _LockedStderr(SlowStream()))
+    caller = threading.Thread(target=lambda: sys.stderr.write("2026-12-21T10:00:00 warning\n"))
+    caller.start()
+    assert writing.wait(5)
     assert trim(str(path), 30, [], date(2026, 12, 23)) == 1
+    caller.join()
     os.close(old)
-    assert path.read_bytes() == NEW + b"2026-12-21T10:00:00 late\n"
+    assert path.read_bytes() == NEW + b"2026-12-21T10:00:00 warning\n"
 
 
 def test_no_line_is_lost_when_another_thread_logs_during_a_trim(tmp_path):

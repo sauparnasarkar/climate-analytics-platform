@@ -13,7 +13,8 @@ import logging
 import os
 import re
 import stat
-import time
+import sys
+import threading
 from contextlib import contextmanager
 from datetime import date, timedelta
 
@@ -21,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 _DATE = re.compile(rb"(\d{4}-\d\d-\d\d)[ T]")
 _KEPT = b" agent.demand: demand kind="
-_SETTLE_SECONDS = 0.1  # far longer than writing one log line takes; requests wait this long, once a day
+_STDERR_LOCK = threading.RLock()
 
 
 def _own_log_files() -> dict[str, list[int]]:
@@ -48,9 +49,25 @@ def kept_lines(lines: list[bytes], oldest: date) -> list[bytes]:
     return out
 
 
+class _LockedStderr:
+    """sys.stderr with a lock around each write. Python's warnings and uncaught errors go there without a log handler."""
+
+    def __init__(self, stream):
+        self._stream = stream
+
+    def write(self, text: str) -> int:
+        with _STDERR_LOCK:
+            written = self._stream.write(text)
+            self._stream.flush()
+            return written
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
 @contextmanager
 def _logging_paused():
-    """Holds the lock of every log handler: a log call already writing has finished, and a new one waits."""
+    """Holds the lock of every log handler, then stderr's: a write already under way has finished, and a new one waits."""
     loggers = [logging.root, *(x for x in list(logging.root.manager.loggerDict.values()) if isinstance(x, logging.Logger))]
     handlers = list({id(h): h for x in loggers for h in x.handlers}.values()) + ([logging.lastResort] if logging.lastResort else [])
     held = []
@@ -58,7 +75,8 @@ def _logging_paused():
         for handler in handlers:
             handler.acquire()
             held.append(handler)
-        yield
+        with _STDERR_LOCK:
+            yield
     finally:
         for handler in reversed(held):
             handler.release()
@@ -67,8 +85,8 @@ def _logging_paused():
 def trim(path: str, days: int, fds: list[int], today: date | None = None) -> int:
     """Removes lines more than `days` old. Returns how many went.
 
-    Log calls wait while this runs, so none is lost. Python's own warnings go to stderr without a log handler: for those, the kept lines go to a new file
-    that takes the old one's name, `fds` (this process's descriptors for the log) are pointed at it, and what reached the old file meanwhile is copied over."""
+    Log calls and writes to sys.stderr wait while this runs, so none is lost. The kept lines go to a new file that takes the old one's name, and `fds`
+    (this process's descriptors for the log) are pointed at it."""
     with _logging_paused(), open(path, "rb") as old:
         lines = old.readlines()
         if not any(_DATE.match(line) for line in lines):
@@ -84,7 +102,6 @@ def trim(path: str, days: int, fds: list[int], today: date | None = None) -> int
             os.replace(temporary, path)
             for fd in fds:
                 os.dup2(new, fd)
-            time.sleep(_SETTLE_SECONDS)  # for a direct write to stderr that is already under way
             if late := old.read():
                 os.write(new, late)
         finally:
@@ -98,6 +115,8 @@ async def trim_daily() -> None:
         if days:
             logger.warning("AGENT_LOG_RETENTION_DAYS is not a number of days: old log lines are kept")
         return
+    if _own_log_files() and not isinstance(sys.stderr, _LockedStderr):
+        sys.stderr = _LockedStderr(sys.stderr)
     while True:
         for path, fds in _own_log_files().items():
             try:
