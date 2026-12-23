@@ -464,7 +464,7 @@ def _cumulative_impact_summary(r: dict) -> dict | None:
     ]
     if not rows:
         return None
-    out = {"sort_by": r.get("sort_by"), "scenarios": r.get("scenarios"), "rows": rows}
+    out = {"kind": SCENARIO_KIND, "sort_by": r.get("sort_by"), "scenarios": r.get("scenarios"), "rows": rows}
     if r.get("scope_note"):
         out["scope_note"] = r["scope_note"]
     return out

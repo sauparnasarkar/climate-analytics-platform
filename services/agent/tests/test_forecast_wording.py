@@ -13,6 +13,7 @@ ONE = {"country": "China", "hist_years": [2024], "hist_co2": [12000.0], "forecas
     ("get_forecast", ONE, FORECAST_KIND),
     ("get_forecast_comparison", {"forecasts": [ONE]}, FORECAST_KIND),
     ("get_forecast_summary", {"rows": [{"country": "China", "forecast_2040": 15000.0}]}, FORECAST_KIND),
+    ("get_scenario_cumulative_impact", {"rows": [{"country": "China", "values": {"BAU": 1.0}}]}, SCENARIO_KIND),
     ("compare_scenarios_across_countries", {"scenarios": {"BAU": [{"name": "China", "years": [2040], "values": [1.0]}]}}, SCENARIO_KIND),
 ])
 def test_the_key_figures_say_what_they_are(tool, result, kind):

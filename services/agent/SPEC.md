@@ -1474,4 +1474,4 @@ Answers about 2040 forecasts said they were "scenario-derived implied outcomes r
 
 ### 15.24 Figures for one country's scenarios (2026-12-23)
 
-"How do the scenarios compare for India's emissions?" was answered with "no specific values are available to quote": `get_scenario_projection` was the one scenario tool without key figures. It now has them: the last observed year, and each pathway's first-year, 2030 and final-year value with the change since the last observed year.
+"How do the scenarios compare for India's emissions?" was answered with "no specific values are available to quote": `get_scenario_projection` was the one scenario tool without key figures. It now has them: the last observed year, and each pathway's first-year, 2030 and final-year value with the change since the last observed year. The cumulative-impact figures now carry `kind` too (§15.22).
