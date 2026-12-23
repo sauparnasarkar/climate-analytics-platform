@@ -20,6 +20,7 @@ Follow-ups recorded so they are not lost. Not a changelog: `SPEC.md` has the his
 ## Dependencies: follow-ups from the security triage (2026-11-11)
 
 - **`glob` GHSA-3g3m-2fjr-6pw4: fixed 2026-11-11** by an override, `overrides.glob = { ".": "14.0.3", "minimatch": "11.0.2" }` (`climate-dashboard-react/package.json`). Upgrading `vite-plugin-pwa` to 2.x would not have fixed it: 2.0.0 still uses `workbox-build` 7.4.1 (the latest), which asks for `glob` ^11, and no 11.x is patched. `workbox-build` only calls `globSync`, which `glob` 14 keeps; the built `sw.js` precaches the same 12 URLs before and after. 14.0.3 (not the newer 14.0.4) because it accepts the already-pinned `minimatch` 11.0.2 (§ PR #109). Drop the override once `workbox-build` moves to a patched `glob`. The `vite-plugin-pwa` 2.x upgrade is now optional, not a security fix.
+- **`orjson` Dependabot alerts #72, #74, #75 and #76** (1 critical, 2 high, 1 moderate; GHSA-gxwc-9pfr-x84p, GHSA-xx49-6mph-j9xm, GHSA-8w9h-qcf8-jg86, GHSA-x24x-6cph-g679): **checked 2026-12-23, left open on purpose.** No patched version exists (3.13.0 is the latest and is affected). Only the agent installs it, through `langsmith` and `langgraph-sdk`; the API and the MCP server do not have it. The agent loads it but does not use it: LangSmith tracing is off, no remote LangGraph server is called, and a trace of the whole agent test suite counted no call to `orjson.dumps` or `orjson.loads`. Upgrade when a fix is published. Until then, do not turn on LangSmith tracing in production: that would send visitors' text through it.
 - **`deepmerge` Dependabot alert #56** (low, GHSA-gcqx-w48m-w2h4): build-time only, through `@rollup/plugin-node-resolve` under `vite-plugin-pwa`. No patched version exists yet; left open on purpose. Still unpatched on 2026-11-11 (4.3.1 is the latest release and inside the range). Recheck when a fix is published.
 - **CodeQL #1–#5** were dismissed as false positives on 2026-11-11, each with its reason in the Security tab (two test assertions on lists or fixed strings, and an e-mail redaction regex writing Markdown). Dependabot #58 (`minimatch`) was fixed by #109.
 
@@ -35,3 +36,40 @@ Both were raised by Copilot's review of the Explorer API (`SPEC.md` §5.37, deci
 - **Done:** Week 4 §4.3's `fit.simulate(...)` now takes `random_state=forecast_seed(country)` (`FORECAST_SIMULATION_SEED` + CRC32 of the country name, `notebook/constants.py`). A refresh on unchanged data reproduces the same bounds; adding or removing a country leaves the others unchanged; the mean forecast is untouched. Test: `notebook/tests/test_forecast_seed.py`.
 - **One-time effect, to note in the data record:** the 95% bounds in `ets_forecasts.csv` change once, on the first monthly refresh after the merge, because they move from the old unseeded draw to the seeded one. They then stay put until the data changes. Expect a one-off diff in the bounds (the mean should not move); do not read it as a data revision. Seeding makes the bounds repeatable, not less uncertain.
 - **Not changed:** `pipeline/ets_baseline.py` still publishes point forecasts only, with no bands.
+
+## Agent, models and Ask: open items (2026-12-23)
+
+The live model is Qwen 4 (`qwen4-35b-a3b-ctx32k`); the 2026-12-23 model round is in `services/agent/OLLAMA_EVALUATION.md`. Memory rule: the model stays under about 64 GB, the unload job acts at 60 GB of real use, and 30 GB stays available.
+
+**Before the next model round**
+
+1. **Scorer v6**, frozen before any new model is scored, with every saved result re-scored. Known false failures:
+   - E3 fails a correct "largest emissions decline" answer.
+   - F3 failed two correct chart answers for the phrase "double-digit growth in the 2000s".
+   - B3 and E2 each misread one correct Glimmer 1.5 answer.
+   - Tier 1 flags Brazil's 10.8% as untraceable (10.75%, correctly rounded).
+   - D2 is for the owner to decide: "larger numerically", said after pointing out that the units differ.
+2. **A harder third tier**, written from a few weeks of recorded question shapes. Consider asking colleagues or former interns for real questions.
+
+**Scheduled, or to watch**
+
+3. **First weekly question-shapes summary:** around 2026-12-30.
+4. **Data refresh of 2027-01-10 (03:30):** afterwards run `evals/tier2/fixture_check.py` and check Tier 2's frozen figures. If the data changed, re-freeze and record the new vintage.
+5. **Unload job log and name counts:** how often the job acts, and whether visitors ask about OPEC, NATO or similar groups, before adding more bloc lists.
+6. **Ollama bug [#19891](https://github.com/ollama/ollama/issues/19891)** (saved prompts are never released): when it is fixed, remove the unload job and the notes about it in the Tier 1 README and the deploy notes.
+
+**Found on 2026-12-23**
+
+7. **A link straight to `/data-explorer#summary-stats` does not always reach the section**, on production and preview. It can stop part of the way down or stay at the top. Clicking the jump link on the page works. `DataExplorerPage.tsx` starts the jump when the metadata arrives, without the `useLayoutSettled` wait that Historical Trends and Scenario Comparison use; that is the likely cause, not yet confirmed.
+
+**Checked on 2026-12-23 and closed**
+
+- **The three jump-navigation bugs** (`SPEC.md` §5.19, §5.20) no longer occur. On the eight pages with jump links, at laptop and phone widths on preview, clicking scrolled to the section, arriving by a link moved focus to it, and Back to top appeared after more than one screen of scrolling. Item 7 is a separate fault.
+- **The Data Explorer dataset switcher** from the handover shipped on 2026-11-24 (`SPEC.md` §5.37).
+
+**Accepted for now, no action**
+
+- The agent's workaround for "Taiwan", because Qwen 4 sometimes writes "Taipei".
+- A crash report may include part of a question; the privacy notice says so.
+- The political-status filter works from a list of phrases. The fixed text for places that are not in the data is the main safeguard.
+- The privacy notice must be kept in step with any change to logging, retention, the AI provider or analytics.
