@@ -4,8 +4,7 @@ import { READING_MEASURE } from '../lib/readingMeasure';
 
 /** Change this with every change to the text below. */
 const LAST_UPDATED = '23 December 2026';
-/** TO CONFIRM before this page is published: the address the owner wants visitors to write to. */
-const CONTACT = '[contact address to be confirmed]';
+const CONTACT = 'privacy@syena.io';
 
 const prose = { margin: 0, maxWidth: READING_MEASURE } as const;
 
@@ -48,7 +47,7 @@ export default function PrivacyPage() {
         </p>
       </Section>
       <Section title="Contact">
-        <p style={prose}>Questions about this notice, or about data we hold on you: {CONTACT}</p>
+        <p style={prose}>Questions about this notice, or about data we hold on you: <a href={`mailto:${CONTACT}`} style={{ color: 'inherit' }}>{CONTACT}</a></p>
         <p style={{ ...prose, color: 'var(--syn-color-text-muted)' }}>Last updated {LAST_UPDATED}</p>
       </Section>
     </div>
