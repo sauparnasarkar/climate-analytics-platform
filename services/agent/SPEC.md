@@ -1471,3 +1471,7 @@ If the model would end the turn with nothing looked up, code makes the lookup (f
 ### 15.22 A forecast is called a forecast (2026-12-22)
 
 Answers about 2040 forecasts said they were "scenario-derived implied outcomes rather than projections" (live tests; also in earlier Tier 1 replies). That is the required wording for scenario temperatures (§15.3), applied to the wrong figures. The key figures of a forecast and of a country's scenario pathways now carry `kind`, which says what they are, and the compose prompt limits the "illustrative implied outcomes" wording to scenario temperatures: a country's scenario figures are its scenario pathways.
+
+### 15.24 Figures for one country's scenarios (2026-12-23)
+
+"How do the scenarios compare for India's emissions?" was answered with "no specific values are available to quote": `get_scenario_projection` was the one scenario tool without key figures. It now has them: the last observed year, and each pathway's first-year, 2030 and final-year value with the change since the last observed year.

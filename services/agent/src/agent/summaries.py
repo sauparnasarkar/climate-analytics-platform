@@ -401,6 +401,29 @@ def _gas_by_decade_summary(r: dict) -> dict | None:
     return {"decades": decades, "unit": "% share", "share_by_gas": shares} if decades and shares else None
 
 
+def _scenario_projection_summary(r: dict) -> dict | None:
+    """One country's pathways (or the total of a set of countries): the last observed year, then each pathway's first, 2030 and final value. Without it the
+    answer said "no specific values are available to quote" beside a chart of them (SPEC.md §15.24)."""
+    hist = r.get("historical") or {}
+    last = _first_last(hist.get("values") or [], hist.get("years") or [])
+    observed = last[1] if last else None
+    pathways = []
+    for s in r.get("scenarios") or []:
+        years, values = s.get("years") or [], s.get("values") or []
+        if not years or len(years) != len(values):
+            continue
+        row = {"scenario": s.get("name")} | {f"in_{y}": _r1(v) for y in sorted({years[0], 2030, years[-1]}) if (v := _value_at(years, values, y)) is not None}
+        if observed and observed[1] and values[-1] is not None:
+            row[f"pct_change_{observed[0]}_to_{years[-1]}"] = round((values[-1] - observed[1]) / observed[1] * 100, 1)
+        pathways.append(row)
+    if not pathways:
+        return None
+    out = {"kind": SCENARIO_KIND, "covers": r.get("title_suffix"), "unit": "Mt CO\u2082"}
+    if observed:
+        out["last_observed_year"], out["last_observed"] = observed[0], _r1(observed[1])
+    return out | {"pathways": pathways}
+
+
 def _scenario_comparison_summary(r: dict) -> dict | None:
     """Per country: the pathways' shared starting point (the last year they still coincide) and each pathway's final-year value."""
     scenarios = r.get("scenarios") or {}
@@ -472,6 +495,8 @@ def widget_summary(record: ToolCallRecord, query: str = "") -> dict | None:
         return _change_summary(r)
     if record.tool_name == "get_gas_composition_by_decade":
         return _gas_by_decade_summary(r)
+    if record.tool_name == "get_scenario_projection":
+        return _scenario_projection_summary(r)
     if record.tool_name == "compare_scenarios_across_countries":
         return _scenario_comparison_summary(r)
     if record.tool_name == "get_scenario_cumulative_impact":
