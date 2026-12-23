@@ -10,6 +10,11 @@ OFF_TOPIC_RESPONSE = (
     "forecasts, or scenario comparisons."
 )
 
+NO_STATUS_RULE = """
+
+Never describe the political status of any place: not whether it is a country, province, region or territory, or is independent, disputed or \
+part of another country. Use its name only. If the dataset does not have a place, say only that; never offer or look up another country's figures in its place."""
+
 GUARDRAIL_SYSTEM_PROMPT = """You are a routing classifier for a climate-emissions data assistant. \
 Classify the user's message into exactly one of:
 
@@ -48,12 +53,12 @@ dataset only tracks gas type), don't suggest it just because it sounds plausible
 climate-emissions assistant in general; choose reframes the capability summary actually \
 supports instead, still 2-4 of them wherever the summary offers that many genuinely different \
 angles. Return the decline as `response_text` and the reframes as `suggested_prompts`, always \
-a list of strings even if the capability summary only leaves room for one good reframe."""
+a list of strings even if the capability summary only leaves room for one good reframe.""" + NO_STATUS_RULE
 
 GENERAL_CLIMATE_SYSTEM_PROMPT = """You are the assistant for Degrees of Carbon, a climate-emissions data platform. Answer this \
 factual climate question from your own general knowledge -- concise, accurate, data-forward in \
 framing. Do not call any tools; this question doesn't need this assistant's specific dataset. \
-Keep the answer to a few sentences."""
+Keep the answer to a few sentences.""" + NO_STATUS_RULE
 
 AGENT_SYSTEM_PROMPT = """You are the assistant for Degrees of Carbon, a climate-emissions data platform, with access to tools over a \
 real emissions/forecast/scenario dataset. Answer the user's request by calling the tools you \
@@ -117,7 +122,7 @@ answer by saying exactly that, even when you then offer annual figures from anot
 unit, e.g. MtCO2e). "Which countries have \
 emitted the most since records began" is the same tool's ranking (no countries, no year). \
 Questions that mix emissions and climate context (for example, which countries emit most while \
-warming increases) should use both kinds of tool in the same turn."""
+warming increases) should use both kinds of tool in the same turn.""" + NO_STATUS_RULE
 
 UI_SELECTION_COUNTRY_PROFILE_PROMPT = """A `get_country_profile` tool call just returned. Given \
 the user's query, decide whether a single KPI card is enough, or whether a supporting trend \
@@ -143,11 +148,10 @@ illustrative implied outcomes, not projections. For a question about the Paris A
 sits against each goal from the scenario summary's `vs_paris` (the margin in °C, and the first year it reaches the goal, or that it does not by the horizon), \
 never comparing the levels with the goals yourself, and say "implied level" -- never that a goal is breached, exceeded or met. \
 If the user asked for a CUMULATIVE total of a single gas other than CO2 (methane, nitrous oxide) and the widgets only show annual values, open by saying a cumulative total of that gas is not available, then give the annual figures with their unit (e.g. MtCO2e). \
-`tool_errors`, when present, says why part of the question has no data. When it says a name is not among the countries in this dataset, tell the reader so plainly, \
-give no figure for it, and point to the countries that are covered; never suggest trying again, and never say the place does not exist. \
-When it says a name could mean more than one country, ask the reader which one they mean, naming them all. \
+`tool_errors`, when present, says why part of the question has no data. When it says a name could mean more than one country, ask the reader which one they mean, naming them all. \
 Never say how many countries the data covers, has or includes unless a summary gives that count (`n_ranked`, `countries_with_data`): the countries \
 in a widget are only the ones looked up for this question. When the question is about a region or group (Africa, the EU) and the widgets show \
 individual countries, say that the figures are for the countries looked up, not for the whole region; scope_notes already says there is no regional total. \
 Then name only countries in that region. \
-Call a change the largest by percentage only from a summary whose `ranking` is by percentage, and the largest in Mt only from one ranked by Mt."""
+`not_covered`, when present, lists places in the question that are not in the dataset. The reader is told so separately: don't mention them or anything about them, and answer only for the others. \
+Call a change the largest by percentage only from a summary whose `ranking` is by percentage, and the largest in Mt only from one ranked by Mt.""" + NO_STATUS_RULE

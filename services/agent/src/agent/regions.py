@@ -5,8 +5,8 @@ countries before anything is built from it, and an answer that still names a cou
 
 Subregions are the UN Statistics Division's (M49), under the dataset's own names; checked on 2026-12-22 against the published table for every country in the
 dataset. The UN places neither Taiwan nor Antarctica: here Taiwan is in East Asia and Antarctica in no region. Blocs are their member countries at
-that date and have to be kept up by hand. "The Middle East", "Central Europe" and "Scandinavia" have no official list, so those are this file's own
-choice. Where usage differs (Egypt, Russia, Turkey, Cyprus, the Caucasus) a country is in both regions: the point is to keep out what is plainly outside.
+the date beside each list and have to be kept up by hand. A country is in one continent only, the UN's: Egypt in Africa, Russia in Europe, Turkey, Cyprus and
+the Caucasus in Asia. "The Middle East", "Central Europe" and "Scandinavia" are not M49 regions; they are separate groups, this file's own choice.
 """
 
 from __future__ import annotations
@@ -47,37 +47,44 @@ def _of(*names: str, extra: str = "") -> frozenset[str]:
 
 
 _AFRICA = _of("North Africa", "West Africa", "East Africa", "Central Africa", "Southern Africa")
-_EUROPE = _of("Eastern Europe", "Northern Europe", "Southern Europe", "Western Europe", extra="Cyprus, Turkey, Georgia, Armenia, Azerbaijan")
+_EUROPE = _of("Eastern Europe", "Northern Europe", "Southern Europe", "Western Europe")
 _EU = "Austria, Belgium, Bulgaria, Croatia, Cyprus, Czechia, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, Ireland, Italy, Latvia, Lithuania, Luxembourg, Malta, Netherlands, Poland, Portugal, Romania, Slovakia, Slovenia, Spain, Sweden"
 _G7 = "Canada, France, Germany, Italy, Japan, United Kingdom, United States"
+# Bloc -> (when its list was last checked, the member countries the dataset has). Confirmed members only: Saudi Arabia was invited to BRICS and is
+# counted by some of its presidencies, but had not confirmed joining. The G20's other two members, the EU and the African Union, are not countries.
+BLOCS: dict[str, tuple[str, frozenset[str]]] = {
+    "the European Union": ("2026-12-22", frozenset(_EU.split(", "))),
+    "the G7": ("2026-12-22", frozenset(_G7.split(", "))),
+    "the G20": ("2026-12-22", frozenset(f"{_G7}, Argentina, Australia, Brazil, China, India, Indonesia, Mexico, Russia, Saudi Arabia, South Africa, South Korea, Turkey".split(", "))),
+    "BRICS": ("2026-12-22", frozenset("Brazil, Russia, India, China, South Africa, Egypt, Ethiopia, Indonesia, Iran, United Arab Emirates".split(", "))),
+    "the OECD": (
+        "2026-12-22",
+        frozenset(
+            f"{_G7}, Australia, Austria, Belgium, Chile, Colombia, Costa Rica, Czechia, Denmark, Estonia, Finland, Greece, Hungary, Iceland, Ireland, Israel, Latvia, Lithuania, Luxembourg, Mexico, "
+            "Netherlands, New Zealand, Norway, Poland, Portugal, Slovakia, Slovenia, South Korea, Spain, Sweden, Switzerland, Turkey".split(", ")
+        ),
+    ),
+    "ASEAN": ("2026-12-22", _of("Southeast Asia")),
+}
 MEMBERS: dict[str, frozenset[str]] = {
     **{k: v for k, v in _SUB.items() if k not in ("Western Asia", "Antarctica")},
-    "Sub-Saharan Africa": _AFRICA - _of("North Africa") | {"Sudan"},
-    "Southern Africa": _of("Southern Africa", extra="Angola, Malawi, Mozambique, Zambia, Zimbabwe"),
+    "Sub-Saharan Africa": _AFRICA - _of("North Africa"),
     "Africa": _AFRICA,
-    "Asia": _of("Central Asia", "East Asia", "Southeast Asia", "South Asia", "Western Asia", extra="Russia, Egypt"),
+    "Asia": _of("Central Asia", "East Asia", "Southeast Asia", "South Asia", "Western Asia"),
     "Europe": _EUROPE,
     "Central Europe": frozenset("Austria, Croatia, Czechia, Germany, Hungary, Liechtenstein, Poland, Slovakia, Slovenia, Switzerland".split(", ")),
     "North America": _of("North America", "Central America", "the Caribbean"),
     "Latin America": _of("Central America", "the Caribbean", "South America"),
-    "the European Union": frozenset(_EU.split(", ")),
     "the Middle East": _of("Western Asia", extra="Egypt, Iran") - {"Armenia", "Azerbaijan", "Georgia"},
     "Scandinavia": frozenset({"Denmark", "Finland", "Iceland", "Norway", "Sweden", "Faroe Islands"}),
-    "the G7": frozenset(_G7.split(", ")),
-    "the G20": frozenset(f"{_G7}, Argentina, Australia, Brazil, China, India, Indonesia, Mexico, Russia, Saudi Arabia, South Africa, South Korea, Turkey".split(", ")),
-    "BRICS": frozenset("Brazil, Russia, India, China, South Africa, Egypt, Ethiopia, Indonesia, Iran, Saudi Arabia, United Arab Emirates".split(", ")),
-    "the OECD": frozenset(
-        f"{_G7}, Australia, Austria, Belgium, Chile, Colombia, Costa Rica, Czechia, Denmark, Estonia, Finland, Greece, Hungary, Iceland, Ireland, Israel, Latvia, Lithuania, Luxembourg, Mexico, "
-        "Netherlands, New Zealand, Norway, Poland, Portugal, Slovakia, Slovenia, South Korea, Spain, Sweden, Switzerland, Turkey".split(", ")
-    ),
-    "ASEAN": _of("Southeast Asia"),
+    **{name: members for name, (_, members) in BLOCS.items()},
 }
 COUNTRIES = frozenset().union(*_SUB.values())
 _ALIASES = {
     "usa": "United States", "u.s.": "United States", "united states of america": "United States", "uk": "United Kingdom", "u.k.": "United Kingdom", "britain": "United Kingdom",
     "czech republic": "Czechia", "ivory coast": "Cote d'Ivoire", "côte d'ivoire": "Cote d'Ivoire", "dr congo": "Democratic Republic of Congo", "drc": "Democratic Republic of Congo",
     "democratic republic of the congo": "Democratic Republic of Congo", "republic of the congo": "Congo", "swaziland": "Eswatini", "türkiye": "Turkey", "burma": "Myanmar",
-    "cabo verde": "Cape Verde", "timor-leste": "East Timor", "uae": "United Arab Emirates", "holland": "Netherlands", "u.s.a.": "United States", "d.p.r.k.": "North Korea", "r.o.k.": "South Korea", "d.r. congo": "Democratic Republic of Congo",
+    "cabo verde": "Cape Verde", "timor-leste": "East Timor", "uae": "United Arab Emirates", "macau": "Macao", "holland": "Netherlands", "u.s.a.": "United States", "d.p.r.k.": "North Korea", "r.o.k.": "South Korea", "d.r. congo": "Democratic Republic of Congo",
 }
 _BY_NAME = {c.casefold(): c for c in COUNTRIES}
 # "us" is left to _US below, which needs capitals: "tell us".

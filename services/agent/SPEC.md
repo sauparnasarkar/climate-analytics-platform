@@ -1368,7 +1368,7 @@ The answer step sees only the question, each widget's `summary`, the KPIs and th
 - any reason that is not about what the data covers. The server's other messages are advice to the model and name parameters and scopes ("`limit` applies to a ranking only…", "retry with a broader scope"). This is an allow-list (`tool_errors.py`): not in the dataset, a name that could mean several countries, a year with no data, a year with no published shares. Anything else counts as unexplained;
 - a failure that a later successful call put right. For a name that isn't in the dataset, or could mean several countries, that takes a call naming a country the error suggested. If that call was not the same request (tool, gas, years) for all the other countries too, the failure counts as unexplained and gets the partial-data note. With no such call the reason is kept: "compare Kosovo and Serbia" is typically retried with Serbia alone, and the answer must still say why Kosovo is missing. For any other reason, a later call of the same tool is enough.
 
-The key is present only when there is something in it. The compose prompt gains one rule: when `tool_errors` says a name isn't in the dataset, say so plainly, give no figure for it, and don't suggest retrying.
+The key is present only when there is something in it. A name that isn't in the dataset is no longer passed on here: §15.20 gives it fixed text.
 
 **Failure notes.** A failure that `tool_errors` explains, or a rejected call that a later one put right, adds no note. "Transient failure" is for a turn in which every call was a bare crash; "partial data" is for any other turn with an unexplained failure.
 
@@ -1409,9 +1409,11 @@ A country the visitor names in the question ("compare Africa with China") is alw
 
 **The fixed text**: "There is no single figure for Africa here, only figures for individual countries. Tell me which countries in Africa you are interested in, and I can show theirs."
 
-**Where membership comes from.** Subregions are the UN Statistics Division's (M49); every country in the dataset was compared with the published table on 2026-12-22. The UN places neither Taiwan (here in East Asia) nor Antarctica (in no region). The EU, G7, G20, OECD, BRICS and ASEAN are their member countries at that date, kept up by hand; BRICS includes Saudi Arabia, which its presidencies count although it has not confirmed. "The Middle East", "Central Europe" and "Scandinavia" have no official list and are this service's own choice. A borderline country is in every region commonly said to hold it: Egypt in Africa and the Middle East, Russia in Europe and Asia, Turkey in Europe, Asia and the Middle East, Cyprus and Georgia in Europe and Asia.
+**Where membership comes from.** Continents and subregions are the UN Statistics Division's (M49); every country in the dataset was compared with a published copy of its table on 2026-12-22. A country is in one continent only, the UN's: Egypt in Africa, Russia in Europe, Turkey, Cyprus and the Caucasus in Asia. The UN table places neither Taiwan (here in East Asia) nor Antarctica (in no region).
+- "The Middle East" is a separate group, not a continent, so it overlaps them: Western Asia without the Caucasus, plus Egypt and Iran. It, "Central Europe" and "Scandinavia" have no official list and are this service's own choice.
+- The EU, G7, G20, OECD, BRICS and ASEAN are lists kept by hand in `regions.BLOCS`, each with the date it was last checked. Only confirmed members are listed: BRICS has ten, without Saudi Arabia, which was invited and is counted by some of its presidencies but had not confirmed joining.
 
-**A turn that only read the country list** answers with the agent step's own closing text, like a turn that called no tool. The answer step doesn't see the list, so for "Kosovo" it said only that no figure came back and offered another year (live tests, 2026-12-22).
+**A turn that only read the country list** answers with the agent step's own closing text, like a turn that called no tool: the answer step doesn't see the list. A place that isn't in the dataset gets fixed text instead (§15.20).
 
 ### 15.19 "Last year" and the output limit (2026-12-22)
 
@@ -1430,3 +1432,14 @@ The classifier has no fallback: guessing a class could let an opinion question t
 **A name the local model cannot copy.** Qwen 4 writes "Taiwan" as "Taiwain" or "Taiw an", or ends the answer at "Taiw": seven of ten answers to "Which country fell most last year?" (2026-12-22). Asked directly it also gave Taiwan's figure to "the United States" and to "Taipei and China". It does so with a bare prompt too, with or without structured output, and copies "TAIWAN" correctly. In a tool call it is worse: asked "How have Taiwan's emissions changed since 1990?", its first request was for China, so the answer opened with a chart of China (three of three live runs). `spelling.py` gives every step that form, and puts the name back in the tool calls before they run and in what the reader sees. The thread's own history keeps the proper spelling.
 
 `evals/run_names.py` checks every candidate model for this directly, without the agent, whose workaround would hide it: 24 disputed or sensitive names, each with and without the output schema, and with `--all` every country in the dataset. `--workaround` repeats the test for this name with the workaround applied, ten ways. It is run before Tier 1 and Tier 2 and is part of neither: Tier 1 stays at 37 cases and the Tier 2 scorer and cases are unchanged.
+
+### 15.20 Places not in the dataset, and political status (2026-12-22)
+
+From the live tests: asked about Tibet, the model called it "an autonomous region of China rather than a country in its own right" and offered China's figures. No answer describes the political status of any place, and none offers another country's figures in place of one the dataset doesn't have.
+
+**Fixed text.** "Tibet is not in this dataset, so there is no figure for it here. Tell me which other places you are interested in, and I can show figures for those it covers." `places.py` finds the names in two ways: a list of places likely to be asked about, matched in the question, and any other name a tool rejected and no later call put right. The list says nothing about a place except that the dataset doesn't have it, and a test keeps it apart from the dataset's own names.
+- When nothing else in the question is covered, that text is the whole answer, whatever the model looked up or wrote. There are no charts, notes or suggestions.
+- When the question also names countries or a region the dataset covers ("compare Kosovo and Serbia"), the text comes first and the answer is about those only. Results for any other country are left out, the answer step gets the missing names in `not_covered` with the instruction not to mention them, and a sentence that does is taken out.
+- No "closest name" is offered: for "Somaliland" that would be Somalia.
+
+**Status.** The rule (`NO_STATUS_RULE`) ends the four prompts that write text: agent, compose, general climate and opinion. Code backs it up: a sentence that names a listed place or a disputed one in the dataset (Taiwan, Hong Kong, Macao, Palestine and others) and uses the vocabulary of status ("province", "independent", "part of China") is taken out, and if nothing is left the answer is one fixed sentence. The check works from a list of phrases, so it can miss an unusual wording. The dataset's own word for its entries is "country", and "220 countries" in an answer is not a statement about any one of them.

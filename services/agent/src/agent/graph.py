@@ -59,6 +59,7 @@ from .regions import allowed_countries, countries_in, keep_region, label_cut, re
 from .mcp_client import get_mcp_tools
 from .payload_cap import cap_for_model, compact_json
 from .prompt_limit import estimate_tokens, fit_messages, fit_payload, message_tokens, schema_tokens
+from .places import not_covered, not_covered_text, other_errors, with_not_covered, without_places, without_status
 from .progress_labels import progress_label
 from .prompts import (
     AGENT_SYSTEM_PROMPT,
@@ -229,8 +230,8 @@ async def opinion_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list
         # prose is already a valid opinion-style answer, so use it -- and a trailing "Suggested prompts" list, which these models write unprompted, is lifted back into the real field.
         text, prompts = _split_suggested_prompts(for_reader(_unparsed_text(exc)) or OPINION_FALLBACK_TEXT)
         logger.warning("opinion_node: model did not return the structured schema; using its plain-text reply (%d chars)", len(text))
-        return {"response_text": text, "suggested_prompts": prompts}
-    return {"response_text": for_reader(result.response_text), "suggested_prompts": [for_reader(p) for p in result.suggested_prompts]}
+        return {"response_text": without_status(text), "suggested_prompts": [p for p in prompts if without_status(p) == p]}
+    return {"response_text": without_status(for_reader(result.response_text)), "suggested_prompts": [p for p in map(for_reader, result.suggested_prompts) if without_status(p) == p]}
 
 
 _SUGGESTED_HEADING = re.compile(r"^\s*(?:#+\s*)?\**\s*suggested prompts\s*:?\s*\**\s*:?\s*$", re.IGNORECASE)
@@ -281,7 +282,7 @@ async def general_climate_node(state: AgentState, *, llm: BaseChatModel) -> dict
     text = _text_from_content_blocks(content) if isinstance(content, list) else content
     if _cut_short(response):
         text = _whole_sentences(text or "") or CUT_SHORT_TEXT
-    text = text or "(no response text)"
+    text = without_status(text or "(no response text)")
     widget = WidgetSpec(intent="text", title="Climate context", source_tool_call="general_climate", props={"text": text})
     return {"response_text": text, "widgets": [widget]}
 
@@ -505,8 +506,11 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
     widgets: list[WidgetSpec] = []
     # SPEC.md §15.18: a question about a region is answered with that region's countries only. `records` is what everything the reader sees is built from.
     regions = named_regions(state.current_query)
-    allowed = allowed_countries(regions, state.current_query)
-    kept = keep_region(state.tool_calls, allowed, state.current_query) if regions else [(r, False) for r in state.tool_calls]
+    # SPEC.md §15.20: when it names a place the dataset doesn't have, only the others it names are shown: no other country stands in for that place.
+    missing = not_covered(state.current_query, state.tool_calls)
+    asked = without_places(state.current_query)
+    allowed = allowed_countries(regions, asked)
+    kept = keep_region(state.tool_calls, allowed, asked) if allowed and (regions or missing) else [] if missing else [(r, False) for r in state.tool_calls]
     records = [r for r, _ in kept]
     originals = {id(r): next(o for o in state.tool_calls if o.tool_name == r.tool_name and o.args == r.args) for r, was_cut in kept if was_cut}
     for record in records:
@@ -541,7 +545,7 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
             widget = build_widget(record, state.current_query)
             if widget is not None:
                 if id(record) in originals:
-                    label_cut(widget, record, originals[id(record)], region_label(regions, state.current_query))
+                    label_cut(widget, record, originals[id(record)], region_label(regions, asked))
                 widgets.append(widget)
 
     scope_notes = state.scope_notes
@@ -620,6 +624,12 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
         "kpis": build_kpis([r for r, was_cut in kept if not was_cut]),
     }
 
+    if missing and (not allowed or (own_answer is not None and state.tool_calls)):
+        # Nothing else was asked about, or only the list of countries was read: the fixed text is the whole answer (SPEC.md §15.20).
+        text = not_covered_text(missing)
+        widget = WidgetSpec(intent="text", title="Answer", source_tool_call="not_covered", props={"text": text})
+        return {"widgets": [widget], "scope_notes": [], "follow_up_links": [], "follow_up_prompts": [], "kpis": [], "response_text": text}
+
     if own_answer is not None:
         # A data_query turn that made zero tool calls at all -- confirmed reachable (SPEC.md
         # correction #21), and confirmed *correct* model behavior, not a bug: with a substantial
@@ -642,6 +652,8 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
         text = for_reader(own_answer)
         if regions and countries_in(text) - allowed:
             text = region_fallback(_joined(regions))
+        text = with_not_covered(text, missing) if missing else text
+        text = without_status(text)
         result["response_text"] = text
         result["widgets"] = [WidgetSpec(intent="text", title="Answer", source_tool_call="context_reuse", props={"text": text})]
 
@@ -657,11 +669,14 @@ def route_after_ui_selection(state: AgentState) -> Literal["compose_response", "
 
 async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dict[str, Any]:
     structured = llm.with_structured_output(_ComposedResponse)
+    missing = not_covered(state.current_query, state.tool_calls)
+    if missing and not any(w.source_tool_call != "not_covered" for w in state.widgets):
+        return {"response_text": not_covered_text(missing)}  # SPEC.md §15.20
     # SPEC.md §15.11: a scenario-temperature answer's lead is deterministic (one sentence from the
     # result + the pipeline's own reading_note), so it never goes through the LLM.
     lead = scenario_lead(state.tool_calls, state.current_query)
     if lead is not None:
-        return {"response_text": lead}
+        return {"response_text": with_not_covered(lead, missing) if missing else lead}
     regions = named_regions(state.current_query)
     tool_errors, _ = triage_failures(state.tool_calls)
     if regions and not state.widgets and not tool_errors:
@@ -676,8 +691,10 @@ async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dic
         widgets_summary.append(entry)
     kpis = [k.model_dump(exclude_none=True) for k in state.kpis]
     payload_fields = {"query": state.current_query, "widgets": widgets_summary, "kpis": kpis, "scope_notes": state.scope_notes}
-    if tool_errors:
-        payload_fields["tool_errors"] = tool_errors
+    if errors := other_errors(tool_errors):
+        payload_fields["tool_errors"] = errors
+    if missing:
+        payload_fields["not_covered"] = missing
     system_message = SystemMessage(content=COMPOSE_RESPONSE_SYSTEM_PROMPT)
     payload = for_model(
         fit_payload(
@@ -692,10 +709,11 @@ async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dic
     except LengthFinishReasonError:
         logger.warning("compose_response_node: output limit reached; using the fixed text")
         text = SUMMARY_CUT_SHORT_TEXT if state.widgets else CUT_SHORT_TEXT
-    if regions and (outside := countries_in(text) - allowed_countries(regions, state.current_query)):
+    if regions and (outside := countries_in(without_places(text)) - allowed_countries(regions, without_places(state.current_query))):
         logger.warning("compose_response_node: the answer named %d countries outside the region; using the fixed text", len(outside))
         text = region_fallback(_joined(regions))
-    return {"response_text": text}
+    text = with_not_covered(text, missing) if missing else text
+    return {"response_text": without_status(text)}
 
 
 def _joined(names: list[str]) -> str:
