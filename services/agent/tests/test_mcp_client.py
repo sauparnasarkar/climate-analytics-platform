@@ -8,6 +8,8 @@ unreachable address, since listing tools never calls a tool.
 
 from __future__ import annotations
 
+import asyncio
+
 from agent.mcp_client import build_mcp_client
 
 EXPECTED_TOOLS = {
@@ -41,3 +43,13 @@ async def test_get_tools_lists_every_tool(running_mcp_server):
     tools = await client.get_tools()
     names = {t.name for t in tools}
     assert names == EXPECTED_TOOLS
+
+
+async def test_the_test_server_keeps_answering_after_many_failed_calls(running_mcp_server):
+    """Each failed call makes the server log a long traceback. When its output went to a pipe nobody read, the pipe
+    filled up after a call or two and the server stopped answering, which hung the whole suite."""
+    tools = {t.name: t for t in await build_mcp_client(running_mcp_server).get_tools()}
+    for n in range(8):
+        call = {"name": "get_country_profile", "args": {"country": "China"}, "id": str(n), "type": "tool_call"}
+        result = await asyncio.wait_for(tools["get_country_profile"].ainvoke(call), timeout=20)
+        assert result.status == "error"
