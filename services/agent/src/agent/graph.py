@@ -54,7 +54,7 @@ from .follow_ups import follow_up_links
 from .kpis import build_kpis, scenario_lead
 from .data_years import LatestYear, last_year_note, year_prompt
 from .llm import get_llm
-from .regions import allowed_countries, countries_in, keep_region, label_cut, region_fallback, region_label
+from .regions import allowed_countries, classification_note, countries_in, keep_region, label_cut, region_fallback, region_label
 from .mcp_client import get_mcp_tools
 from .payload_cap import cap_for_model
 from .places import not_covered, not_covered_text, other_errors, with_not_covered, without_places, without_status
@@ -578,7 +578,7 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
     said = [m.content for m in state.messages if isinstance(m, HumanMessage) and isinstance(m.content, str)]
     region = region_note(state.current_query)
     years = last_year_note(state.current_query, await latest_year.get() if latest_year else None, state.tool_calls)
-    scope_notes = [*assumption_notes(state.tool_calls, state.current_query, said, own_answer or ""), *(n for n in (region, years) if n), *scope_notes]
+    scope_notes = [*assumption_notes(state.tool_calls, state.current_query, said, own_answer or ""), *(n for n in (region, classification_note(regions), years) if n), *scope_notes]
 
     result: dict[str, Any] = {
         "widgets": widgets,
