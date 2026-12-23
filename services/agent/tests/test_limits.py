@@ -108,7 +108,7 @@ def test_the_query_endpoint_refuses_over_budget_before_any_llm_work(monkeypatch)
     monkeypatch.setattr(server, "_query_limiter", QueryLimiter())
     started = []
 
-    async def fake_stream(graph, query, thread_id, trace_id, slot=None):
+    async def fake_stream(graph, query, thread_id, trace_id, slot=None, follow_up=False):
         started.append(query)
         try:
             yield {"event": "result", "data": "{}"}

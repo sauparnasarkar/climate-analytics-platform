@@ -118,6 +118,8 @@ design changes here, not just this file.
   by `caveats.py`, never left to model narration. An `mcp-server` tool change must also run this
   sub-project's suite (it exercises the real tool list). The golden-prompt eval is
   `evals/run_area2.py`, run by hand on Sonnet; do not turn it into a pytest test.
+- **Question shapes hold list values only (`SPEC.md` §15.26).** `question_shapes.py` never copies text from a question, an answer or a tool
+  argument: a new field needs a fixed list of its values, and a new MCP tool or argument value is added there (a test checks the tool names).
 - **Scope:** classical build discipline, same as the rest of this repo — no scope creep beyond
   `SPEC.md`'s node catalog and UI-intent schema.
 

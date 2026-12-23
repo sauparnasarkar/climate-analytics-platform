@@ -20,6 +20,9 @@ ANTHROPIC_API_KEY=$(cat "$ANTHROPIC_KEY_FILE")
 # Lines older than this are removed from the service's two log files (services/agent/src/agent/log_retention.py).
 export AGENT_LOG_RETENTION_DAYS="${AGENT_LOG_RETENTION_DAYS:-30}"
 
+# One record of each question's general shape, never its text (services/agent/src/agent/question_shapes.py). Empty turns it off.
+export AGENT_QUESTION_SHAPES_DIR="${AGENT_QUESTION_SHAPES_DIR-$HOME/Library/Application Support/ghg-emissions-agent/question-shapes}"
+
 cd "$REPO_DIR/services/agent"
 exec "$REPO_DIR/services/agent/.venv/bin/uvicorn" \
   agent.server:app --host 127.0.0.1 --port "${AGENT_PORT:-8766}" --log-config "$REPO_DIR/uvicorn-log-config.json"
