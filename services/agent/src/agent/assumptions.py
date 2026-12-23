@@ -56,11 +56,14 @@ _REGIONS = {
 }
 _REGION = re.compile(rf"\b(?:(?P<country>{_COUNTRY_NAMED_LIKE_A_REGION})|{'|'.join(f'(?P<r{i}>{p})' for i, p in enumerate(_REGIONS))})(?!\w)", re.I)
 
+_OUTSIDE = re.compile(r"\b(?:non[- ]|(?:outside|not in|except|excluding)(?: of)?(?: the)? )$", re.I)  # "non-EU countries" is not a question about the EU
+
 
 def named_regions(query: str) -> list[str]:
     names: list[str] = []
-    for m in _REGION.finditer(" ".join(query.split())):
-        if m.lastgroup == "country":
+    text = " ".join(query.split())
+    for m in _REGION.finditer(text):
+        if m.lastgroup == "country" or _OUTSIDE.search(text[: m.start()]):
             continue
         name = list(_REGIONS.values())[int(m.lastgroup[1:])] or m.group().title().replace("European", "Europe")
         if name not in names:

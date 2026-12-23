@@ -26,6 +26,7 @@ AREA2_TOOLS = {
 }
 MAX_SUMMARY_SERIES = 12
 MAX_COMPARISON_ROWS = 50
+MAX_FORECAST_ROWS = 25  # these come in the order asked for, so a cut would drop countries by name: the G20 is 19
 
 
 def _ok(record: ToolCallRecord) -> dict | None:
@@ -312,7 +313,7 @@ def _forecast_tool_summary(r: dict) -> dict | None:
 
 
 def _forecast_comparison_summary(r: dict) -> dict | None:
-    rows = [row for row in (_forecast_one(f) for f in (r.get("forecasts") or [])[:MAX_SUMMARY_SERIES]) if row]
+    rows = [row for row in (_forecast_one(f) for f in (r.get("forecasts") or [])[:MAX_FORECAST_ROWS]) if row]
     return {"forecasts": rows} if rows else None
 
 
@@ -404,7 +405,7 @@ def _scenario_comparison_summary(r: dict) -> dict | None:
         for s in series or []:
             by_country.setdefault(s.get("name"), {})[scenario] = s
     countries = []
-    for name, per in list(by_country.items())[:MAX_SUMMARY_SERIES]:
+    for name, per in list(by_country.items())[:MAX_FORECAST_ROWS]:
         final = {sc: _r1((s.get("values") or [None])[-1]) for sc, s in per.items()}
         final_year = next(((s.get("years") or [None])[-1] for s in per.values()), None)
         row: dict = {"name": name, "final_year": final_year, "final_by_scenario": final}
