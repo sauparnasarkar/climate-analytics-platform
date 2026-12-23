@@ -1,5 +1,6 @@
 """The API's log keeps 30 days -- api/log_retention.py."""
 
+import logging
 import os
 import subprocess
 import sys
@@ -45,6 +46,32 @@ def test_no_line_is_lost_when_another_thread_logs_during_a_trim(tmp_path):
     assert got[0] == NEW and sorted(got[1:]) == sorted(written) and len(written) > 10
     assert [p.name for p in tmp_path.iterdir()] == ["a.log"]
     assert trim(str(path), 30, [], date(2026, 12, 23)) == 0
+
+
+def test_a_trim_waits_for_a_log_call_that_is_writing_however_long_it_takes(tmp_path):
+    path = tmp_path / "a.log"
+    path.write_bytes(OLD + NEW)
+    old = os.open(path, os.O_WRONLY | os.O_APPEND)
+    writing = threading.Event()
+
+    class Slow(logging.Handler):
+        def emit(self, record):
+            writing.set()
+            time.sleep(0.4)  # longer than the trim's own wait
+            os.write(old, b"2026-12-21T10:00:00 slow\n")
+
+    log = logging.getLogger("test.slow")
+    log.addHandler(handler := Slow())
+    caller = threading.Thread(target=log.warning, args=("x",))
+    try:
+        caller.start()
+        assert writing.wait(5)
+        assert trim(str(path), 30, [], date(2026, 12, 23)) == 1
+    finally:
+        caller.join()
+        log.removeHandler(handler)
+        os.close(old)
+    assert path.read_bytes() == NEW + b"2026-12-21T10:00:00 slow\n"
 
 
 def test_a_write_under_way_when_the_log_is_swapped_is_kept(tmp_path, monkeypatch):

@@ -14,6 +14,7 @@ import os
 import re
 import stat
 import time
+from contextlib import contextmanager
 from datetime import date, timedelta
 
 logger = logging.getLogger(__name__)
@@ -47,12 +48,28 @@ def kept_lines(lines: list[bytes], oldest: date) -> list[bytes]:
     return out
 
 
+@contextmanager
+def _logging_paused():
+    """Holds the lock of every log handler: a log call already writing has finished, and a new one waits."""
+    loggers = [logging.root, *(x for x in list(logging.root.manager.loggerDict.values()) if isinstance(x, logging.Logger))]
+    handlers = list({id(h): h for x in loggers for h in x.handlers}.values()) + ([logging.lastResort] if logging.lastResort else [])
+    held = []
+    try:
+        for handler in handlers:
+            handler.acquire()
+            held.append(handler)
+        yield
+    finally:
+        for handler in reversed(held):
+            handler.release()
+
+
 def trim(path: str, days: int, fds: list[int], today: date | None = None) -> int:
     """Removes lines more than `days` old. Returns how many went.
 
-    The kept lines go to a new file, which takes the old one's name, and `fds` (this process's descriptors for the log) are pointed at it. Another thread
-    may log meanwhile: what reached the old file after it was read is copied over, so no line is lost. Rewriting the old file in place would lose it."""
-    with open(path, "rb") as old:
+    Log calls wait while this runs, so none is lost. Python's own warnings go to stderr without a log handler: for those, the kept lines go to a new file
+    that takes the old one's name, `fds` (this process's descriptors for the log) are pointed at it, and what reached the old file meanwhile is copied over."""
+    with _logging_paused(), open(path, "rb") as old:
         lines = old.readlines()
         if not any(_DATE.match(line) for line in lines):
             return 0
@@ -67,7 +84,7 @@ def trim(path: str, days: int, fds: list[int], today: date | None = None) -> int
             os.replace(temporary, path)
             for fd in fds:
                 os.dup2(new, fd)
-            time.sleep(_SETTLE_SECONDS)  # a write already under way on the old file finishes first
+            time.sleep(_SETTLE_SECONDS)  # for a direct write to stderr that is already under way
             if late := old.read():
                 os.write(new, late)
         finally:
