@@ -1,0 +1,48 @@
+"""The API's log keeps 30 days -- api/log_retention.py."""
+
+import os
+import subprocess
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from api.log_retention import kept_lines, retention_days, trim
+
+OLD, NEW = b'2026-11-01T10:00:00-0600 INFO:     1.2.3.4:5 - "GET /api/x HTTP/1.1" 200 OK\n', b"2026-12-20T10:00:00-0600 INFO:     new\n"
+
+
+def test_old_lines_go_with_what_follows_them():
+    assert kept_lines([b"undated\n", OLD, b"Traceback\n", NEW, b"Traceback\n"], date(2026, 11, 23)) == [NEW, b"Traceback\n"]
+    assert kept_lines([OLD], date(2026, 11, 1)) == [OLD] and kept_lines([OLD], date(2026, 11, 2)) == []
+
+
+def test_the_open_log_keeps_working_after_a_trim(tmp_path):
+    path = tmp_path / "a.log"
+    path.write_bytes(OLD * 3 + NEW)
+    with open(path, "ab", buffering=0) as writer:
+        assert trim(str(path), 30, date(2026, 12, 23)) == 3
+        writer.write(NEW)
+    assert path.read_bytes() == NEW * 2
+
+
+def test_a_file_without_dates_is_left_alone(tmp_path):
+    path = tmp_path / "b.log"
+    path.write_bytes(b"no dates here\n")
+    assert trim(str(path), 30) == 0 and path.read_bytes() == b"no dates here\n"
+
+
+@pytest.mark.parametrize("raw, days", [(None, 30), ("", 30), ("7", 7), ("0", 0), ("x", 30)])
+def test_the_number_of_days(raw, days):
+    assert retention_days({} if raw is None else {"API_LOG_RETENTION_DAYS": raw}) == days
+
+
+@pytest.mark.parametrize("mode, days, left", [("ab", "30", False), ("ab", "0", True), ("wb", "30", True)])
+def test_starting_the_api_trims_only_a_log_opened_for_appending(tmp_path, mode, days, left):
+    log = tmp_path / "out.log"
+    code = ("import os; os.write(1, b'2020-01-01T00:00:00 old\\n')\nfrom fastapi.testclient import TestClient\nfrom api.main import app\n"
+            "with TestClient(app) as c: assert c.get('/api/health').status_code == 200")
+    with open(log, mode) as f:
+        subprocess.run([sys.executable, "-c", code], stdout=f, stderr=subprocess.DEVNULL, check=True, cwd=Path(__file__).parents[2], env={**os.environ, "API_LOG_RETENTION_DAYS": days})
+    assert (b"old" in log.read_bytes()) is left
