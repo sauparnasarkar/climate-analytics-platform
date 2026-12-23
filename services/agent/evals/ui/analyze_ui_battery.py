@@ -7,7 +7,7 @@
 Cases, expected classifications and expected-tool sets come from `evals/run_battery.py`, so the in-process and UI batteries
 cannot drift apart. Classification and tools are INFERRED from the SSE `result` event, which carries neither:
 widget source_tool_call == "general_climate" -> general_climate; any other widget -> data_query (tools = the prefixes);
-no widgets and text == OFF_TOPIC_RESPONSE -> off_topic; no widgets otherwise -> opinion.
+no widgets and text == OFF_TOPIC_RESPONSE -> off_topic; no widgets otherwise -> opinion, except for the fixed text about a place that is not in the data -> data_query.
 """
 
 from __future__ import annotations
@@ -68,6 +68,9 @@ def score(rec):
     else:
         widgets, text = res.get("widgets", []), res.get("response_text", "")
         cls, tools = infer(widgets, text)
+        not_covered = rb.not_covered_problems(case, text, len(widgets)) if case.not_covered else []
+        if case.not_covered and not not_covered:
+            cls = case.cls
         ung = []
         if case.cls == "data_query":
             # a narrow/no-break/thin space BETWEEN digits is a thousands separator ("2\u202f615.5" is 2,615.5), not two numbers
@@ -77,7 +80,9 @@ def score(rec):
                    suggested_prompts=res.get("suggested_prompts", []), ungrounded=ung, progress=sse.get("progress", []), ui_text=rec.get("ui_text", ""))
         if cls != case.cls:
             problems.append(f"inferred {cls}, expected {case.cls}")
-        if case.cls == "data_query":
+        if case.not_covered:
+            problems += not_covered
+        elif case.cls == "data_query":
             if case.any_tool and not (case.any_tool & set(tools)):
                 problems.append(f"expected one of {sorted(case.any_tool)}, widgets from {tools or 'none'}")
             if ung:
@@ -117,7 +122,7 @@ def main():
         scored[label] = res
         (root / sub / "results.json").write_text(json.dumps({"summary": summarize(res), "results": res}, indent=1))
     lines = ["# UI battery review", "",
-             f"36 cases driven through the real Ask page, one fresh browser context per case. Raw SSE + rendered text + screenshot per case in each model's folder (`screens/<id>.png`).", "",
+             f"{len(CASES)} cases driven through the real Ask page, one fresh browser context per case. Raw SSE + rendered text + screenshot per case in each model's folder (`screens/<id>.png`).", "",
              "| Model | Passed | Total (s) | Slowest (s) | Data-query avg (s) | Starter avg (s) | Cases with ungrounded numbers |", "|---|---|---|---|---|---|---|"]
     for label, res in scored.items():
         s = summarize(res)

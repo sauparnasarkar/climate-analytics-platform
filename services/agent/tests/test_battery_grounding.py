@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+from agent.state import ToolCallRecord
+
 _PATH = Path(__file__).resolve().parents[1] / "evals" / "run_battery.py"
 _spec = importlib.util.spec_from_file_location("run_battery", _PATH)
 rb = importlib.util.module_from_spec(_spec)
@@ -77,3 +79,30 @@ def test_a_fabricated_figure_is_still_flagged():
 
 def test_a_wrong_year_span_is_still_flagged():
     assert _check("Brazil rose from 218.7 Mt in 1990 to 483.0 Mt in 2024, over a 41-year window.", BRAZIL) == ["41"]
+
+
+# The case about a place that is not in the data (nd1).
+ND1 = next(c for c in rb.CASES if c.id == "nd1")
+FIXED = "Kosovo is not in this dataset, so there is no figure for it here. Tell me which other places you are interested in, and I can show figures for those it covers."
+
+
+def _failed(error: str) -> ToolCallRecord:
+    return ToolCallRecord(tool_name="get_country_profile", args={"country": "Kosovo"}, result={"error": error}, progress_label="")
+
+
+REJECTED = _failed("Error executing tool get_country_profile: 'Kosovo' is not among the countries in this dataset. Call list_countries to see which countries are covered.")
+
+
+def test_the_fixed_text_passes_whether_or_not_a_tool_rejected_the_name():
+    assert rb.not_covered_problems(ND1, FIXED, 0) == []
+    assert rb.not_covered_problems(ND1, FIXED, 0, [REJECTED]) == []
+
+
+def test_a_figure_an_apology_or_another_country_in_its_place_fails():
+    for answer in ("Kosovo emitted 8.7 Mt in 2023.", FIXED + " Serbia emitted 45.1 Mt.", "Something went wrong, please try again.", ""):
+        assert rb.not_covered_problems(ND1, answer, 0, [REJECTED]) == ["answer is not the fixed text for Kosovo"], answer
+
+
+def test_a_chart_or_a_tool_crash_fails_even_with_the_fixed_text():
+    assert rb.not_covered_problems(ND1, FIXED, 1) == ["1 widget(s) for a place that is not in the data"]
+    assert rb.not_covered_problems(ND1, FIXED, 0, [_failed("Error executing tool get_country_profile")]) == ["tool errors: ['get_country_profile']"]

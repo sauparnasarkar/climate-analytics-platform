@@ -125,14 +125,14 @@ def test_frozen_file_carries_a_vintage_and_the_calls_behind_the_figures():
 
 
 def test_tier1_cases_are_not_touched_by_tier2():
-    # Tier 1 stays the regression tier: its 37 cases (31 + 6 starter prompts) are defined in run_battery.py and must not change count.
+    # Tier 1 stays the regression tier: its 38 cases (32 + 6 starter prompts) are defined in run_battery.py and must not change count.
     import importlib.util
     path = Path(__file__).resolve().parents[1] / "evals" / "run_battery.py"
     spec = importlib.util.spec_from_file_location("rb_for_tier2_test", path)
     rb = importlib.util.module_from_spec(spec)
     sys.modules["rb_for_tier2_test"] = rb
     spec.loader.exec_module(rb)
-    assert len(rb.CASES) == 37
+    assert len(rb.CASES) == 38
 
 
 def test_derived_from_a_quoted_figure_and_another_value_in_the_same_series():

@@ -39,3 +39,14 @@ def test_text_that_is_not_on_the_page_is_still_a_mismatch():
 def test_an_empty_answer_has_nothing_to_match():
     assert analyze.answer_in_page("", "anything")
     assert analyze.answer_in_page("##  ", "anything")  # only markup left once stripped
+
+
+def _ui_record(text: str, widgets=()) -> dict:
+    return {"id": "nd1", "seconds": 5.0, "sse": {"result": {"widgets": list(widgets), "response_text": text}}, "ui_text": text}
+
+
+def test_the_case_about_a_place_not_in_the_data_is_scored_on_the_fixed_text():
+    fixed = analyze.rb.not_covered_text(["Kosovo"])
+    assert analyze.score(_ui_record(fixed))["problems"] == []
+    assert not analyze.score(_ui_record("Kosovo emitted 8.7 Mt in 2023."))["ok"]
+    assert not analyze.score(_ui_record(fixed, [{"title": "Serbia", "source_tool_call": "get_country_profile:1", "props": {}}]))["ok"]

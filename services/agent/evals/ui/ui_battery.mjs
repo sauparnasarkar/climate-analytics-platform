@@ -1,4 +1,4 @@
-// Drives the 36-case battery through the real Ask page (default: the public site), one fresh browser context per
+// Drives the 38-case battery through the real Ask page (default: the public site), one fresh browser context per
 // case so no conversation thread carries over. Per case it records: the SSE the page received from /query,
 // the answer as rendered, UI-perceived latency, and a full-page screenshot.
 //
