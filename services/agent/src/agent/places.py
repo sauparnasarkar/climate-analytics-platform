@@ -39,6 +39,8 @@ _STATUS = re.compile(
     re.I,
 )
 _BREAK = re.compile(r"((?<=[.!?])[ \t]+(?=[A-Z\"“*])|\n+)")
+# A figure, as opposed to a bare year ("self-governing since 1949").
+_FIGURE = re.compile(r"(?<![\w.,])(?!(?:1[5-9]|20|21)\d\d(?![\d.,%]*\d|%| ?(?:Mt|Gt|t|kg|ppm|tonnes|million|billion)\b))\d")
 NO_POSITION_TEXT = "I can show emissions figures for places in the dataset, but I don't describe the political status of any place."
 
 
@@ -79,12 +81,29 @@ def _keep(text: str, unwanted) -> str:
     return re.sub(r"\n{3,}", "\n\n", kept).strip()
 
 
+def _describes_status(sentence: str) -> bool:
+    return bool(_STATUS.search(sentence) and (_known(sentence) or countries_in(sentence) & _DISPUTED))
+
+
+def _trim(sentence: str) -> str:
+    """`sentence` without its comma-separated parts that are about status and hold no figure: "Hong Kong, a special administrative region, emitted 30.4 Mt"."""
+    parts = re.split(r"(, )", sentence)
+    keep = [i for i in range(0, len(parts), 2) if _FIGURE.search(parts[i]) or not _STATUS.search(parts[i])]
+    out = ""
+    for n, i in enumerate(keep):
+        # Cutting an aside takes both of its commas: subject and verb are joined by a space.
+        out += parts[i] if n == 0 else (parts[i - 1] if keep[n - 1] == i - 2 else " ") + parts[i]
+    return out if out[-1:] in ".!?" or sentence[-1:] not in ".!?" else out + sentence[-1]
+
+
 def without_status(text: str) -> str:
-    """`text` without any sentence that describes the status of a listed or disputed place."""
+    """`text` without descriptions of the status of a listed or disputed place. A sentence with no figure is taken out whole. One with a figure is never
+    taken out: only the part about status goes, and if that part holds the figure the sentence stays as it is."""
     if not _STATUS.search(text):
         return text
-    kept = _keep(text, lambda s: _STATUS.search(s) and (_known(s) or countries_in(s) & _DISPUTED))
-    return kept or NO_POSITION_TEXT
+    parts = _BREAK.split(text)
+    parts[::2] = [_trim(p) if _describes_status(p) and _FIGURE.search(p) else p for p in parts[::2]]
+    return _keep("".join(parts), lambda s: _describes_status(s) and not _FIGURE.search(s)) or NO_POSITION_TEXT
 
 
 def with_not_covered(text: str, names: list[str]) -> str:

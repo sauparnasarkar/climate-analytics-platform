@@ -8,7 +8,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from agent.assumptions import _REGIONS, named_regions
 from agent.graph import _ComposedResponse, compose_response_node, route_after_ui_selection, ui_selection_node
-from agent.regions import BLOCS, COUNTRIES, MEMBERS, allowed_countries, countries_in, keep_region, region_fallback
+from agent.regions import BLOCS, COUNTRIES, MEMBERS, allowed_countries, classification_note, countries_in, keep_region, region_fallback
 from agent.state import AgentState, ToolCallRecord
 
 from .fakes import ScriptedChatModel
@@ -170,3 +170,19 @@ async def test_a_turn_that_only_read_the_country_list_uses_the_agents_own_answer
     assert got["response_text"] == text and route_after_ui_selection(state) == "finalize"
     for change in ({"messages": [AIMessage("")]}, {"tool_calls": [listed, WORLD]}, {"tool_calls": [_rec("list_countries", {"error": "x"})]}):
         assert route_after_ui_selection(state.model_copy(update=change)) == "compose_response"
+
+
+@pytest.mark.parametrize("regions, note", [
+    (["Africa"], "Regions follow the UN's geographic classification (M49)."), ([], None),
+    (["the Middle East"], "The UN classification has no region called Middle East: the countries counted in it are this service's own choice."),
+    (["BRICS"], "BRICS: member countries as of 22 December 2026."),
+    (["Europe", "the European Union"], "Regions follow the UN's geographic classification (M49). The European Union: member countries as of 22 December 2026."),
+])
+def test_the_note_on_whose_list_of_countries_is_used(regions, note):
+    assert classification_note(regions) == note
+
+
+async def test_the_note_is_on_every_kind_of_region_answer():
+    note = classification_note(["Africa"])
+    for records in ([WORLD], []):  # figures or fixed text, and the agent's own text
+        assert note in (await _answer("How have Africa's emissions changed?", records, _ComposedResponse(response_text="x"))).scope_notes

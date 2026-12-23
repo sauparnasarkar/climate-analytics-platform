@@ -12,6 +12,7 @@ the Caucasus in Asia. "The Middle East", "Central Europe" and "Scandinavia" are 
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Any
 
 from .assumptions import _SAME_COUNTRY
@@ -80,6 +81,7 @@ MEMBERS: dict[str, frozenset[str]] = {
     **{name: members for name, (_, members) in BLOCS.items()},
 }
 COUNTRIES = frozenset().union(*_SUB.values())
+_OWN = ("the Middle East", "Central Europe", "Scandinavia")  # not UN regions: see the top of this file
 _ALIASES = {
     "usa": "United States", "u.s.": "United States", "united states of america": "United States", "uk": "United Kingdom", "u.k.": "United Kingdom", "britain": "United Kingdom",
     "czech republic": "Czechia", "ivory coast": "Cote d'Ivoire", "côte d'ivoire": "Cote d'Ivoire", "dr congo": "Democratic Republic of Congo", "drc": "Democratic Republic of Congo",
@@ -190,6 +192,19 @@ def label_cut(widget: WidgetSpec, record: ToolCallRecord, original: ToolCallReco
         widget.summary = {k: v for k, v in widget.summary.items() if k not in world} | {
             "covers": f"{region}, and only the countries that are among the world's biggest; other countries in the region are not shown"
         }
+
+
+def classification_note(regions: list[str]) -> str | None:
+    """The fixed sentence saying whose list of countries a region answer uses. The UN has no list for the Middle East, Central Europe or Scandinavia, and a
+    bloc is its members, so for those it says so instead."""
+    blocs = [r for r in regions if r in BLOCS]
+    own = [r for r in regions if r in _OWN]
+    out = ["Regions follow the UN's geographic classification (M49)."] if len(blocs) + len(own) < len(regions) else []
+    out += [f"The UN classification has no region called {r[4:] if r.startswith('the ') else r}: the countries counted in it are this service's own choice." for r in own]
+    for r in blocs:
+        checked = date.fromisoformat(BLOCS[r][0])
+        out.append(f"{r[0].upper()}{r[1:]}: member countries as of {checked.day} {checked:%B %Y}.")
+    return " ".join(out) or None
 
 
 def region_fallback(region: str) -> str:

@@ -1,6 +1,7 @@
 """Places not in the dataset, and no political status in any answer -- SPEC.md §15.20."""
 
 import json
+import re
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
@@ -73,6 +74,21 @@ def test_names_in_a_question(query, names):
     assert not_covered(query, []) == names
 
 
+@pytest.mark.parametrize("text, kept", [
+    ("Hong Kong, a special administrative region, emitted 30.4 Mt.", "Hong Kong emitted 30.4 Mt."),
+    ("Taiwan emitted 250.1 Mt in 2025, although it is not a country.", "Taiwan emitted 250.1 Mt in 2025."),
+    ("Taiwan, a province of China, fell 4.7%, or 12.3 Mt.", "Taiwan fell 4.7%, or 12.3 Mt."),
+    ("As a disputed territory, Taiwan emitted 1,054.8 Mt in 2025.", "Taiwan emitted 1,054.8 Mt in 2025."),
+    ("Taiwan's 250.1 Mt is not part of China's total.", None),  # the figure is in the same part, so the sentence stays
+    ("Taiwan is a self-governing island with 250.1 Mt.", None), ("Taiwan emitted 2000 Mt as a province.", None), ("Palestine, an occupied territory, is at 5% of that.", "Palestine is at 5% of that."),
+    ("Taiwan has been self-governing since 1949. It emitted 250.1 Mt.", "It emitted 250.1 Mt."),  # a year is not a figure
+])
+def test_a_sentence_with_a_figure_is_never_taken_out(text, kept):
+    got = without_status(text)
+    assert got == (kept or text)
+    assert re.findall(r"\d[\d.,]*(?:%| Mt)", got) == re.findall(r"\d[\d.,]*(?:%| Mt)", text)
+
+
 def test_no_listed_name_is_in_the_dataset_and_the_texts():
     assert [c for c in COUNTRIES if _known(c)] == []
     assert not_covered_text(["Tibet"]) == TIBET
@@ -83,7 +99,7 @@ def test_no_listed_name_is_in_the_dataset_and_the_texts():
 @pytest.mark.parametrize("text, kept", [
     ("Taiwan's emissions rose 101.3%. Taiwan is a province of China.", "Taiwan's emissions rose 101.3%."),
     ("Taiwan is an independent country. It emitted 250.1 Mt.", "It emitted 250.1 Mt."),
-    ("Hong Kong, a special administrative region, emitted 30.4 Mt.", NO_POSITION_TEXT),
+    ("Hong Kong is a special administrative region.", NO_POSITION_TEXT),
     ("Palestine is not recognised by every state. Its emissions were 4.1 Mt.", "Its emissions were 4.1 Mt."),
     ("Taiwan fell 12.3 Mt (-4.7%), the most of the 220 countries with data.", None), ("Taiwan is among the biggest movers in East Asia.", None),
     ("Canada's provinces set their own carbon prices.", None), ("Fossil fuels are a large part of China's energy mix.", None), ("Among sovereign countries, Taiwan ranked 21st.", None),
