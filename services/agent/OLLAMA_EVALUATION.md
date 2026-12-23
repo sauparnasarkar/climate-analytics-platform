@@ -2,7 +2,7 @@
 
 **Status:** local experiment, not a settled decision. The live model is whichever one is selected in the admin panel;
 since 2026-12-09 that is the local `qwen4-35b-a3b-ctx32k`. The latest results, on the Mac Studio, are under
-"Mac Studio re-evaluation (2026-11-04)", "Qwen 4 35B-A3B (2026-12-09)" and "Muse Glimmer 1.5 and a Qwen 4 re-run (2026-12-20)". The earlier sections describe the Mac Mini trial of `qwen2.5:14b-ctx8k` and
+"Mac Studio re-evaluation (2026-11-04)", "Qwen 4 35B-A3B (2026-12-09)", "Muse Glimmer 1.5 and a Qwen 4 re-run (2026-12-20)" and "Four models on Tier 2 (2026-12-23)". The earlier sections describe the Mac Mini trial of `qwen2.5:14b-ctx8k` and
 are kept as history. See `LLM_PROVIDER=ollama` in [`src/agent/llm.py`](src/agent/llm.py) for the switch itself.
 
 **Models removed from the Mac Studio (2026-12-09):** every `qwen2.5` model (`qwen2.5:14b` and its `-ctx8k`, `-ctx12k` and `-ctx32k`
@@ -447,6 +447,49 @@ The raw per-case results for these five runs (the three Glimmer efforts and the 
 2026-12-20, so the tables above are the record of them. Re-running them needs `evals/run_battery.py` with
 `LOCAL_LLM_MODEL=muse-glimmer-1.5-ctx32k` and `LOCAL_LLM_REASONING_EFFORT` set to `low`, `medium` or unset (xhigh).
 `muse-glimmer-1.5` and its `-ctx32k` variant stay installed on the Studio for use from coding harnesses.
+
+## Four models on Tier 2 (2026-12-23)
+
+**Decision: Qwen 4 stays the live model. Muse Glimmer 1.5 is the runner-up.** Qwen3-Next 80B Thinking and Mistral 5 Nano are rejected
+for this round. The admin options are unchanged.
+
+The rule was set during the round, when Qwen 4 was known to pass the whole headline and Glimmer had finished only cases A1-A3. A candidate replaces Qwen 4 only if all of these hold:
+
+1. It passes 90 of 90 on the Tier 2 headline (categories A-E, temperature 0 and production settings), so every case passes every production run.
+2. It makes no Taiwan errors in `evals/run_names.py` without the agent's workaround.
+3. It stays under 60 GB of memory throughout.
+4. A full Tier 2 run (171 runs) takes no longer than 24 minutes, or there is a clear reason to accept slower.
+
+The chart-image cases (F) and the runs at the vendor's own sampling settings are reported but do not decide.
+
+| | Qwen 4 35B-A3B | Muse Glimmer 1.5, low effort | Qwen3-Next 80B-A3B Thinking | Mistral 5 Nano 95B-A7B |
+|---|---|---|---|---|
+| Tier 2 headline | **90/90** | **90/90** | not run | not run |
+| Vendor sampling, A-E | 45/45 | 42/45 | not run | not run |
+| Full Tier 2 time | **23.7 min** | 39.2 min | not run | not run |
+| Slowest headline answer | 19 s | 48 s | not run | not run |
+| Country names, no workaround | 102/104 (both misses Taiwan) | **104/104** | 79/104 (none Taiwan) | not run |
+| Time for the names check | 4.8 min | 3.4 min | 51 min | not run |
+| Peak memory, real use | 38 GB | 44 GB | 56 GB (names check only) | 60 GB (fit test) |
+| Outcome | **stays** | runner-up | rejected | rejected |
+
+**Reading it.**
+
+- **Tier 2 no longer separates the best models.** Qwen 4 and Glimmer both pass every headline case, so speed, memory and the names check decided.
+- **Glimmer 1.5** misses only the time limit. It writes "Taiwan" correctly, which Qwen 4 does not always do (it wrote "Taipei" twice; the agent's
+  workaround covers this). Its three misses at vendor settings are B3, D2 and E2; B3 and E2 are correct answers the scorer misread, and D2 is still to be decided.
+- **Qwen3-Next Thinking** spent its output allowance on reasoning: 24 of its 25 failures in the names check hit the limit or ended early, and the check took
+  about ten times as long as Qwen 4's. Tier 2 was cancelled. The Instruct variant, which does not reason first, is a possible later candidate.
+- **Mistral 5 Nano** got a fit test only: each Tier 2 case once. It passed 14 of the 16 cases it could run (C2 and E1 failed; it takes no images, so F was
+  skipped). At 60 GB of real use it leaves no room under the 60 GB unload limit, so it had no full run.
+
+**Measuring memory.** "Real use" is the drop in the Mac's available memory from before the model loaded. For a model that Ollama runs through llama-server, such as
+Qwen3-Next, the weights are mapped from disk and `footprint` misses them (it showed 7.4 GB at 56 GB of real use).
+With no model loaded, the lowest available memory was 101 GB during the test suites, and about 98 GB is the estimate with the build, tests and data pipeline
+peaking together. That puts the realistic ceiling for a model at about 64-68 GB with 30 GB kept free. Metal's own limit is 107.5 GiB.
+
+**Conditions.** Ollama 0.40.25, `num_ctx` 32768, scorer v5 (frozen before the round), agent and services at `4a54034`, data of 2026-12-10. The models ran one at a time on a
+separate Ollama. Results: `~/ClaudeWorkspace/eval-results/round-20261223/` on the Mac Studio. Qwen3-Next and Mistral 5 Nano have been deleted from it; pull them again to re-run.
 
 ## Reproducing the battery
 
