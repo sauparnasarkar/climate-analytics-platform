@@ -1467,3 +1467,7 @@ If the model would end the turn with nothing looked up, code makes the lookup (f
 **Key figures cover every member.** A historical summary holds at most 12 series, ranked by percentage only, so each bloc also gets `blocs`: how many members have figures, how many rose and fell, the largest rises and falls in Mt and in percent, and the largest emitters in the latest year and in any year the question names. These are numbered text: from plain rows of both rankings, one answer called Germany's fall the G20's second largest by percentage when it was fourth. Titles say how many members are shown. A dashboard link that could carry only some of the members carries none.
 
 "Non-EU" and "outside the G7" no longer count as naming the bloc. Continents and other regions keep §15.18's rules. A bloc that isn't in `BLOCS` (OPEC, NATO) isn't recognised; adding one needs a checked, dated list.
+
+### 15.22 A forecast is called a forecast (2026-12-22)
+
+Answers about 2040 forecasts said they were "scenario-derived implied outcomes rather than projections" (live tests; also in earlier Tier 1 replies). That is the required wording for scenario temperatures (§15.3), applied to the wrong figures. The key figures of a forecast and of a country's scenario pathways now carry `kind`, which says what they are, and the compose prompt limits the "illustrative implied outcomes" wording to scenario temperatures: a country's scenario figures are its scenario pathways.
