@@ -1467,3 +1467,11 @@ If the model would end the turn with nothing looked up, code makes the lookup (f
 **Key figures cover every member.** A historical summary holds at most 12 series, ranked by percentage only, so each bloc also gets `blocs`: how many members have figures, how many rose and fell, the largest rises and falls in Mt and in percent, and the largest emitters in the latest year and in any year the question names. These are numbered text: from plain rows of both rankings, one answer called Germany's fall the G20's second largest by percentage when it was fourth. Titles say how many members are shown. A dashboard link that could carry only some of the members carries none.
 
 "Non-EU" and "outside the G7" no longer count as naming the bloc. Continents and other regions keep §15.18's rules. A bloc that isn't in `BLOCS` (OPEC, NATO) isn't recognised; adding one needs a checked, dated list.
+
+### 15.23 Counting what is asked for and missing (2026-12-22)
+
+New member lists are added when visitors ask for them, but the log never holds question text, so demand couldn't be seen. `demand.py` logs two things, one line per name per question:
+- `demand kind=group name=OPEC`: a group with no member list in `regions.py`, matched against a fixed list of about thirty. A group that is on neither list is not seen, unless a lookup rejects it.
+- `demand kind=rejected name=Kosovo`: a name a lookup refused as not in the dataset. Anything but a short plain name is logged as "(other)".
+
+**No question text is stored**, and the line has no trace id. The totals: `grep -oh "demand .*" ~/Library/Logs/ghgemissions-agent.error.log | sort | uniq -c | sort -rn`. Checks run against production are counted too.

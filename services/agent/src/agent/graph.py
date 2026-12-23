@@ -51,6 +51,7 @@ from pydantic import BaseModel, ValidationError, field_validator
 from .blocs import CountryScopes, bloc_prompt, label_members, look_up, member_notes, named_blocs, needs_several_calls, same_lookup_once, whole_links, widen_calls
 from .cache import cache_key
 from .caveats import mandatory_notes
+from .demand import count, rejected_names, unrecognised_groups
 from .follow_up_prompts import follow_up_prompts
 from .follow_ups import follow_up_links
 from .kpis import build_kpis, scenario_lead
@@ -169,6 +170,7 @@ async def guardrail_router_node(state: AgentState, *, llm: BaseChatModel) -> dic
             ),
         ]
     )
+    count("group", unrecognised_groups(state.current_query))  # SPEC.md §15.23; here because every question passes once
     return {
         **_reset_turn_fields(),
         "classification": result.classification,
@@ -526,6 +528,7 @@ def _own_answer(state: AgentState) -> str | None:
 
 async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_year: LatestYear | None = None) -> dict[str, Any]:
     widgets: list[WidgetSpec] = []
+    count("rejected", rejected_names(state.tool_calls))
     # SPEC.md §15.18: a question about a region is answered with that region's countries only. `records` is what everything the reader sees is built from.
     regions = named_regions(state.current_query)
     # SPEC.md §15.20: when it names a place the dataset doesn't have, only the others it names are shown: no other country stands in for that place.
