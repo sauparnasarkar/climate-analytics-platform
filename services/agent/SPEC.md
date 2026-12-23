@@ -1462,7 +1462,7 @@ From the production checks of §15.18: "Which BRICS country cut emissions most s
 
 If the model would end the turn with nothing looked up, code makes the lookup (forecasts or scenarios when the question asks for them, otherwise yearly emissions), once. A step that only repeats lookups already made this turn ends the lookups: a narrower request is widened back to the same one. The agent prompt also carries the dated list.
 
-**Members without a figure are named**, in fixed text worked out from the result: "No forecast for 2 of the 10 member countries of BRICS: Ethiopia and United Arab Emirates." Members whose figures start late are named too (East Timor, 1994), and so are the G20's two members that are not countries, the EU and the African Union.
+**Members without a figure are named**, in fixed text worked out from the result: "No forecast for 2 of the 10 member countries of BRICS: Ethiopia and United Arab Emirates." Members whose figures start late are named as left out of the counts and rankings (East Timor, 1994), and so are the G20's two members that are not countries, the EU and the African Union.
 
 **Key figures cover every member.** A historical summary holds at most 12 series, ranked by percentage only, so each bloc also gets `blocs`: how many members have figures, how many rose and fell, the largest rises and falls in Mt and in percent, and the largest emitters in the latest year and in any year the question names. These are numbered text: from plain rows of both rankings, one answer called Germany's fall the G20's second largest by percentage when it was fourth. Titles say how many members are shown. A dashboard link that could carry only some of the members carries none.
 

@@ -166,7 +166,9 @@ async def test_a_member_with_no_figure_is_named_in_fixed_text():
     out, _, _ = await _ask("Which ASEAN country's emissions rose most since 1990?", _call(CHANGES))
     assert "No figure for both 1990 and 2025 for 1 of the 11 member countries of ASEAN: East Timor." in out["scope_notes"] and "(10 of 11 member countries)" in out["widgets"][0].title
     out, _, _ = await _ask("How have ASEAN emissions changed since 1990?", _call(HISTORICAL))
-    assert "East Timor's figures start in 1994, so its change is measured from then." in out["scope_notes"]
+    assert "East Timor's figures start in 1994, so it is not in the counts and rankings of changes since 1990." in out["scope_notes"]
+    [b] = _summary(out)["blocs"]
+    assert b["not_compared"] == "East Timor: no figure for 1990" and b["members_compared"] == 10
     out, _, _ = await _ask("Which ASEAN country's emissions rose most last year?", _call(HISTORICAL))
     assert not any("East Timor" in n for n in out["scope_notes"]) and _summary(out)["blocs"][0]["from_year"] == 2024
     out, _, _ = await _ask("Forecast BRICS emissions", _call(FORECASTS))

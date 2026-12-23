@@ -286,7 +286,7 @@ def _late_starts(result: dict, members: frozenset[str], query: str) -> list[str]
     if not starts or _asks_year_on_year(query, max(y for s in result["series"] for y in s.get("years") or [])):
         return []
     wanted = max(_start_year(query) or 0, min(starts.values()))
-    return [f"{name}'s figures start in {y}, so its change is measured from then." for name, y in sorted(starts.items()) if name in members and y > wanted]
+    return [f"{name}'s figures start in {y}, so it is not in the counts and rankings of changes since {wanted}." for name, y in sorted(starts.items()) if name in members and y > wanted]
 
 
 def same_lookup_once(records: list[ToolCallRecord], key: Callable[[str, dict], str]) -> list[ToolCallRecord]:
@@ -371,6 +371,8 @@ def _movements(series: list[dict], query: str) -> dict:
         f"largest_rises_by_percent_{span}": most(up, "pct"), f"largest_rises_by_mt_{span}": most(up, "mt"),
         f"largest_emitters_in_{end}": largest(end), f"smallest_emitters_in_{end}": largest(end, last=True),
     }
+    if late := sorted(n for n, v in values.items() if start not in v):
+        out["not_compared"] = f"{_and(late)}: no figure for {start}"
     named = {int(y) for y in _QUERY_YEAR.findall(query)} - {end}
     return out | {f"largest_emitters_in_{y}": largest(y) for y in sorted(named) if first <= y < end}
 
