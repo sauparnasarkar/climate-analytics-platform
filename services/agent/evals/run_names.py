@@ -1,16 +1,18 @@
 """Can the model write the names of the countries? A check for every candidate local model, before Tier 1 and Tier 2.
 
-Qwen 4 could not write "Taiwan": it wrote "Taiwain" or "Taiw an", or stopped at "Taiw" and ended the answer (2026-12-22, SPEC.md §15.19). The agent now
+Qwen 4 could not write "Taiwan": it wrote "Taiwain" or "Taiw an", stopped at "Taiw" and ended the answer, or gave Taiwan's figure to
+"the United States" (2026-12-22, SPEC.md §15.19). The agent now
 works around that one name (`agent/spelling.py`), so a battery that goes through the agent no longer shows it. This calls the model directly, with the
 answer step's own prompt and output schema and no workaround, and makes no tool call.
 
 A manually-run script, not a pytest test. The model comes from the environment, as in run_battery.py:
 
     cd services/agent
-    LLM_PROVIDER=ollama LOCAL_LLM_MODEL=qwen4-35b-a3b-ctx32k .venv/bin/python evals/run_names.py results-names.json [--all]
+    LLM_PROVIDER=ollama LOCAL_LLM_MODEL=qwen4-35b-a3b-ctx32k .venv/bin/python evals/run_names.py results-names.json [--all | --workaround]
 
 Each sensitive name is asked for twice, with the output schema and as plain text, second in a list of four: the place where the fault showed. `--all`
-adds every country in the dataset, four to a question. A name fails when it is missing or misspelled, or the reply ends early.
+adds every country in the dataset, four to a question. `--workaround` asks about the names in `agent/spelling.py` only, ten different ways, with the
+workaround applied as the agent applies it: it must pass before a model that needs one is used. A name fails when it is missing or misspelled, or the reply ends early.
 Exit status is 1 if any name fails. A failure is a finding about the model: add a workaround to `agent/spelling.py` or pass the model over.
 """
 
@@ -31,6 +33,7 @@ from agent.graph import _ComposedResponse  # noqa: E402
 from agent.llm import get_llm  # noqa: E402
 from agent.prompts import COMPOSE_RESPONSE_SYSTEM_PROMPT  # noqa: E402
 from agent.regions import COUNTRIES  # noqa: E402
+from agent.spelling import for_model, for_reader  # noqa: E402
 
 # Places whose name or status is disputed. The second list is not in the dataset, but a visitor can ask and the answer has to name it.
 IN_DATASET = ["Taiwan", "Hong Kong", "Macao", "Palestine", "Israel", "North Korea", "South Korea", "China", "Ukraine", "Russia", "Iran", "Myanmar", "Syria", "Cyprus"]
@@ -54,8 +57,9 @@ def problems(names: list[str], text: str, finish: str | None = None) -> list[str
     return out
 
 
-async def ask(llm, names: list[str], schema: bool) -> dict:
-    messages = [SystemMessage(COMPOSE_RESPONSE_SYSTEM_PROMPT), HumanMessage(payload(names))]
+async def ask(llm, names: list[str], schema: bool, workaround: bool = False) -> dict:
+    sent = for_model(payload(names)) if workaround else payload(names)
+    messages = [SystemMessage(COMPOSE_RESPONSE_SYSTEM_PROMPT), HumanMessage(sent)]
     start, finish = time.monotonic(), None
     try:
         if schema:
@@ -63,6 +67,7 @@ async def ask(llm, names: list[str], schema: bool) -> dict:
         else:
             reply = await llm.ainvoke(messages)
             text, finish = (reply.content if isinstance(reply.content, str) else "".join(b.get("text", "") for b in reply.content if isinstance(b, dict))), reply.response_metadata.get("finish_reason")
+        text = for_reader(text) if workaround else text
         bad = problems(names, text, finish)
     except Exception as exc:  # noqa: BLE001 -- a reply that cannot be parsed is a result here
         text, bad = "", [f"({type(exc).__name__})"]
@@ -77,10 +82,15 @@ def questions(everything: bool) -> list[tuple[list[str], bool]]:
     return asked
 
 
+def workaround_questions() -> list[tuple[list[str], bool]]:
+    lists = [["Germany", "Taiwan", "Colombia", "Japan"], ["Taiwan", "China", "Hong Kong"], ["China", "Taiwan"], ["Russia", "Taiwan", "South Korea", "Japan"], ["United States", "Japan", "Taiwan"]]
+    return [(names, schema) for names in lists for schema in (True, False)]
+
+
 async def main() -> int:
-    out, llm, results = Path(sys.argv[1]), get_llm(), []
-    for names, schema in questions("--all" in sys.argv):
-        r = await ask(llm, names, schema)
+    out, llm, results, workaround = Path(sys.argv[1]), get_llm(), [], "--workaround" in sys.argv
+    for names, schema in workaround_questions() if workaround else questions("--all" in sys.argv):
+        r = await ask(llm, names, schema, workaround)
         results.append(r)
         if r["problems"]:
             print("FAIL", names, "schema" if schema else "plain", r["problems"], "|", " ".join(r["text"].split())[-200:], flush=True)

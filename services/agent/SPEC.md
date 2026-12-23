@@ -1402,7 +1402,8 @@ A turn that calls no tool is judged by the countries its answer names.
 - before anything is built, the two world rankings and the historical series are cut to the region's countries. A cut ranking is retitled ("Asia: countries among the world's 20 biggest movers since 1990") and loses the world's counts and shares; it gives no KPI cards;
 - any other result that mixes in outside countries is left out whole, because its totals were worked out with them; so is one that names no country at all (the gas mix of every sovereign country), unless the question mentions the world. Planet-wide series such as temperature stay;
 - with nothing left, the answer is fixed text offering to look up countries the visitor names, and the model is not asked;
-- the finished text is checked, and replaced by the same fixed text if it names a country outside.
+- suggested follow-up questions that name an outside country are dropped;
+- the finished text is checked, and replaced by the same fixed text if it names a country outside. The compose prompt says the same, but the rule does not depend on it.
 
 A country the visitor names in the question ("compare Africa with China") is always allowed.
 
@@ -1426,6 +1427,6 @@ From the live tests of the change summary (root SPEC §5.39): of two runs of "Wh
 
 The classifier has no fallback: guessing a class could let an opinion question through, so that turn ends with the usual error message.
 
-**A name the local model cannot copy.** Qwen 4 writes "Taiwan" as "Taiwain" or "Taiw an", or ends the answer at "Taiw": seven of ten answers to "Which country fell most last year?" (2026-12-22). It does so with a bare prompt too, with or without structured output, and copies "TAIWAN" correctly. `spelling.py` gives the answer step that form and puts the name back in what the reader sees.
+**A name the local model cannot copy.** Qwen 4 writes "Taiwan" as "Taiwain" or "Taiw an", or ends the answer at "Taiw": seven of ten answers to "Which country fell most last year?" (2026-12-22). Asked directly it also gave Taiwan's figure to "the United States" and to "Taipei and China". It does so with a bare prompt too, with or without structured output, and copies "TAIWAN" correctly. `spelling.py` gives the answer step that form and puts the name back in what the reader sees.
 
-`evals/run_names.py` checks every candidate model for this directly, without the agent, whose workaround would hide it: 24 disputed or sensitive names, each with and without the output schema, and with `--all` every country in the dataset. It is run before Tier 1 and Tier 2 and is part of neither: Tier 1 stays at 37 cases and the Tier 2 scorer and cases are unchanged.
+`evals/run_names.py` checks every candidate model for this directly, without the agent, whose workaround would hide it: 24 disputed or sensitive names, each with and without the output schema, and with `--all` every country in the dataset. `--workaround` repeats the test for this name with the workaround applied, ten ways. It is run before Tier 1 and Tier 2 and is part of neither: Tier 1 stays at 37 cases and the Tier 2 scorer and cases are unchanged.
