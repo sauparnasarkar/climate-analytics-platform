@@ -20,6 +20,11 @@ def test_the_key_figures_say_what_they_are(tool, result, kind):
     assert widget_summary(ToolCallRecord(tool_name=tool, args={}, result=result, progress_label=""))["kind"] == kind
 
 
+def test_cumulative_totals_have_their_unit():
+    r = {"rows": [{"country": "China", "values": {"BAU": 193261.0}}]}
+    assert widget_summary(ToolCallRecord(tool_name="get_scenario_cumulative_impact", args={}, result=r, progress_label=""))["unit"] == "Mt CO₂"
+
+
 def test_an_empty_forecast_still_has_no_summary():
     for tool in ("get_forecast", "get_forecast_comparison"):
         assert widget_summary(ToolCallRecord(tool_name=tool, args={}, result={}, progress_label="")) is None
