@@ -10,7 +10,7 @@
 > | Streamlit Dashboards | [`03-streamlit-frontend/`](README.md#streamlit-dashboards) | Core concepts → charting & visualization → testing → deployment |
 > | React Front Ends | [`04-react-frontend/`](README.md#react-front-end) | Core concepts → routing & API integration → testing → deployment → patterns for data-heavy dashboards |
 > | MCP Servers | [`05-mcp-server/`](README.md#mcp-servers) | Core concepts → tool design → testing → deployment |
-> | Conversational Agents | [`06-conversational-agent/`](README.md#conversational-agents) | Core concepts → tool calling, guardrails & generative UI → testing → deployment |
+> | Conversational Agents | [`06-conversational-agent/`](README.md#conversational-agents) | Core concepts → tool calling, guardrails & generative UI → testing → deployment → evaluating models |
 
 This document explains the general pattern that ties all six areas together, the
 architectural principles behind it, and the design options available at each layer — read it

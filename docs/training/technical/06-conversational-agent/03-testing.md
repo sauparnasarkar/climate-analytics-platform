@@ -184,31 +184,11 @@ model that passes the tool-calling battery has not thereby passed the guardrail 
 ### 9.1 Choosing between models: a regression tier and a ranking tier
 
 A fixed set of questions answers "did we break anything?" well and "which model is better?" badly:
-once two good models both pass every case, it can no longer tell them apart. Keep two sets.
-
-| Tier | Purpose | Contents |
-|---|---|---|
-| **1. Regression** | Every supported model should pass all of it, before any release that touches the agent | Ordinary questions, one or more per tool, plus every failure seen live (a place the data does not have, for example) |
-| **2. Ranking** | Separate models that all pass tier 1 | Harder cases: several steps, ambiguous references, questions the data can't answer, unit traps, an instruction injected into a tool result |
-
-What makes the comparison worth trusting:
-
-- **Freeze the expected figures from the tools**, by script, with the data's own timestamp. Never
-  type them from memory. Warn when the live data is newer than the frozen copy.
-- **Score separate dimensions separately**: the right tool, the right arguments, every number
-  traceable to a result, and the final answer. A single pass mark hides which one failed.
-- **Prefer rules to a model as judge.** Rules give the same verdict twice and can be unit-tested.
-  Their cost is that they miss correct answers phrased unexpectedly, so read every failed answer
-  before believing it.
-- **Version the scorer.** Any change is a new version, applied to *every* saved result for every
-  model. Freeze it before running a new model, and don't loosen it after reading that model's
-  answers.
-- **Repeat each case**, and report cases that pass only sometimes. For a model you host, record
-  its settings and memory use as well.
-- **Say whose fault a failure is**: the model, the agent around it, or the case. In this project
-  several early "model" failures were figures the agent never passed to the answer step.
-- **Test a known weakness directly.** If the agent works around a model's flaw, such as a name it
-  cannot spell, the agent's own tests will hide it. Ask the bare model too.
+once two good models both pass every case, it can no longer tell them apart. So keep two sets: a
+**regression tier** that every supported model must pass in full before an agent change goes live, and
+a harder **ranking tier**, with expected figures frozen from the data and a versioned scorer, for
+comparing models. [Evaluating Models](05-evaluating-models.md) covers how to write the cases, score
+the answers, read the failures and decide.
 
 ## 10. A change in the tool server is a change in the agent's test surface
 
@@ -232,13 +212,14 @@ time it is right).
 | Lookups, caps, summary/KPI builders | Table-driven unit tests, no LLM | Deterministic code; exact outputs can be asserted |
 | Cross-repo contracts (routes, anchors, URL params) | A test that reads the other side's source | Fails the day either side renames something |
 | Answer wording and disclosure rules | An answer linter + a manually-run golden-prompt script | Only visible in real model output; too costly and non-deterministic for CI |
-| The choice of model | A regression tier, then a ranking tier with frozen figures and a versioned scorer | A set that every good model passes cannot rank them (§9.1) |
+| The choice of model | A regression tier, then a ranking tier with frozen figures and a versioned scorer | A set that every good model passes cannot rank them ([Evaluating Models](05-evaluating-models.md)) |
 
 ## See also
 
 - [Conversational Agent curriculum index](../README.md#conversational-agents)
 - [Core Concepts](01-core-concepts.md) and [Tool Calling and Guardrails](02-tool-calling-and-guardrails.md)
   for the mechanisms under test in this document
+- [Evaluating Models](05-evaluating-models.md) — judging real answers and choosing between models
 - [MCP Server Testing](../05-mcp-server/03-testing.md) for the matching testing discipline on
   the tool-source side of this connection
 - [Deployment](04-deployment.md) — the boundaries this document's §7 guard tests are meant to

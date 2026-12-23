@@ -233,12 +233,15 @@ Build a graph-based conversational agent — an LLM given tools and the autonomy
 3. [**Testing**](06-conversational-agent/03-testing.md) — an injectable LLM seam for hermetic tests, stub-based
    graph-routing tests, testing reducers against a real graph invocation, real-subprocess
    integration testing of the tool connection, exactly one gated live-LLM smoke test,
-   table-driven tests for the deterministic parts, answer linting with a golden-prompt
-   evaluation, and comparing models with a regression tier and a ranking tier.
+   table-driven tests for the deterministic parts, and answer linting with a golden-prompt
+   evaluation.
 4. [**Deployment**](06-conversational-agent/04-deployment.md) — trust boundaries between an agent and its tool
    source, session-id validation as a public input boundary, secrets, streaming responses,
    rate limiting at the edge and in the app, a safe runtime model-switch (admin) capability,
    observability, and what to record about visitors.
+5. [**Evaluating Models**](06-conversational-agent/05-evaluating-models.md) — running the real agent
+   on real models: writing cases that find failures, scoring with rules, reading a failure, and
+   deciding whether to replace the live model.
 
 **Prerequisites**
 
