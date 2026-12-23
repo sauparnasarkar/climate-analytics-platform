@@ -16,6 +16,7 @@ import ForecastsPage from './pages/ForecastsPage';
 import ScenarioComparisonPage from './pages/ScenarioComparisonPage';
 import DataExplorerPage from './pages/DataExplorerPage';
 import AboutPage from './pages/AboutPage';
+import PrivacyPage from './pages/PrivacyPage';
 import AdminPage from './pages/AdminPage';
 import { AgentPage } from './pages/AgentPage';
 import { AskThreadProvider } from './agent/AskThreadProvider';
@@ -53,6 +54,7 @@ function App() {
           <Route path="/data-explorer" element={<DataExplorerPage />} />
           <Route path="/climate-correlation" element={<ClimateCorrelationPage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
           {/* Unlisted -- absent from NAV_ITEMS and SidebarNav.persistentAction, deliberately
               reachable by URL only (root ARCHITECTURE.md §8's admin capability, gated at the
               Cloudflare edge, not here). Same "route with no nav-surface presence" precedent

@@ -10,7 +10,7 @@ let lastHandledPathname: string | null = null;
 
 // Routes that are real pages but not navigation items; without an entry they fell back to the bare
 // product name, so the Ask page's tab title was the same as the landing page's.
-const EXTRA_PAGE_LABELS: Record<string, string> = { '/ask': 'Ask the Agent', '/admin': 'Admin' };
+const EXTRA_PAGE_LABELS: Record<string, string> = { '/ask': 'Ask the Agent', '/admin': 'Admin', '/privacy': 'Privacy' };
 
 const ANNOUNCER_ID = 'route-announcer';
 

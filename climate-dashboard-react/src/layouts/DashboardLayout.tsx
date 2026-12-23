@@ -8,13 +8,16 @@ import { SettingsMenu } from '../components/settings/SettingsMenu';
 import { SettingsPanel } from '../components/settings/SettingsPanel';
 import { useKeepPlaceOnResize } from '../hooks/useKeepPlaceOnResize';
 import { useRouteAnnouncements } from '../hooks/useRouteAnnouncements';
-import { FOOTER_COPYRIGHT, HOME_ITEM, NAV_ITEMS, PRODUCT_NAME, RAIL_PRODUCT_NAME, type AppNavItem } from '../navigation';
+import { FOOTER_COPYRIGHT, HOME_ITEM, NAV_ITEMS, PRIVACY_ITEM, PRODUCT_NAME, RAIL_PRODUCT_NAME, type AppNavItem } from '../navigation';
 import { PageChromeContext, type PageChromeState } from './PageChrome';
 
 const PRODUCT_MARK = { src: '/favicon.svg', name: PRODUCT_NAME };
 const ALL_ITEMS: AppNavItem[] = [HOME_ITEM, ...NAV_ITEMS];
 /** The Methods & data page: where the source strip's link leads. */
 const METHODS_ITEM = NAV_ITEMS.find((item) => item.id === 'about')!;
+
+/** The design system's Footer renders plain anchors, so the base path is added here. */
+const PRIVACY_HREF = `${import.meta.env.BASE_URL}${PRIVACY_ITEM.path.slice(1)}`;
 
 const toNavItem = ({ id, label, icon, path, badge }: AppNavItem): NavItem => ({ id, label, icon, href: path, badge });
 
@@ -110,7 +113,12 @@ export function DashboardLayout() {
         }
         // The strip's control leads to Methods & data, where the sources and methods are written out in full, so it is a link there (not the empty-panel disclosure it was).
         strip={<SourceStrip summary="Sources: Our World in Data, Berkeley Earth, NOAA, PRIMAP-hist" compactSummary="Sources" detailsLabel={METHODS_ITEM.label} detailsHref={METHODS_ITEM.path} onDetailsClick={(event) => goTo(METHODS_ITEM.path, event)} />}
-        footer={<Footer copyright={FOOTER_COPYRIGHT} links={[]} />}
+        // The click is caught here, so the page opens within the app: a full load would lose the Ask page's conversation.
+        footer={
+          <div style={{ display: 'contents' }} onClick={(event) => { if ((event.target as Element).closest('a')) goTo(PRIVACY_ITEM.path, event); }}>
+            <Footer copyright={FOOTER_COPYRIGHT} links={[{ label: PRIVACY_ITEM.label, href: PRIVACY_HREF }]} />
+          </div>
+        }
       >
         <PagePurpose purpose={chrome?.ownsPurpose ? undefined : chrome?.purpose} />
         <SavedDataNotice />

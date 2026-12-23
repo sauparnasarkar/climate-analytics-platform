@@ -108,7 +108,8 @@ describe('AgentPage', () => {
     stubStream({});
     renderPage();
     expect(screen.getByRole('heading', { name: 'Ask about emissions and climate outcomes' })).toBeInTheDocument();
-    expect(screen.getByText('Enter to send · Shift + Enter for a new line')).toBeInTheDocument();
+    expect(screen.getByText(/Enter to send · Shift \+ Enter for a new line/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'How questions are handled' })).toHaveAttribute('href', '/privacy');
     for (const name of ['Historical trends', 'Climate outcomes', 'Forecasts']) {
       expect(screen.getByRole('region', { name })).toBeInTheDocument();
     }

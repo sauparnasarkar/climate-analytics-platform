@@ -2550,6 +2550,16 @@ Every table had column filters before the move to the design system, through the
 
 **Order.** The API, the MCP server and the agent change together, and the API must be deployed first: an older API ignores an unknown parameter and would answer for 1990. The MCP tool therefore checks that `baseline_year` in the response is the year it asked for, and reports an error if not.
 
+### 5.40 Privacy notice
+
+**Status: PR open.** The dashboard logged visitors' IP addresses and said so nowhere. `/privacy` states what is recorded, who handles it and for how long.
+
+| Item | Detail |
+|---|---|
+| Links | Both footers (Home and the dashboard), and one line under the Ask page's empty prompt, before a first question is sent. Not in the rail or the top nav |
+| Model provider | The model is an admin setting (`services/agent/SPEC.md` §14), so the text says questions *may* be processed by Anthropic's API and that visitors don't choose |
+| Keep it true | The 30 days are `api/log_retention.py` and `services/agent/src/agent/log_retention.py`. A change to logging, retention, providers or analytics changes the page and its date |
+
 ## 6. Post-Ship Corrections to the Curriculum Notebooks
 
 > **This section is different from §5.** §5 documents the *separate* reference architecture —
