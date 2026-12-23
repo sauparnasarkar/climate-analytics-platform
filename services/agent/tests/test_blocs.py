@@ -125,7 +125,7 @@ async def test_every_member_is_looked_up_however_few_the_model_asked_for(bloc):
     [figures] = _summary(out)["blocs"]
     compared = len(members - {"East Timor"})
     assert figures["member_countries"] == figures["with_figures"] == len(members) and "no_figure" not in figures
-    assert figures["members_compared"] == compared == figures["rose"] + figures["fell"] and figures["fell"] == len(members & FALLING)
+    assert figures["members_compared"] == compared == figures["rose_1990_to_2025"] + figures["fell_1990_to_2025"] and figures["fell_1990_to_2025"] == len(members & FALLING)
 
 
 @pytest.mark.parametrize("bloc", BLOCS)
@@ -274,7 +274,7 @@ async def test_the_answer_step_gets_numbered_rankings_of_every_member():
     [b] = _summary(out)["blocs"]
     values = {c: (_value(c, 2000), _value(c, 2025)) for c in MEMBERS["the European Union"]}
     by_pct = sorted((c for c in values if values[c][1] < values[c][0]), key=lambda c: values[c][1] / values[c][0])
-    assert [x.split(". ")[1].split(" -")[0] for x in b["largest_falls_by_percent"].split("; ")] == by_pct
+    assert [x.split(". ")[1].split(" -")[0] for x in b["largest_falls_by_percent_2000_to_2025"].split("; ")] == by_pct
     top = max(MEMBERS["the European Union"], key=lambda c: _value(c, 2005))
     assert b["from_year"] == 2000 and b["largest_emitters_in_2005"].startswith(f"1. {top} {round(_value(top, 2005), 1)} Mt; 2. ") and b["largest_emitters_in_2005"].count(";") == 4
     assert "12 of" not in _summary(out)["series_note"] and "countries_note" not in _summary(out)

@@ -364,9 +364,11 @@ def _movements(series: list[dict], query: str) -> dict:
         rows = sorted(((v[year], n) for n, v in values.items() if year in v), reverse=not last)[:5]
         return _numbered(f"{n} {round(v, 1)} Mt" for v, n in rows)
 
+    span = f"{start}_to_{end}"  # in every label: "since then", after a figure for 2005, was said of changes since 1990
     out = {
-        "from_year": start, "to_year": end, "members_compared": len(rows), "rose": len(up), "fell": len(down),
-        "largest_falls_by_percent": most(down, "pct"), "largest_falls_by_mt": most(down, "mt"), "largest_rises_by_percent": most(up, "pct"), "largest_rises_by_mt": most(up, "mt"),
+        "from_year": start, "to_year": end, "members_compared": len(rows), f"rose_{span}": len(up), f"fell_{span}": len(down),
+        f"largest_falls_by_percent_{span}": most(down, "pct"), f"largest_falls_by_mt_{span}": most(down, "mt"),
+        f"largest_rises_by_percent_{span}": most(up, "pct"), f"largest_rises_by_mt_{span}": most(up, "mt"),
         f"largest_emitters_in_{end}": largest(end), f"smallest_emitters_in_{end}": largest(end, last=True),
     }
     named = {int(y) for y in _QUERY_YEAR.findall(query)} - {end}
