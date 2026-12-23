@@ -266,3 +266,14 @@ def test_the_same_lookup_in_other_words_ends_the_lookups():
     assert widen_calls(again, "BRICS forecasts", made, SCOPES, ALL_TOOLS).tool_calls == []
     more = AIMessage(content="", tool_calls=[_call(FORECASTS), _call(HISTORICAL, id="c2")])
     assert [c["name"] for c in widen_calls(more, "BRICS forecasts", made, SCOPES, ALL_TOOLS).tool_calls] == [FORECASTS, HISTORICAL]  # each call needs its reply
+
+
+async def test_the_answer_step_gets_numbered_rankings_of_every_member():
+    out, _, _ = await _ask("How have EU emissions changed since 2000, and which emitted most in 2005?", _call(HISTORICAL))
+    [b] = _summary(out)["blocs"]
+    values = {c: (_value(c, 2000), _value(c, 2025)) for c in MEMBERS["the European Union"]}
+    by_pct = sorted((c for c in values if values[c][1] < values[c][0]), key=lambda c: values[c][1] / values[c][0])
+    assert [x.split(". ")[1].split(" -")[0] for x in b["largest_falls_by_percent"].split("; ")] == by_pct
+    top = max(MEMBERS["the European Union"], key=lambda c: _value(c, 2005))
+    assert b["from_year"] == 2000 and b["largest_emitters_in_2005"].startswith(f"1. {top} {round(_value(top, 2005), 1)} Mt; 2. ") and b["largest_emitters_in_2005"].count(";") == 4
+    assert "12 of" not in _summary(out)["series_note"] and "countries_note" not in _summary(out)

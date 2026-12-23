@@ -11,7 +11,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import date
 from typing import Any
 from uuid import uuid4
@@ -24,7 +24,7 @@ from .places import without_places
 from .progress_labels import join_countries
 from .regions import BLOCS, MEMBERS, allowed_countries, countries_in, region_label
 from .state import ToolCallRecord, WidgetSpec
-from .summaries import _asks_year_on_year, _start_year
+from .summaries import _QUERY_YEAR, _asks_year_on_year, _start_year
 
 logger = logging.getLogger(__name__)
 
@@ -322,6 +322,10 @@ def label_members(widget: WidgetSpec, record: ToolCallRecord, query: str) -> Non
         widget.summary.pop("top_n", None)
     if got is not None:
         widget.summary = widget.summary | {"blocs": [_bloc_figures(b, record, got, query) for b in blocs]}
+        if record.tool_name == HISTORICAL:
+            # The notes beside the series say they are only what was looked up, or 12 of the countries: `blocs` covers them all.
+            widget.summary["series_note"] = "Details for some of the countries. `blocs` ranks and counts every member: take every ranking and count from it, in its order, and do not say how many are detailed here."
+            widget.summary.pop("countries_note", None)
 
 
 def _bloc_figures(bloc: str, record: ToolCallRecord, got: set[str], query: str) -> dict:
@@ -349,15 +353,27 @@ def _movements(series: list[dict], query: str) -> dict:
     ]
     up, down = [r for r in rows if values[r["name"]][end] > values[r["name"]][start]], [r for r in rows if values[r["name"]][end] < values[r["name"]][start]]
 
-    def most(items: list[dict], key: str) -> list[dict]:
-        return sorted((r for r in items if r[key] is not None), key=lambda r: abs(r[key]), reverse=True)[:3]
+    def most(items: list[dict], key: str) -> str:
+        ordered = sorted((r for r in items if r[key] is not None), key=lambda r: abs(r[key]), reverse=True)[:5]
+        pct = lambda r: "no percentage" if r["pct"] is None else f"{r['pct']:+}%"  # noqa: E731
+        return _numbered(f"{r['name']} {pct(r)} ({r['mt']:+} Mt)" if key == "pct" else f"{r['name']} {r['mt']:+} Mt ({pct(r)})" for r in ordered)
 
-    latest = sorted(((n, round(v[end], 1)) for n, v in values.items() if end in v), key=lambda x: x[1], reverse=True)
-    return {
+    def largest(year: int, last: bool = False) -> str:
+        rows = sorted(((v[year], n) for n, v in values.items() if year in v), reverse=not last)[:5]
+        return _numbered(f"{n} {round(v, 1)} Mt" for v, n in rows)
+
+    out = {
         "from_year": start, "to_year": end, "members_compared": len(rows), "rose": len(up), "fell": len(down),
-        "largest_rises_by_mt": most(up, "mt"), "largest_rises_by_pct": most(up, "pct"), "largest_falls_by_mt": most(down, "mt"), "largest_falls_by_pct": most(down, "pct"),
-        "largest_latest": [{"name": n, "mt": v} for n, v in latest[:3]], "smallest_latest": [{"name": n, "mt": v} for n, v in latest[-3:]],
+        "largest_falls_by_percent": most(down, "pct"), "largest_falls_by_mt": most(down, "mt"), "largest_rises_by_percent": most(up, "pct"), "largest_rises_by_mt": most(up, "mt"),
+        f"largest_emitters_in_{end}": largest(end), f"smallest_emitters_in_{end}": largest(end, last=True),
     }
+    named = {int(y) for y in _QUERY_YEAR.findall(query)} - {end}
+    return out | {f"largest_emitters_in_{y}": largest(y) for y in sorted(named) if first <= y < end}
+
+
+def _numbered(items: Iterable[str]) -> str:
+    """Ranked text, not rows: from rows of both rankings the answer step called Germany's fall the second largest by percentage (it was fourth)."""
+    return "; ".join(f"{i}. {item}" for i, item in enumerate(items, start=1)) or "none"
 
 
 def whole_links(links: list, records: list[ToolCallRecord]) -> list:
