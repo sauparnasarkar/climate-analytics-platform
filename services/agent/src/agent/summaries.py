@@ -227,6 +227,11 @@ def _top_emitters_summary(r: dict) -> dict | None:
     return out
 
 
+# Without it, answers called these "scenario-derived implied outcomes rather than projections", the wording for scenario temperatures (SPEC.md §15.22).
+FORECAST_KIND = "statistical forecast (ETS) from each country's past emissions; not a scenario"
+SCENARIO_KIND = "scenario pathways for each country's CO\u2082: what emissions would be under each scenario's assumptions; not a forecast, and not an implied or illustrative outcome (those words are for temperatures)"
+
+
 def _forecast_summary(r: dict) -> dict | None:
     """The forecast snapshot's countries in the order the tool ranked them (`ranked_by`), each with the
     figures an answer quotes -- so "the top 10 forecasted emitters in 2040" is read from the data, not
@@ -237,6 +242,7 @@ def _forecast_summary(r: dict) -> dict | None:
     ranked_by = r.get("ranked_by") or "actual_2020"
     ordered = sorted(rows, key=lambda row: row.get(ranked_by) if row.get(ranked_by) is not None else float("-inf"), reverse=True)
     out = {
+        "kind": FORECAST_KIND,
         "ranked_by": ranked_by,
         # The scope the tool actually served (not the one requested: the API falls back to the featured ten when its expanded list is missing).
         # 'featured' is the 10 curated countries, 'expanded' the ~40 major emitters; a ranking over the featured ten is a ranking of those ten, not
@@ -309,12 +315,13 @@ def _forecast_one(r: dict) -> dict | None:
 
 
 def _forecast_tool_summary(r: dict) -> dict | None:
-    return _forecast_one(r)
+    one = _forecast_one(r)
+    return {"kind": FORECAST_KIND} | one if one else None
 
 
 def _forecast_comparison_summary(r: dict) -> dict | None:
     rows = [row for row in (_forecast_one(f) for f in (r.get("forecasts") or [])[:MAX_FORECAST_ROWS]) if row]
-    return {"forecasts": rows} if rows else None
+    return {"kind": FORECAST_KIND, "forecasts": rows} if rows else None
 
 
 _MODEL_MAE_COLUMNS = ("baseline_mae", "lr_mae", "rf_pc_mae", "rf_mae", "ets_mae")
@@ -418,7 +425,7 @@ def _scenario_comparison_summary(r: dict) -> dict | None:
                 # first projected year), not the last observed year, so it is never labelled "observed".
                 row["starting_year"], row["starting_value"] = shared[-1][0], _r1(shared[-1][1])
         countries.append(row)
-    return {"unit": "Mt CO\u2082", "scenarios": names, "countries": countries} if countries else None
+    return {"kind": SCENARIO_KIND, "unit": "Mt CO\u2082", "scenarios": names, "countries": countries} if countries else None
 
 
 def _cumulative_impact_summary(r: dict) -> dict | None:

@@ -1468,6 +1468,10 @@ If the model would end the turn with nothing looked up, code makes the lookup (f
 
 "Non-EU" and "outside the G7" no longer count as naming the bloc. Continents and other regions keep §15.18's rules. A bloc that isn't in `BLOCS` (OPEC, NATO) isn't recognised; adding one needs a checked, dated list.
 
+### 15.22 A forecast is called a forecast (2026-12-22)
+
+Answers about 2040 forecasts said they were "scenario-derived implied outcomes rather than projections" (live tests; also in earlier Tier 1 replies). That is the required wording for scenario temperatures (§15.3), applied to the wrong figures. The key figures of a forecast and of a country's scenario pathways now carry `kind`, which says what they are, and the compose prompt limits the "illustrative implied outcomes" wording to scenario temperatures: a country's scenario figures are its scenario pathways.
+
 ### 15.23 Counting what is asked for and missing (2026-12-22)
 
 New member lists are added when visitors ask for them, but the log never holds question text, so demand couldn't be seen. `demand.py` logs two things, one line per name per question:
