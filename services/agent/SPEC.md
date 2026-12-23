@@ -1355,9 +1355,9 @@ The answer step sees only the question, each widget's `summary`, the KPIs and th
 - the tool name, and the instruction to call `list_countries` that a not-in-dataset message ends with (users never see a tool name);
 - a bare `Error executing tool <name>`, which has no reason;
 - any reason that is not about what the data covers. The server's other messages are advice to the model and name parameters and scopes ("`limit` applies to a ranking only…", "retry with a broader scope"). This is an allow-list (`tool_errors.py`): not in the dataset, a name that could mean several countries, a year with no data, a year with no published shares. Anything else counts as unexplained;
-- a failure that a later successful call of the same tool put right. A not-in-dataset reason with no suggestion is always kept, because no retry can fix it: "compare Kosovo and Serbia" is typically retried with Serbia alone, and the answer must still say why Kosovo is missing.
+- a failure that a later successful call put right. For a name that isn't in the dataset, or could mean several countries, that takes a call naming a country the error suggested. If that call was not the same request (tool, gas, years) for all the other countries too, the failure counts as unexplained and gets the partial-data note. With no such call the reason is kept: "compare Kosovo and Serbia" is typically retried with Serbia alone, and the answer must still say why Kosovo is missing. For any other reason, a later call of the same tool is enough.
 
-The key is present only when there is something in it. The compose prompt gains one rule: when `tool_errors` says a name isn't in the dataset, say so plainly, give no figure for it, and don't suggest retrying.
+The key is present only when there is something in it. A name that isn't in the dataset is no longer passed on here: §15.20 gives it fixed text.
 
 **Failure notes.** A failure that `tool_errors` explains, or a rejected call that a later one put right, adds no note. "Transient failure" is for a turn in which every call was a bare crash; "partial data" is for any other turn with an unexplained failure.
 
@@ -1368,4 +1368,68 @@ The key is present only when there is something in it. The compose prompt gains 
 
 **Start year.** "since", "from" and "between YYYY", and "YYYY to/–/- YYYY", all name the year the change is measured from. A year the series has no value for still falls back to the first year, and `change_from_year` still says which was used. The change always runs to the latest year: an end year in the question is not read.
 
-**Which series.** At most 12 are summarised. With more, they are chosen by the question instead of by the order passed: by percentage change when it asks about change (largest falls first if it asks only about falls), otherwise by latest value. `series_note` states the count and the sort key ("12 of 39 countries, chosen by percentage change since 2000, largest first"). The widget still draws the full result.
+**Which series.** At most 12 are summarised. With more, they are chosen by the question instead of by the order passed: by percentage change when it asks about change, otherwise by latest value. A question about falls only puts the largest falls first, about rises only the largest rises, and one that names neither or both ("changed the most") the largest changes either way. A change over the latest year alone ("year on year", "fell most last year", "in 2025" when that is the latest year) uses `last_yoy_pct`, ranking only figures for the latest year in the result and saying how many countries have none; a start year ("since 2000") wins over it. `series_note` states the count and the sort key ("12 of 39 countries, chosen by percentage change since 2000, largest first"). The widget still draws the full result.
+
+### 15.18 Stated assumptions and coverage wording (2026-12-22)
+
+From the live checks of §15.17: "Korea" was answered for South Korea without saying so, and "Africa" with "the data covers ten African countries" (ten was how many the model had looked up).
+
+**A name that could mean several countries gets a question or a stated assumption.** The MCP server refuses such a name, but a model often picks one before calling anything (it sends "South Korea"), so the server never sees it. `assumptions.py` compares the user's words with the countries the turn's successful calls named. When some, but not all, of the possible countries were used, a fixed sentence goes first in `scope_notes`: "“Korea” could mean North Korea or South Korea. This answer assumes South Korea." It covers the bare names "Korea" and "Congo", and any name the server refused as ambiguous before a later call picked one. No note when:
+- the user gave the full name, in this message or an earlier one;
+- every possible country was looked up;
+- none was: the reason is in `tool_errors`, and the compose prompt says to ask which is meant, naming them all.
+
+When the question names every possible country ("North and South Korea", "both Congos") and only one was looked up, the sentence says what the answer covers instead: "This answer covers South Korea only, not North Korea."
+
+A turn that calls no tool is judged by the countries its answer names.
+
+**Coverage.** An answer never says how many countries the data covers unless a tool gave the count (`n_ranked`, `countries_with_data`). The rule is in both prompts, and a historical summary with several countries carries `countries_note`, saying they are the ones looked up. 
+
+**Regions.** When the question names a region or bloc ("Africa", "European", "the G20"), code adds a fixed sentence to `scope_notes`: "The dataset has no regional total for Africa: it has figures for individual countries only." "South Africa" and "Central African Republic" are countries, and the world is not a region here, because the tools do give its total. The compose prompt adds only that the figures shown are for the countries looked up.
+
+**A region's answer names only its own countries.** No tool knows regions, so a model asked about Africa called a world ranking and the answer listed China, India, Russia and Ukraine (live tests, 2026-12-22). `regions.py` holds the member countries of every region named above (UN M49 subregions, and blocs by membership) and enforces the rule in code, whatever the model does:
+- before anything is built, the two world rankings and the historical series are cut to the region's countries. A cut ranking is retitled ("Asia: countries among the world's 20 biggest movers since 1990") and loses the world's counts and shares; it gives no KPI cards;
+- any other result that mixes in outside countries is left out whole, because its totals were worked out with them; so is one that names no country at all (the gas mix of every sovereign country), unless the question mentions the world. Planet-wide series such as temperature stay;
+- with nothing left, the answer is fixed text offering to look up countries the visitor names, and the model is not asked;
+- suggested follow-up questions that name an outside country are dropped;
+- the finished text is checked, and replaced by the same fixed text if it names a country outside. The compose prompt says the same, but the rule does not depend on it.
+
+A country the visitor names in the question ("compare Africa with China") is always allowed.
+
+**The fixed text**: "There is no single figure for Africa here, only figures for individual countries. Tell me which countries in Africa you are interested in, and I can show theirs."
+
+**Where membership comes from.** Continents and subregions are the UN Statistics Division's (M49); every country in the dataset was compared with a published copy of its table on 2026-12-22. A country is in one continent only, the UN's: Egypt in Africa, Russia in Europe, Turkey, Cyprus and the Caucasus in Asia. The UN table places neither Taiwan (here in East Asia) nor Antarctica (in no region).
+- "The Middle East" is a separate group, not a continent, so it overlaps them: Western Asia without the Caucasus, plus Egypt and Iran. It, "Central Europe" and "Scandinavia" have no official list and are this service's own choice.
+- The EU, G7, G20, OECD, BRICS and ASEAN are lists kept by hand in `regions.BLOCS`, each with the date it was last checked. Only confirmed members are listed: BRICS has ten, without Saudi Arabia, which was invited and is counted by some of its presidencies but had not confirmed joining.
+- A fixed sentence in `scope_notes` tells the reader whose list was used: "Regions follow the UN's geographic classification (M49).", or for a bloc "BRICS: member countries as of 22 December 2026.", or for the three groups above that the UN has no such region and the choice is this service's own.
+
+**A turn that only read the country list** answers with the agent step's own closing text, like a turn that called no tool: the answer step doesn't see the list. A place that isn't in the dataset gets fixed text instead (§15.20).
+
+### 15.19 "Last year" and the output limit (2026-12-22)
+
+From the live tests of the change summary (root SPEC §5.39): of two runs of "Which country fell most last year?", one ranked the biggest emitters and then wrote until the 150-second timeout; the other compared 2023 with 2025 as well as 2024 with 2025.
+
+**The years come from the data.** `data_years.py` reads `latest_year` from the change summary (one small local call an hour) and the agent prompt ends with that year, the one before, and which call answers "which fell most last year". When the question says "last year" (or past, previous, this), a fixed sentence in `scope_notes` tells the reader: "“Last year” is taken as 2025, the latest year in the data, compared with 2024." If the year can't be read, both are left out; so is the sentence when the changes looked up run from another year.
+
+**Rankings say what they rank by.** A change summary's `ranking` now also states "by change in Mt; it does not show which country changed most by percentage". Without it, an answer called Argentina's −6.7% the largest percentage fall in a list ranked by Mt that also held Colombia's −8.8%.
+
+**Output limit.** A call to a local model may write 4,096 tokens, thinking included (`OLLAMA_MAX_OUTPUT_TOKENS`). Of about 1,880 calls that day the longest was 2,975; five others never stopped. A runaway now ends in about 40 seconds. What is unfinished is never shown:
+- the agent step tries once more; cut off again, it answers from what the turn has already looked up, with a note, or with a plain sentence asking for another wording;
+- the summary step shows the figures with a plain sentence; the opinion step uses its fixed reply; a general answer keeps its whole sentences.
+
+The classifier has no fallback: guessing a class could let an opinion question through, so that turn ends with the usual error message.
+
+**A name the local model cannot copy.** Qwen 4 writes "Taiwan" as "Taiwain" or "Taiw an", or ends the answer at "Taiw": seven of ten answers to "Which country fell most last year?" (2026-12-22). Asked directly it also gave Taiwan's figure to "the United States" and to "Taipei and China". It does so with a bare prompt too, with or without structured output, and copies "TAIWAN" correctly. In a tool call it is worse: asked "How have Taiwan's emissions changed since 1990?", its first request was for China, so the answer opened with a chart of China (three of three live runs). `spelling.py` gives every step that form, and puts the name back in the tool calls before they run and in what the reader sees. The thread's own history keeps the proper spelling.
+
+`evals/run_names.py` checks every candidate model for this directly, without the agent, whose workaround would hide it: 24 disputed or sensitive names, each with and without the output schema, and with `--all` every country in the dataset. `--workaround` repeats the test for this name with the workaround applied, ten ways. It is run before Tier 1 and Tier 2 and is part of neither: Tier 1 stays at 37 cases and the Tier 2 scorer and cases are unchanged.
+
+### 15.20 Places not in the dataset, and political status (2026-12-22)
+
+From the live tests: asked about Tibet, the model called it "an autonomous region of China rather than a country in its own right" and offered China's figures. No answer describes the political status of any place, and none offers another country's figures in place of one the dataset doesn't have.
+
+**Fixed text.** "Tibet is not in this dataset, so there is no figure for it here. Tell me which other places you are interested in, and I can show figures for those it covers." `places.py` finds the names in two ways: a list of places likely to be asked about, matched in the question, and any other name a tool rejected and no later call put right. The list says nothing about a place except that the dataset doesn't have it, and a test keeps it apart from the dataset's own names.
+- When nothing else in the question is covered, that text is the whole answer, whatever the model looked up or wrote. There are no charts, notes or suggestions.
+- When the question also names countries or a region the dataset covers ("compare Kosovo and Serbia"), the text comes first and the answer is about those only. Results for any other country are left out, the answer step gets the missing names in `not_covered` with the instruction not to mention them, and a sentence that does is taken out.
+- No "closest name" is offered: for "Somaliland" that would be Somalia.
+
+**Status.** The rule (`NO_STATUS_RULE`) ends the four prompts that write text: agent, compose, general climate and opinion. Code backs it up: a sentence that names a listed place or a disputed one in the dataset (Taiwan, Hong Kong, Macao, Palestine and others) and uses the vocabulary of status ("province", "independent", "part of China") is taken out, and if nothing is left the answer is one fixed sentence. **A sentence with a figure is never taken out**: only its comma-separated parts about status go ("Hong Kong, a special administrative region, emitted 30.4 Mt" becomes "Hong Kong emitted 30.4 Mt"), and when such a part holds the figure itself the sentence stays as written. A bare year is not a figure. The check works from a list of phrases, so it can miss an unusual wording. The dataset's own word for its entries is "country", and "220 countries" in an answer is not a statement about any one of them.

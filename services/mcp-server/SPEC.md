@@ -73,8 +73,12 @@ drop, which is worse for an LLM than for a chart:
    in this dataset. Call list_countries to see which countries are covered."` It never says a place does
    not exist (the model repeats it to visitors). A suggestion is added only when one is plausible: one
    name within a typing slip of the input (two for a name of six letters or more, by edit distance:
-   "Chnia" → China), or every name that contains all of its words, when there are at most four ("Korea" → both Koreas, asking which is
-   meant). A similarity score can't make that choice: it puts "South America" nearer South Africa (88)
+   "Chnia" → China). When several names contain all of its words (at most four), the error is
+   `"'Korea' could mean more than one country in this dataset. Ask for the one intended by its full name:
+   North Korea, South Korea."` The same goes for "Congo", which is the dataset's name for one country and
+   people's name for two (`AMBIGUOUS`): it asks for "Republic of the Congo" (an alias of `Congo`) or
+   "Democratic Republic of Congo", unless the same list also names the other one, as a list copied from
+   `list_countries` does. A similarity score can't make that choice: it puts "South America" nearer South Africa (88)
    than "Chnia" is to China (80). Regions and blocs ("Africa", "Europe", "Middle East") never get one.
    `resolve_share_countries` uses the same function against its own country set.
 4. A second, distinct case once `scope` exists (root `SPEC.md` §5.22): a *known* country name

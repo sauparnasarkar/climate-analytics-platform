@@ -70,6 +70,9 @@ DEFAULT_MODEL = "claude-sonnet-5"
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434/v1"
 DEFAULT_OLLAMA_MODEL = "qwen4-35b-a3b-ctx32k"
 OLLAMA_REQUEST_TIMEOUT_SECONDS = 150
+# The most one call may write, thinking included. The longest of about 1,880 calls on 2026-12-22 was 2,975 tokens; five more never stopped and ran into the
+# timeout above. At this length a runaway ends in about 40 seconds, as a finish_reason of "length" that graph.py handles (SPEC.md §15.19).
+OLLAMA_MAX_OUTPUT_TOKENS = 4096
 # Model-name prefix -> the reasoning efforts that model actually distinguishes (measured on the
 # Mac Studio, 2026-12-20: completion tokens per level). Adding a model is one row plus a test.
 # gpt-oss has three levels: "none" ran as "low" and "xhigh" as "high", so neither is accepted.
@@ -115,6 +118,7 @@ def get_llm(model: str | None = None, *, provider: str | None = None) -> BaseCha
             temperature=0.0,
             max_retries=0,
             timeout=OLLAMA_REQUEST_TIMEOUT_SECONDS,
+            max_tokens=OLLAMA_MAX_OUTPUT_TOKENS,
             **extra,
         )
 
