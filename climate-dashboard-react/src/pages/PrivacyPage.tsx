@@ -38,8 +38,11 @@ export default function PrivacyPage() {
           personal details.
         </p>
         <p style={prose}>
-          We don’t keep a record of your questions. The conversation is held in memory while the service runs, so that follow-up questions work. If something fails, the error report
-          may include part of a question; it is deleted after about 30 days. We also count questions about places and groups the data doesn’t cover, without recording who asked.
+          We don’t keep the text of your questions. The conversation is held in memory while the service runs, so that follow-up questions work. If something fails, the error report
+          may include part of a question; it is deleted after about 30 days. For each question we also record its general shape, such as
+          the kind of data it asked for, the countries and years, and whether it was answered, but not its text or anything that identifies you on its own. These records are kept for up to
+          12 months. We also count questions about places and
+          groups the data doesn’t cover, without recording who asked.
         </p>
       </Section>
       <Section title="Cloudflare">

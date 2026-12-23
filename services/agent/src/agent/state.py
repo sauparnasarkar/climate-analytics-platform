@@ -70,3 +70,4 @@ class AgentState(BaseModel):
     follow_up_prompts: list[str] = Field(default_factory=list)
     kpis: list[Kpi] = Field(default_factory=list)
     response_text: str = ""
+    output_cap_hit: bool = False  # this turn's answer was cut or replaced at the model's output limit (SPEC.md §15.26)

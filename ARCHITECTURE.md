@@ -315,6 +315,10 @@ ahead of production without touching it. Both plists are local to the host (`dep
 outside the services rotates them. Each service removes lines more than 30 days old from its own two files, at startup and once a day
 (`api/log_retention.py`, `services/agent/src/agent/log_retention.py`; `API_LOG_RETENTION_DAYS` and `AGENT_LOG_RETENTION_DAYS` change the number).
 
+**Question shapes.** The agent writes one record per question, of its general shape and never its text, to monthly files in
+`~/Library/Application Support/ghg-emissions-agent/question-shapes`, kept for at most 12 months. `ghg-agent-launch.sh` turns it on, so the first
+agent restart from a checkout that has it starts recording: the privacy page that says so goes live first (`services/agent/SPEC.md` §15.26).
+
 **Deploy sequencing**: `syena-design-system` must be pulled (`git merge --ff-only`) *before*
 `climate-dashboard-react` is rebuilt, since the frontend build reads the design system's
 source directly (§5) — pulling frontend changes without first updating a design system

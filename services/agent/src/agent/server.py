@@ -29,6 +29,7 @@ from .body_limit import MaxBodySizeMiddleware
 from .checkpoint_prune import prune_to_latest
 from .graph import _default_checkpointer, build_graph
 from .prompt_limit import PromptTooLargeError
+from .question_shapes import is_timeout, prune_daily, remember
 from .limits import QueryLimiter, QuerySlot, _env_int, client_key
 from .llm import get_llm
 from .log_retention import trim_daily
@@ -200,9 +201,10 @@ async def lifespan(app: FastAPI):
     app.state.mcp_tools = mcp_tools
     app.state.llm_choice = _llm_choice_response(allowed, settings.now_iso())
     app.state.graph = await build_graph(llm=llm, mcp_tools=mcp_tools, checkpointer=checkpointer)
-    trimming = asyncio.create_task(trim_daily())
+    trimming, pruning = asyncio.create_task(trim_daily()), asyncio.create_task(prune_daily())
     yield
     trimming.cancel()
+    pruning.cancel()
 
 
 # Serializes two near-simultaneous admin writes -- last-write-wins, which is fine for a
@@ -318,7 +320,7 @@ def _progress_percent(event_count: int) -> int:
     return min(PROGRESS_PERCENT_CAP, PROGRESS_PERCENT_STEP * event_count)
 
 
-async def stream_query(graph: CompiledStateGraph, query: str, thread_id: str, trace_id: str, slot: QuerySlot | None = None) -> AsyncIterator[dict[str, Any]]:
+async def stream_query(graph: CompiledStateGraph, query: str, thread_id: str, trace_id: str, slot: QuerySlot | None = None, follow_up: bool = False) -> AsyncIterator[dict[str, Any]]:
     """Streams SPEC.md §5's progress events, then one final `result` event, over one SSE
     channel. Progress labels come from `tools_node`'s per-superstep update (each `ToolCallRecord`
     already carries its own `progress_label`) via `stream_mode="updates"` -- diffed against what's
@@ -338,6 +340,8 @@ async def stream_query(graph: CompiledStateGraph, query: str, thread_id: str, tr
     token = trace_id_var.set(trace_id)
     start = time.monotonic()
     status = "ok"
+    turn: dict[str, Any] = {}  # what this turn's steps returned, for its shape (question_shapes.py)
+    outcome = "abandoned"  # until it ends one way or the other: a visitor who leaves closes this generator
     logger.info("query received")
 
     config = {"configurable": {"thread_id": thread_id}}
@@ -347,6 +351,8 @@ async def stream_query(graph: CompiledStateGraph, query: str, thread_id: str, tr
 
     try:
         async for update in graph.astream({"current_query": query}, config=config, stream_mode="updates"):
+            for step in update.values():
+                turn.update(step or {})
             tools_update = update.get("tools")
             if tools_update is None:
                 continue
@@ -361,6 +367,7 @@ async def stream_query(graph: CompiledStateGraph, query: str, thread_id: str, tr
 
         snapshot = await graph.aget_state(config)
         final_state = snapshot.values
+        outcome = "answered"
         yield {
             "event": "result",
             "data": json.dumps(
@@ -386,6 +393,7 @@ async def stream_query(graph: CompiledStateGraph, query: str, thread_id: str, tr
         # id, not exception content, so including it doesn't reopen that leak -- it lets a
         # user-reported failure be matched to this same `logger.exception` call's server-side line.
         status = "error"
+        outcome = "timeout" if is_timeout(exc) else "error"
         logger.exception("stream_query failed mid-stream")
         message = PROMPT_TOO_LARGE_MESSAGE if isinstance(exc, PromptTooLargeError) else QUERY_STREAM_ERROR_MESSAGE
         yield {"event": "error", "data": json.dumps({"message": message, "trace_id": trace_id})}
@@ -395,6 +403,7 @@ async def stream_query(graph: CompiledStateGraph, query: str, thread_id: str, tr
         _thread_running[thread_id] -= 1
         if not _thread_running[thread_id]:
             del _thread_running[thread_id]
+        remember(query, turn, follow_up=follow_up, outcome=outcome, seconds=time.monotonic() - start)
         logger.info("query complete status=%s total_elapsed=%.3fs", status, time.monotonic() - start)
         trace_id_var.reset(token)
         if slot is not None:
@@ -427,4 +436,4 @@ async def query(body: QueryRequest, request: Request, graph: CompiledStateGraph 
         raise
     _thread_turns[thread_id] = _thread_turns.get(thread_id, 0) + 1
     trace_id = new_trace_id()  # per-query, distinct from thread_id (which spans a whole conversation)
-    return EventSourceResponse(stream_query(graph, body.query, thread_id, trace_id, slot), background=BackgroundTask(slot.release))
+    return EventSourceResponse(stream_query(graph, body.query, thread_id, trace_id, slot, follow_up=_thread_turns[thread_id] > 1), background=BackgroundTask(slot.release))

@@ -155,6 +155,7 @@ def _reset_turn_fields() -> dict[str, Any]:
         "follow_up_prompts": [],
         "kpis": [],
         "response_text": "",
+        "output_cap_hit": False,
     }
 
 
@@ -224,7 +225,7 @@ async def opinion_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list
         )
     except LengthFinishReasonError:
         logger.warning("opinion_node: output limit reached; using the fixed reply")
-        return {"response_text": OPINION_FALLBACK_TEXT, "suggested_prompts": []}
+        return {"response_text": OPINION_FALLBACK_TEXT, "suggested_prompts": [], "output_cap_hit": True}
     except (ValidationError, OutputParserException) as exc:
         # The model answered in plain text instead of the schema. Seen on gpt-oss:120b: 4 of 9 runs of three opinion
         # prompts with the real tool catalog in the prompt (2 of 10 opinion-type cases in the 2026-11-04 battery), e.g.
@@ -287,7 +288,7 @@ async def general_climate_node(state: AgentState, *, llm: BaseChatModel) -> dict
         text = _whole_sentences(text or "") or CUT_SHORT_TEXT
     text = without_status(text or "(no response text)")
     widget = WidgetSpec(intent="text", title="Climate context", source_tool_call="general_climate", props={"text": text})
-    return {"response_text": text, "widgets": [widget]}
+    return {"response_text": text, "widgets": [widget], "output_cap_hit": _cut_short(response)}
 
 
 CUT_SHORT_TEXT = "I couldn't finish working that one out. Please try asking it another way, for example by naming the countries or years you want."
@@ -347,7 +348,7 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
     if _cut_short(ai_message):
         # Twice. Its text and any tool call in it are unfinished, so neither is used: the answer is written from what this turn has already looked up, if anything.
         logger.warning("agent_node: output limit reached again; ending the turn")
-        return {"messages": [AIMessage(content=CUT_SHORT_TEXT)], "scope_notes": [*state.scope_notes, CUT_SHORT_NOTE] if state.tool_calls else state.scope_notes}
+        return {"messages": [AIMessage(content=CUT_SHORT_TEXT)], "scope_notes": [*state.scope_notes, CUT_SHORT_NOTE] if state.tool_calls else state.scope_notes, "output_cap_hit": True}
     if usage := getattr(ai_message, "usage_metadata", None):
         estimate = reserved + sum(message_tokens(m) for m in messages[1:])
         logger.info("prompt_tokens node=agent actual=%s estimate=%d", usage.get("input_tokens"), estimate)
@@ -733,17 +734,19 @@ async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dic
         )
     )
     logger.info("compose_payload chars=%d", len(payload))
+    cut_short = state.output_cap_hit
     try:
         text = (await structured.ainvoke([system_message, HumanMessage(content=payload)])).response_text
         text = for_reader(text)
     except LengthFinishReasonError:
         logger.warning("compose_response_node: output limit reached; using the fixed text")
         text = SUMMARY_CUT_SHORT_TEXT if state.widgets else CUT_SHORT_TEXT
+        cut_short = True
     if regions and (outside := countries_in(without_places(text)) - allowed_countries(regions, without_places(state.current_query))):
         logger.warning("compose_response_node: the answer named %d countries outside the region; using the fixed text", len(outside))
         text = region_fallback(_joined(regions))
     text = with_not_covered(text, missing) if missing else text
-    return {"response_text": without_status(text)}
+    return {"response_text": without_status(text), "output_cap_hit": cut_short}
 
 
 def _joined(names: list[str]) -> str:
