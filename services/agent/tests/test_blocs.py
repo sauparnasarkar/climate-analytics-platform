@@ -257,3 +257,12 @@ def test_a_failed_lookup_is_not_made_again():
     failed = ToolCallRecord(tool_name=HISTORICAL, args={}, result={"error": "x"}, progress_label="")
     message = AIMessage(content="done")
     assert widen_calls(message, "BRICS", [failed], SCOPES, ALL_TOOLS) is message
+
+
+def test_the_same_lookup_in_other_words_ends_the_lookups():
+    first = widen_calls(AIMessage(content="", tool_calls=[_call(FORECASTS)]), "BRICS forecasts", [], SCOPES, ALL_TOOLS).tool_calls[0]
+    made = [ToolCallRecord(tool_name=FORECASTS, args=first["args"], result={"forecasts": []}, progress_label="")]
+    again = AIMessage(content="", tool_calls=[_call(FORECASTS, countries=["Brazil"]), _call("get_forecast", id="c2", country="India")])
+    assert widen_calls(again, "BRICS forecasts", made, SCOPES, ALL_TOOLS).tool_calls == []
+    more = AIMessage(content="", tool_calls=[_call(FORECASTS), _call(HISTORICAL, id="c2")])
+    assert [c["name"] for c in widen_calls(more, "BRICS forecasts", made, SCOPES, ALL_TOOLS).tool_calls] == [FORECASTS, HISTORICAL]  # each call needs its reply

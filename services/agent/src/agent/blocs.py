@@ -19,6 +19,7 @@ from uuid import uuid4
 from langchain_core.messages import AIMessage
 
 from .assumptions import named_regions
+from .cache import cache_key
 from .places import without_places
 from .progress_labels import join_countries
 from .regions import BLOCS, MEMBERS, allowed_countries, countries_in, region_label
@@ -41,6 +42,8 @@ _ARGS_KEPT = {HISTORICAL: ("gas",), CHANGES: ("start_year", "rank_by"), TOP: ("y
 SHARE_MAX_COUNTRIES = 10  # the API's limit for one request
 _FORECAST = re.compile(r"\b(?:forecast\w*|project(?:ed|ions?)|predict\w*|outlook|by 20[3-9]\d|in 20[3-9]\d)\b", re.I)
 _SCENARIO = re.compile(r"\b(?:scenarios?|pathways?|business as usual|bau)\b", re.I)
+
+ALREADY_LOOKED_UP = "Everything the data has on this for the whole group has been looked up."
 
 Call = Callable[[str, dict], Awaitable[Any]]
 
@@ -128,6 +131,11 @@ def widen_calls(message: AIMessage, query: str, records: list[ToolCallRecord], s
         for call in message.tool_calls:
             name, args = _widened(call["name"], call["args"], query, blocs, scopes)
             calls.append(call if name not in tools else call | {"name": name, "args": args})
+        made = {cache_key(r.tool_name, r.args) for r in records}
+        if all(cache_key(c["name"], c["args"]) in made for c in calls):
+            # Seen live: refused a figure for 2035, the model asked for the members a few at a time, and got the same lookup six times over.
+            logger.info("bloc lookup already made this turn: ending the lookups")
+            return AIMessage(content=ALREADY_LOOKED_UP)
         return message.model_copy(update={"tool_calls": calls})
     if any(r.tool_name != "list_countries" for r in records):
         return message
