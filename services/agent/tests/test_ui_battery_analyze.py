@@ -50,5 +50,6 @@ def test_the_case_about_a_place_not_in_the_data_is_scored_on_the_fixed_text():
     fixed = analyze.rb.not_covered_text(["Kosovo"])
     assert analyze.score(_ui_record(fixed))["problems"] == []
     assert analyze.score({**_ui_record(fixed), "ui_text": f"{fixed}\n\nAnswer\n\nThis result type isn't recognized yet."})["problems"] == ["the page shows a result it cannot draw"]
+    assert analyze.score({**_ui_record(fixed), "unrecognized": True})["problems"] == ["the page shows a result it cannot draw"]
     assert not analyze.score(_ui_record("Kosovo emitted 8.7 Mt in 2023."))["ok"]
     assert not analyze.score(_ui_record(fixed, {"title": "Serbia", "source_tool_call": "get_country_profile:1", "props": {}}))["ok"]

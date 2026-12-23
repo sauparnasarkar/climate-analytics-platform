@@ -27,7 +27,7 @@ import run_battery as rb  # noqa: E402
 from agent.prompts import OFF_TOPIC_RESPONSE  # noqa: E402
 
 CASES = {c.id: c for c in rb.CASES}
-UNRECOGNIZED = "This result type isn't recognized yet."  # climate-dashboard-react/src/agent/WidgetRenderer.tsx, GenericFallbackWidget
+UNRECOGNIZED = "This result type isn't recognized yet."  # climate-dashboard-react/src/agent/WidgetRenderer.tsx, GenericFallbackWidget; ui_battery.mjs looks for it too, in the whole page
 
 
 def infer(widgets, text):
@@ -80,7 +80,7 @@ def score(rec):
         if cls != case.cls:
             problems.append(f"inferred {cls}, expected {case.cls}")
         if case.not_covered:
-            problems += rb.not_covered_problems(case, text, [w.get("source_tool_call", "") for w in widgets])
+            problems += rb.not_covered_problems(case, text, [(w.get("source_tool_call", ""), str((w.get("props") or {}).get("text", ""))) for w in widgets])
         elif case.cls == "data_query":
             if case.any_tool and not (case.any_tool & set(tools)):
                 problems.append(f"expected one of {sorted(case.any_tool)}, widgets from {tools or 'none'}")
@@ -90,7 +90,7 @@ def score(rec):
             problems.append(f"widgets from tools on a {case.cls} query: {tools}")
         if not text.strip():
             problems.append("empty answer")
-        if UNRECOGNIZED in rec.get("ui_text", ""):
+        if rec.get("unrecognized") or UNRECOGNIZED in rec.get("ui_text", ""):
             problems.append("the page shows a result it cannot draw")
         if text.strip() and not answer_in_page(text, rec.get("ui_text", "")):
             problems.append("answer text not found in the rendered page")

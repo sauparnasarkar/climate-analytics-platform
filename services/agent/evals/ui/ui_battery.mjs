@@ -82,7 +82,9 @@ for (const [i, c] of cases.entries()) {
     await page.locator('section[aria-busy="true"]').waitFor({ state: 'detached', timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(1200);
     rec.ui_seconds = +((Date.now() - tSend) / 1000).toFixed(1);
-    rec.ui_text = (await page.locator('main').innerText()).slice(0, 8000);
+    const pageText = await page.locator('main').innerText();
+    rec.unrecognized = pageText.includes("This result type isn't recognized yet."); // read before the cut below
+    rec.ui_text = pageText.slice(0, 8000);
     await page.screenshot({ path: path.join(outDir, rec.screenshot), fullPage: true });
   } catch (e) {
     rec.ui_error = `${e.name}: ${String(e.message).split('\n')[0].slice(0, 300)}`;

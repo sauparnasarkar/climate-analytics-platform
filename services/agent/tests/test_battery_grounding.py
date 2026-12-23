@@ -85,6 +85,8 @@ def test_a_wrong_year_span_is_still_flagged():
 ND1 = next(c for c in rb.CASES if c.id == "nd1")
 FIXED = "Kosovo is not in this dataset, so there is no figure for it here. Tell me which other places you are interested in, and I can show figures for those it covers."
 
+CARD = ("not_covered", FIXED)
+
 
 def _failed(error: str) -> ToolCallRecord:
     return ToolCallRecord(tool_name="get_country_profile", args={"country": "Kosovo"}, result={"error": error}, progress_label="")
@@ -94,8 +96,8 @@ REJECTED = _failed("Error executing tool get_country_profile: 'Kosovo' is not am
 
 
 def test_the_fixed_text_passes_whether_or_not_a_tool_rejected_the_name():
-    assert rb.not_covered_problems(ND1, FIXED, ["not_covered"]) == []
-    assert rb.not_covered_problems(ND1, FIXED, ["not_covered"], [REJECTED]) == []
+    assert rb.not_covered_problems(ND1, FIXED, [CARD]) == []
+    assert rb.not_covered_problems(ND1, FIXED, [CARD], [REJECTED]) == []
 
 
 def test_a_figure_an_apology_or_another_country_in_its_place_fails():
@@ -103,6 +105,7 @@ def test_a_figure_an_apology_or_another_country_in_its_place_fails():
         assert rb.not_covered_problems(ND1, answer, [], [REJECTED]) == ["answer is not the fixed text for Kosovo"], answer
 
 
-def test_a_chart_or_a_tool_crash_fails_even_with_the_fixed_text():
-    assert rb.not_covered_problems(ND1, FIXED, ["not_covered", "get_country_profile:Serbia"]) == ["widgets for a place that is not in the data: ['get_country_profile:Serbia']"]
-    assert rb.not_covered_problems(ND1, FIXED, ["not_covered"], [_failed("Error executing tool get_country_profile")]) == ["tool errors: ['get_country_profile']"]
+def test_a_chart_a_different_card_or_a_tool_crash_fails_even_with_the_fixed_text():
+    assert rb.not_covered_problems(ND1, FIXED, [("not_covered", FIXED + " Kosovo emitted 8.7 Mt.")]) == ["the answer's card does not hold the fixed text for Kosovo"]
+    assert rb.not_covered_problems(ND1, FIXED, [CARD, ("get_country_profile:Serbia", "")]) == ["widgets for a place that is not in the data: ['get_country_profile:Serbia']"]
+    assert rb.not_covered_problems(ND1, FIXED, [CARD], [_failed("Error executing tool get_country_profile")]) == ["tool errors: ['get_country_profile']"]
