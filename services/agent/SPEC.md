@@ -1472,6 +1472,14 @@ If the model would end the turn with nothing looked up, code makes the lookup (f
 
 Answers about 2040 forecasts said they were "scenario-derived implied outcomes rather than projections" (live tests; also in earlier Tier 1 replies). That is the required wording for scenario temperatures (§15.3), applied to the wrong figures. The key figures of a forecast and of a country's scenario pathways now carry `kind`, which says what they are, and the compose prompt limits the "illustrative implied outcomes" wording to scenario temperatures: a country's scenario figures are its scenario pathways.
 
+### 15.23 Counting what is asked for and missing (2026-12-22)
+
+New member lists are added when visitors ask for them, but the log never holds question text, so demand couldn't be seen. `demand.py` logs two things, one line per name per question:
+- `demand kind=group name=OPEC`: a group with no member list in `regions.py`, matched against a fixed list of about sixty blocs and organisations. A group that is on neither list is not seen, unless a lookup rejects it.
+- `demand kind=rejected name=Kosovo`: a name a lookup refused as not in the dataset. Only a name on a list in the code is written out (all 249 names in ISO 3166-1, matched whole; `places.py`, which has Kosovo; the groups; the regions); anything else is logged as "(other)", because the model can pass on any phrase and no pattern tells a place from a person's name.
+
+**No question text is stored**, and the line has no trace id. The totals: `grep -oh "demand .*" ~/Library/Logs/ghgemissions-agent.error.log | sort | uniq -c | sort -rn`. Checks run against production are counted too.
+
 ### 15.24 Figures for one country's scenarios (2026-12-23)
 
 "How do the scenarios compare for India's emissions?" was answered with "no specific values are available to quote": `get_scenario_projection` was the one scenario tool without key figures. It now has them: the last observed year, and each pathway's first-year, 2030 and final-year value with the change since the last observed year. The cumulative-impact figures now carry `kind` (§15.22) and their unit too.

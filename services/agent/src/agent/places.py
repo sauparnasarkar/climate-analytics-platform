@@ -49,6 +49,11 @@ def _known(text: str) -> list[str]:
     return list(dict.fromkeys(names[int(m.lastgroup[1:])] for m in _KNOWN.finditer(text)))
 
 
+def listed_places(text: str) -> list[str]:
+    """The names on the list above that `text` contains, as the list writes them."""
+    return _known(text)
+
+
 def not_covered(query: str, records: list[ToolCallRecord]) -> list[str]:
     """The places this turn asked for that the dataset does not have, as they are shown to the reader: the listed ones in the question, then any
     other name a tool rejected and no later call put right. A region is not one of them (`named_regions` has its own fixed text)."""
