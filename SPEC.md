@@ -2559,7 +2559,7 @@ Every table had column filters before the move to the design system, through the
 | Links | Both footers (Home and the dashboard), and one line under the Ask page's empty prompt, before a first question is sent. Not in the rail or the top nav |
 | Model provider | The model is an admin setting (`services/agent/SPEC.md` §14), so the text says questions *may* be processed by Anthropic's API and that visitors don't choose |
 | Keep it true | The 30 days are `api/log_retention.py` and `services/agent/src/agent/log_retention.py`. A change to logging, retention, providers or analytics changes the page and its date |
-| Question shapes | The page says each question's general shape is recorded (`services/agent/SPEC.md` §15.26). The sentence and the agent's recording go live together: the page first, then the agent |
+| Question shapes | The page says each question's general shape is recorded and kept for up to 12 months (`services/agent/SPEC.md` §15.26). The sentence and the agent's recording go live together: the page first, then the agent |
 
 ## 6. Post-Ship Corrections to the Curriculum Notebooks
 
