@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         <p style={prose}>
           We log your IP address, the time and the data each page asks for (such as the countries you pick), to run and protect the site. These logs are deleted after about 30 days.
           Your settings, such as the theme and your default countries, stay in your browser. We don’t ask for your name, email or any account. In our logs, your IP address is the only
-          thing that identifies you.
+          thing that identifies you, unless an error report includes personal details you typed in a question.
         </p>
       </Section>
       <Section title="Questions to the agent">

@@ -2552,7 +2552,7 @@ Every table had column filters before the move to the design system, through the
 
 ### 5.40 Privacy notice
 
-**Status: PR open.** The dashboard logged visitors' IP addresses and said so nowhere. `/privacy` states what is recorded, who handles it and for how long.
+**Status: Shipped.** The dashboard logged visitors' IP addresses and said so nowhere. `/privacy` states what is recorded, who handles it and for how long.
 
 | Item | Detail |
 |---|---|
