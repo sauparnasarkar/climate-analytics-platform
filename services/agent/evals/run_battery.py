@@ -21,6 +21,9 @@ verdict), that no tools ran on non-data queries, and that the answer is non-empt
 records `ungrounded`: numbers in the answer that match no tool-result value. That catches fabricated figures,
 NOT a real figure misread (e.g. a 2024 annual value reported as a since-2000 total) -- read the answers.
 Per-case results (answer text, tools, timings) are written to the JSON file after every case.
+A second argument such as `1-13` runs only those cases. On a local model, run three parts (1-13, 14-25, 26-37) and unload the model after
+each: README.md says why.
+
 Exit status is 1 if any case fails (including coarse expected-tool misses -- read those), else 0.
 """
 
@@ -235,10 +238,13 @@ async def run_case(graph, case: Case) -> dict:
 
 async def main() -> int:
     out = Path(sys.argv[1])
+    first, last = (int(n) for n in sys.argv[2].split("-")) if len(sys.argv) > 2 else (1, len(CASES))
+    if not 1 <= first <= last <= len(CASES):
+        raise SystemExit(f"the range must be within 1-{len(CASES)}")
     graph = await build_graph()
     results = []
     t0 = time.monotonic()
-    for i, case in enumerate(CASES, 1):
+    for i, case in enumerate(CASES[first - 1 : last], first):
         rec = await run_case(graph, case)
         results.append(rec)
         print(f"[{i:02d}/{len(CASES)}] {case.id:6s} {'OK ' if rec['ok'] else 'FAIL'} {rec['seconds']:6.1f}s tools={rec['tools']} {rec['problems'] or ''} ungrounded={rec['ungrounded']}", flush=True)

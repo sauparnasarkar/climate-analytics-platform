@@ -13,10 +13,16 @@ ONE = {"country": "China", "hist_years": [2024], "hist_co2": [12000.0], "forecas
     ("get_forecast", ONE, FORECAST_KIND),
     ("get_forecast_comparison", {"forecasts": [ONE]}, FORECAST_KIND),
     ("get_forecast_summary", {"rows": [{"country": "China", "forecast_2040": 15000.0}]}, FORECAST_KIND),
+    ("get_scenario_cumulative_impact", {"rows": [{"country": "China", "values": {"BAU": 1.0}}]}, SCENARIO_KIND),
     ("compare_scenarios_across_countries", {"scenarios": {"BAU": [{"name": "China", "years": [2040], "values": [1.0]}]}}, SCENARIO_KIND),
 ])
 def test_the_key_figures_say_what_they_are(tool, result, kind):
     assert widget_summary(ToolCallRecord(tool_name=tool, args={}, result=result, progress_label=""))["kind"] == kind
+
+
+def test_cumulative_totals_have_their_unit():
+    r = {"rows": [{"country": "China", "values": {"BAU": 193261.0}}]}
+    assert widget_summary(ToolCallRecord(tool_name="get_scenario_cumulative_impact", args={}, result=r, progress_label=""))["unit"] == "Mt CO₂"
 
 
 def test_an_empty_forecast_still_has_no_summary():

@@ -1479,3 +1479,7 @@ New member lists are added when visitors ask for them, but the log never holds q
 - `demand kind=rejected name=Kosovo`: a name a lookup refused as not in the dataset. Only a name on a list in the code is written out (all 249 names in ISO 3166-1, matched whole; `places.py`, which has Kosovo; the groups; the regions); anything else is logged as "(other)", because the model can pass on any phrase and no pattern tells a place from a person's name.
 
 **No question text is stored**, and the line has no trace id. The totals: `grep -oh "demand .*" ~/Library/Logs/ghgemissions-agent.error.log | sort | uniq -c | sort -rn`. Checks run against production are counted too.
+
+### 15.24 Figures for one country's scenarios (2026-12-23)
+
+"How do the scenarios compare for India's emissions?" was answered with "no specific values are available to quote": `get_scenario_projection` was the one scenario tool without key figures. It now has them: the last observed year, and each pathway's first-year, 2030 and final-year value with the change since the last observed year. The cumulative-impact figures now carry `kind` (§15.22) and their unit too.
