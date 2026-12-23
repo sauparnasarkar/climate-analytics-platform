@@ -1489,3 +1489,32 @@ New member lists are added when visitors ask for them, but the log never holds q
 **No visitor's words.** The warning for a failed tool call carried the server's message, with the name the model had passed, next to a trace id. It now goes through `demand.loggable_error`: a rejected place is named only as the fixed lists name it, otherwise "(other)"; from any other error the arguments and everything in quotes are removed. The model and the visitor still get the full message. A tool name the model made up is not logged.
 
 **30 days.** `log_retention.py` removes older lines from the service's own two log files at startup and once a day. The access log has a visitor's IP address on every question. `deploy/launchd/ghg-agent-launch.sh` sets `AGENT_LOG_RETENTION_DAYS=30`; without it nothing is removed. The demand counts (§15.23) are kept longer: they hold nothing about who asked.
+
+### 15.26 The shape of each question (Docs-first, 2026-12-23)
+
+What visitors ask, and which kinds of question fail, can't be seen: no question text is kept. Each question now leaves one record of its general shape, `question_shapes.py`. **Off unless `AGENT_QUESTION_SHAPES_DIR` is set**; `ghg-agent-launch.sh` sets it, so tests, evaluations and development runs record nothing.
+
+**Every value comes from a list in the code, or is a number the code counted.** The record is built from fixed lists, not by removing private parts from text: a value on no list is written "(other)".
+
+| Field | Holds |
+|---|---|
+| `date` | the day only |
+| `turn` | `first` or `follow-up` |
+| `class` | the guardrail class, or none if it failed |
+| `tools` | the calls in order: the tool's name, and by category the number of countries, `scope`, `start` and `end` year (four digits, 1750–2100), `gas`, `rank`, and `failed`, the kind of error |
+| `places` | countries as ISO 3166-1 or `places.py` names them (Kosovo), else "(other)" |
+| `groups` | regions and blocs on the lists in `assumptions.py` and `demand.py` |
+| `outcome` | `answered`, `timeout`, `error`, or `abandoned` (the visitor left first) |
+| `partial`, `answer_cap`, `call_cap` | a partial-data note; the output limit cut the answer; the limit on tool calls was reached |
+| `notes` | the fixed sentences added: `region`, `ambiguous name`, `not in dataset`, `last year` |
+| `time` | a bucket: under 5 s, 5–10, 10–20, 20–40, 40–80, 80 or more |
+
+**Never recorded:** question or answer text, an IP address, a trace or conversation id, a time of day.
+
+- **Countries come from the tool calls, not from the question.** "Jordan" in a question can be a visitor's first name; in a call's country argument it is what was looked up. A value counts only as a whole: "Jordan Smith" is "(other)". The exceptions are matched in the question because there may be no call: the groups, and the places in `places.py`, none of which is a given name. A question about more than ten countries records how many, not which.
+- **Order is hidden too.** Lines in the order of asking could be matched to the access log by counting, so a new record goes to a random place among that day's, and the file's own modification time is set to midnight. *What remains:* on a day with one visitor, the date alone links that day's records to that day's access log, until those lines are deleted at 30 days (§15.25).
+- **Storage.** One file a month, `question-shapes/2026-12.jsonl`, beside the admin store and outside the checkout, readable by the owner only. A month's file is deleted once its first day is more than 12 months old, so no record is kept longer than 12 months. A failure to write is logged by its type only and never affects the answer.
+- **The weekly summary.** `python -m agent.question_shapes_report [YYYY-MM-DD]`: the week holding that day (default: the last full week), with the most common shapes, the failure rate of each, and totals for places, groups, notes and times. A question has *failed* if it timed out, stopped on an error, hit the answer cap or carried a partial-data note. An abandoned one is counted apart. Here a shape leaves out which countries and which years, so that like questions are counted together.
+- Checks run against production are counted like any visitor's question.
+
+The privacy notice (root `SPEC.md` §5.40) says this is recorded.
