@@ -67,6 +67,20 @@ backends directly with `curl` on their spare ports.
 Keep the previous plists as `<name>.plist.pre-<date>` before replacing a live one. To go back, `bootout` the label,
 restore the saved file, `bootstrap` it again, in the same dependency order.
 
+## Ollama's own jobs on the host
+
+When the agent runs a local model, two more jobs look after Ollama. They are local to the host and have no template here:
+
+- **keep-alive** (`keepalive.sh`, at login): sets how long an idle model stays loaded, and the disk cache's folder and size, then restarts Ollama once if it started without them. The
+  keep-alive is 10 minutes since 2026-12-22 (1 hour before): in seven weeks of questions that is 27 cold starts instead of 17, each a few seconds slower;
+- **unload** (`unload.sh`, every minute): unloads a model that has reached 45 GB, when no request is in progress, and logs each unload.
+
+The second is a workaround for a bug in Ollama's MLX runner ([ollama/ollama#19891](https://github.com/ollama/ollama/issues/19891)): saved prompts are never cleared, so the model grows
+by about 0.4 GB per question until it unloads (measured 2026-12-22 on 0.40.25; `OLLAMA_KV_CACHE_POLICY=lean` made no difference). **Remove it once that is fixed**: after an
+Ollama update, ask 30 or more different questions in a row, and if the model's footprint levels off, `bootout` the job and delete its plist and script.
+
+Any plist added, changed or removed on the host also has to be recorded with whatever monitors the host for changes.
+
 ## The preview's own API
 
 The preview front end (`deploy/preview/deploy-preview.sh`, its own job `com.ghgemissions.preview` on port 4273) proxies `/api` to production's API
