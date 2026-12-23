@@ -173,3 +173,32 @@ async def test_taiwan_goes_to_the_model_in_capitals_and_comes_back_spelled_prope
     assert got == "Taiwan fell, Taiwan too, then Taiwan. Taiwan's share."
     sent = fake.requests[0]["messages"][-1]["content"]
     assert "TAIWAN" in sent and "Taiwan" not in sent and state.widgets[0].props["top_decreases"][0]["country"] == "Taiwan"
+
+
+async def test_every_step_sends_taiwan_in_capitals_and_its_tool_call_is_put_back():
+    from langchain_core.messages import SystemMessage, ToolMessage
+
+    from .fakes import ScriptedChatModel
+
+    asked = "How have Taiwan's emissions changed?"
+    call = {"name": "get_historical_emissions", "args": {"countries": ["TAIWAN", "Taiw an"], "gas": "co2", "n": 1}, "id": "1"}
+    llm = ScriptedChatModel([AIMessage(content="", tool_calls=[call])])
+    signed = {"type": "thinking", "thinking": "Taiwan", "signature": "s"}
+    history = [HumanMessage(content=asked), AIMessage(content=[signed, {"type": "text", "text": "Taiwan"}]), ToolMessage(content=[{"type": "text", "text": "Taiwan"}], tool_call_id="0")]
+    state = AgentState(current_query=asked, messages=history)
+    got = (await g.agent_node(state, llm=llm, mcp_tools=[]))["messages"][0]
+    assert got.tool_calls[0]["args"] == {"countries": ["Taiwan", "Taiwan"], "gas": "co2", "n": 1}
+    sent = [m for m in llm.last_messages if not isinstance(m, SystemMessage)]
+    assert sent[0].content == "How have TAIWAN's emissions changed?" and sent[1].content == [signed, {"type": "text", "text": "TAIWAN"}]
+    assert sent[2].content == [{"type": "text", "text": "TAIWAN"}] and state.messages[0].content == asked  # the thread itself is unchanged
+
+    for node, reply, kw in (
+        (g.general_climate_node, AIMessage(content="TAIWAN has a carbon fee."), {}),
+        (g.opinion_node, g._OpinionOutput(response_text="TAIWAN has a carbon fee.", suggested_prompts=["TAIWAN since 1990"]), {"mcp_tools": []}),
+    ):
+        llm = ScriptedChatModel([reply])
+        out = await node(state, llm=llm, **kw)
+        assert out["response_text"] == "Taiwan has a carbon fee." and "TAIWAN" not in str(out.get("suggested_prompts"))
+    llm = ScriptedChatModel([g._Classification(classification="data_query")])
+    out = await g.guardrail_router_node(state, llm=llm)
+    assert out["messages"][0].content == asked and "TAIWAN" in llm.structured_calls[0][1][-1].content

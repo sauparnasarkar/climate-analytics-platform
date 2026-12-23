@@ -67,7 +67,7 @@ from .prompts import (
     OPINION_SYSTEM_PROMPT,
     UI_SELECTION_COUNTRY_PROFILE_PROMPT,
 )
-from .spelling import for_model, for_reader
+from .spelling import for_model, for_reader, messages_for_model, reply_for_reader
 from .state import AgentState, ToolCallRecord, WidgetSpec
 from .assumptions import assumption_notes, named_regions, region_note
 from .tool_errors import is_crash, triage_failures
@@ -156,7 +156,7 @@ def _reset_turn_fields() -> dict[str, Any]:
 async def guardrail_router_node(state: AgentState, *, llm: BaseChatModel) -> dict[str, Any]:
     classifier = llm.with_structured_output(_Classification)
     result = await classifier.ainvoke(
-        [SystemMessage(content=GUARDRAIL_SYSTEM_PROMPT), *state.messages, HumanMessage(content=state.current_query)]
+        messages_for_model([SystemMessage(content=GUARDRAIL_SYSTEM_PROMPT), *state.messages, HumanMessage(content=state.current_query)])
     )
     return {
         **_reset_turn_fields(),
@@ -200,7 +200,7 @@ async def opinion_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list
         system_prompt = f"{OPINION_SYSTEM_PROMPT}\n\nCapability summary:\n{_capability_summary(mcp_tools)}"
     try:
         result = await structured.ainvoke(
-            [SystemMessage(content=system_prompt), HumanMessage(content=state.current_query)]
+            messages_for_model([SystemMessage(content=system_prompt), HumanMessage(content=state.current_query)])
         )
     except LengthFinishReasonError:
         logger.warning("opinion_node: output limit reached; using the fixed reply")
@@ -211,10 +211,10 @@ async def opinion_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list
         # "Do you think carbon taxes are fair?". The failure is raised inside the model call (ChatOpenAI parses the
         # schema itself), so `include_raw=True` cannot catch it; the exception carries the model's text instead. That
         # prose is already a valid opinion-style answer, so use it -- and a trailing "Suggested prompts" list, which these models write unprompted, is lifted back into the real field.
-        text, prompts = _split_suggested_prompts(_unparsed_text(exc) or OPINION_FALLBACK_TEXT)
+        text, prompts = _split_suggested_prompts(for_reader(_unparsed_text(exc)) or OPINION_FALLBACK_TEXT)
         logger.warning("opinion_node: model did not return the structured schema; using its plain-text reply (%d chars)", len(text))
         return {"response_text": text, "suggested_prompts": prompts}
-    return {"response_text": result.response_text, "suggested_prompts": result.suggested_prompts}
+    return {"response_text": for_reader(result.response_text), "suggested_prompts": [for_reader(p) for p in result.suggested_prompts]}
 
 
 _SUGGESTED_HEADING = re.compile(r"^\s*(?:#+\s*)?\**\s*suggested prompts\s*:?\s*\**\s*:?\s*$", re.IGNORECASE)
@@ -249,8 +249,8 @@ def _unparsed_text(exc: ValidationError | OutputParserException) -> str:
 
 
 async def general_climate_node(state: AgentState, *, llm: BaseChatModel) -> dict[str, Any]:
-    messages = [SystemMessage(content=GENERAL_CLIMATE_SYSTEM_PROMPT), *state.messages]
-    response = await llm.ainvoke(messages)
+    messages = messages_for_model([SystemMessage(content=GENERAL_CLIMATE_SYSTEM_PROMPT), *state.messages])
+    response = reply_for_reader(await llm.ainvoke(messages))
     content = response.content
     # Same unwrap ui_selection_node already does (see _text_from_content_blocks) -- missing here
     # meant AgentState's plain-str response_text field rejected Claude Sonnet 5's real content
@@ -311,7 +311,7 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
         system_message = SystemMessage(
             content=[{"type": "text", "text": prompt, "cache_control": {"type": "ephemeral"}}]
         )
-    messages = [system_message, *state.messages]
+    messages = [system_message, *messages_for_model(state.messages)]
     ai_message: AIMessage = await bound.ainvoke(messages)
     if _cut_short(ai_message):  # the same question often finishes normally the next time
         logger.warning("agent_node: output limit reached; trying once more")
@@ -320,7 +320,7 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
         # Twice. Its text and any tool call in it are unfinished, so neither is used: the answer is written from what this turn has already looked up, if anything.
         logger.warning("agent_node: output limit reached again; ending the turn")
         return {"messages": [AIMessage(content=CUT_SHORT_TEXT)], "scope_notes": [*state.scope_notes, CUT_SHORT_NOTE] if state.tool_calls else state.scope_notes}
-    return {"messages": [ai_message]}
+    return {"messages": [reply_for_reader(ai_message)]}
 
 
 def route_after_agent(state: AgentState) -> Literal["tools", "call_cap_notice", "ui_selection"]:
@@ -494,7 +494,7 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
             structured = llm.with_structured_output(_CountryProfileSelection)
             start = time.monotonic()
             try:
-                selection = await structured.ainvoke([SystemMessage(content=UI_SELECTION_COUNTRY_PROFILE_PROMPT), HumanMessage(content=state.current_query)])
+                selection = await structured.ainvoke(messages_for_model([SystemMessage(content=UI_SELECTION_COUNTRY_PROFILE_PROMPT), HumanMessage(content=state.current_query)]))
                 include_chart = selection.include_chart
             except LengthFinishReasonError:
                 logger.warning("ui_selection_node: output limit reached; showing the card only")
