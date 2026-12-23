@@ -58,13 +58,10 @@ The live model is Qwen 4 (`qwen4-35b-a3b-ctx32k`); the 2026-12-23 model round is
 5. **Unload job log and name counts:** how often the job acts, and whether visitors ask about OPEC, NATO or similar groups, before adding more bloc lists.
 6. **Ollama bug [#19891](https://github.com/ollama/ollama/issues/19891)** (saved prompts are never released): when it is fixed, remove the unload job and the notes about it in the Tier 1 README and the deploy notes.
 
-**Found on 2026-12-23**
-
-7. **A link straight to `/data-explorer#summary-stats` did not always reach the section: fixed 2026-12-23.** The jump ran when the metadata arrived, before the two tables had pushed the section down. It now waits for both tables and for the layout to settle, as Historical Trends and Scenario Comparison do.
-
 **Checked on 2026-12-23 and closed**
 
-- **The three jump-navigation bugs** (`SPEC.md` §5.19, §5.20) no longer occur. On the eight pages with jump links, at laptop and phone widths on preview, clicking scrolled to the section, arriving by a link moved focus to it, and Back to top appeared after more than one screen of scrolling. Item 7 is a separate fault.
+- **The three jump-navigation bugs** (`SPEC.md` §5.19, §5.20) no longer occur. On the eight pages with jump links, at laptop and phone widths on preview, clicking scrolled to the section, arriving by a link moved focus to it, and Back to top appeared after more than one screen of scrolling.
+- **A link straight to `/data-explorer#summary-stats`** did not always reach the section, because the jump ran before the two tables had loaded. Fixed in #232 and live since 2026-12-23: it reached the section on all 12 production loads, at laptop and phone widths.
 - **The Data Explorer dataset switcher** from the handover shipped on 2026-11-24 (`SPEC.md` §5.37).
 
 **Accepted for now, no action**
