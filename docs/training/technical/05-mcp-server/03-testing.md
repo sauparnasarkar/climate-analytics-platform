@@ -39,7 +39,7 @@ you actually want under test.
 
 ## 3. Testing argument-resolution guards
 
-The four-case ladder from [Tool Design, §3](02-tool-design.md#3-argument-resolution-guards)
+The ladder from [Tool Design, §3](02-tool-design.md#3-argument-resolution-guards)
 maps directly onto a parametrized test:
 
 ```python
@@ -50,7 +50,8 @@ import pytest
     [
         ("Canonical Name", False, "Canonical Name"),   # exact match
         ("Canonicl Nam", False, "Canonical Name"),      # fuzzy match, resolves silently
-        ("Xyzzy", True, None),                          # below threshold, explicit error
+        ("Name", True, None),                           # contained in several names: ask which
+        ("Xyzzy", True, None),                          # not in the dataset, explicit error
         ("", True, None),                                # empty/malformed input
     ],
 )
@@ -62,9 +63,15 @@ def test_resolve_identifier(input_value, expect_error, expect_resolved_to):
         assert result.resolved == expect_resolved_to
 ```
 
-Write at least one test asserting the error case's message actually contains a useful
-candidate suggestion, not just that it errors — the *content* of the error is the entire point
-of that branch (a model can't act on an error that just says "not found").
+Test the *content* of each error, not just that it errors, since the wording is what the model acts
+on. An ambiguous name lists every entry it could mean. A typing slip suggests the right name. A
+name with no plausible neighbour suggests **nothing**, and does not claim that the thing doesn't
+exist. Then assert the same text through a real client: an exception of the wrong type loses its
+message on the way ([Tool Design, §5](02-tool-design.md#5-error-handling-and-statelessness)), which
+a test of the function alone will not show.
+
+Run the resolver over the whole canonical list as well. Every real name must resolve to itself,
+and a list of regions and other names you don't cover must never resolve to anything.
 
 ## 4. Testing response shaping
 

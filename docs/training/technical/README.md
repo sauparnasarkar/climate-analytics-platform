@@ -84,14 +84,14 @@ Build a Python web API that serves computed analysis results as JSON — the dec
    validation, and dependency-injection model.
 2. [**API Design & Best Practices**](02-python-api-backend/02-api-design-best-practices.md) — data loading and
    caching, error-handling patterns (failing closed on pipeline output), resource/URL design,
-   versioning, pagination, response envelopes, reporting the scope actually served, security
-   fundamentals.
+   versioning, pagination, response envelopes, reporting the scope actually served, caching
+   expensive responses, security fundamentals.
 3. [**Testing**](02-python-api-backend/03-testing.md) — `pytest`, FastAPI's `TestClient`, fixture-based test data,
-   mocking, fixtures built by running the real upstream pipeline, and how to verify a test
-   actually catches the regression it claims to.
+   mocking, fixtures built by running the real upstream pipeline, testing that errors reveal
+   nothing private, and how to verify a test actually catches the regression it claims to.
 4. [**Deployment**](02-python-api-backend/04-deployment.md) — running the API in production: ASGI servers,
    containers, cloud platforms, reverse proxies and edge policies, refresh-driven restarts,
-   CI/CD, and health checks.
+   CI/CD, health checks, and log retention.
 
 **Prerequisites**
 
@@ -154,8 +154,8 @@ Build a decoupled, component-based frontend that consumes a backend API — the 
 3. [**Testing**](04-react-frontend/03-testing.md) — Vitest/Jest, React Testing Library, mocking, testing
    custom hooks, testing a data-heavy dashboard's patterns, and where end-to-end testing fits.
 4. [**Deployment**](04-react-frontend/04-deployment.md) — static hosting, containerized deployment, CI/CD
-   for a frontend build, service-worker caching and edge-gated routes, and the case where
-   the build itself is the release.
+   for a frontend build, service-worker caching and edge-gated routes, the case where
+   the build itself is the release, and how to separate the two.
 5. [**Patterns for Data-Heavy Dashboards**](04-react-frontend/05-data-heavy-dashboard-patterns.md) — view-model
    builders, independent sections, URL-backed state, a page-wide shared control, phone-sized
    variants, accessibility, theming, and embedding a conversational agent's answers.
@@ -228,7 +228,8 @@ Build a graph-based conversational agent — an LLM given tools and the autonomy
    an MCP server as a tool source, classifying requests before acting on them, bounding the
    tool-calling loop, two different kinds of caching, streaming progress, mapping results
    to real UI components instead of freeform generated markup, and structural guardrails
-   (required disclosures, capped model views, computed numbers, fixed follow-up lookups).
+   (required disclosures, stated assumptions, capped model views and prompts, computed numbers,
+   fixed follow-up lookups).
 3. [**Testing**](06-conversational-agent/03-testing.md) — an injectable LLM seam for hermetic tests, stub-based
    graph-routing tests, testing reducers against a real graph invocation, real-subprocess
    integration testing of the tool connection, exactly one gated live-LLM smoke test,
@@ -236,7 +237,11 @@ Build a graph-based conversational agent — an LLM given tools and the autonomy
    evaluation.
 4. [**Deployment**](06-conversational-agent/04-deployment.md) — trust boundaries between an agent and its tool
    source, session-id validation as a public input boundary, secrets, streaming responses,
-   rate limiting, a safe runtime model-switch (admin) capability, and observability.
+   rate limiting at the edge and in the app, a safe runtime model-switch (admin) capability,
+   observability, and what to record about visitors.
+5. [**Evaluating Models**](06-conversational-agent/05-evaluating-models.md) — running the real agent
+   on real models: writing cases that find failures, scoring with rules, reading a failure, and
+   deciding whether to replace the live model.
 
 **Prerequisites**
 

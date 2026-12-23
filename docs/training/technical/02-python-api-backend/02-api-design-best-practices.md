@@ -47,6 +47,19 @@ deciding whether to reuse the cache, or simply restarting the service after new 
 published (often the simplest, most reliable option for a periodically-refreshed batch
 pipeline like the one this series describes).
 
+### 1.3 Caching an expensive response
+
+A few responses cost real work each time: here, zipping a whole data set for download takes seconds
+of CPU, and anyone may ask for it as often as they like. Keep the finished bytes and serve them
+again, with two safeguards:
+
+- **Tie each entry to the loaded data, not to the file's date.** An entry remembers the table object
+  it was built from and is used only while the API is still serving that object. File times mislead:
+  after a failed refresh, the files on disk can be newer than what the API serves.
+- **Bound it by count *and* by total size**, dropping the least recently used first, so a caller
+  can't fill memory by asking for odd combinations. Cache only the unfiltered request. Filtered ones
+  are too varied to repeat.
+
 ## 2. Error handling
 
 ### 2.1 A custom exception for "the data isn't ready yet"
@@ -70,7 +83,8 @@ class DataNotFoundError(Exception):
 @lru_cache(maxsize=1)
 def load_dataset() -> pd.DataFrame:
     if not os.path.exists(PATH):
-        raise DataNotFoundError(f"{PATH} not found — has the upstream pipeline run yet?")
+        # the file's name only: this text reaches the public, so never the folder
+        raise DataNotFoundError("dataset.csv not found — has the upstream pipeline run yet?")
     return pd.read_csv(PATH)
 
 @app.get("/items")
@@ -81,6 +95,12 @@ def list_items():
         raise HTTPException(status_code=503, detail=e.message)
     ...
 ```
+
+The message is public, so write it for the public. Name what is missing or the *kind* of failure
+("could not be read", "did not pass a check"), and never pass on the text of an exception you
+caught (`str(e)`): it can hold folder names, addresses and data values. Log the detail instead. The
+same applies to anything a pipeline writes into a file the API serves
+([Multi-Source Pipelines, §9](../01-data-science-ml/05-multi-source-pipelines.md#9-operating-it-scheduled-refresh-and-alerts)).
 
 ### 2.2 Required vs. optional dependencies
 
@@ -283,6 +303,18 @@ field to know whether its ranking is over the population it will describe — wi
 only safe behaviour is to not render the ranking, or worse, to render it silently over the
 wrong set. The same applies to any "N of M" claim: return the denominator you used.
 
+The rule covers every parameter that changes the meaning of the answer. When an endpoint gains a
+new one, such as a start year for a comparison, return the value that was *used*. An older server
+ignores a parameter it doesn't know and answers the default question with a 200, and the returned
+value is the only thing that lets a caller notice. It also sets the release order: the API first,
+then whatever calls it.
+
+**A percentage ranking needs a stated minimum size.** Ranked by percentage change, the top places go
+to the smallest entries, where a tiny absolute change is a huge percentage. This project's ranking
+of countries covers only those that emitted at least 5 Mt in the start year (the divisor, so the
+year that matters), and the response carries the minimum and the number of countries ranked, so
+every consumer can say so. Counts of how many rose or fell still cover everyone.
+
 ## 4. Security fundamentals
 
 Even a read-only, internal analytics API benefits from a baseline security posture:
@@ -327,6 +359,12 @@ class Settings(BaseSettings):
 
 settings = Settings()   # reads DATABASE_URL and API_KEY from the environment automatically
 ```
+
+- **Dependency advisories, including those with no fix.** Scan the installed versions, not only the
+  ones you asked for, and upgrade when a fixed version exists. When none does, find out whether your
+  code can reach the flaw, write down the evidence and what must stay true for that to hold (a
+  feature that stays off, for example), and leave the alert open until a fixed version ships. A
+  dismissed alert is a decision nobody can find later.
 
 ## 5. Core libraries summary
 

@@ -223,7 +223,7 @@ assumption an explicit, published field:
   grid is complete, and that every entity has a value at the last year. Otherwise publish
   explicit nulls with the reason ("scenarios are stale; rerun the notebook"), never a stale
   translation.
-- **Say why the answer looks surprising.** If scenarios whose emissions differ 2.2× produce
+- **Say why the answer looks surprising.** If scenarios whose emissions differ 2.1× produce
   outcomes only 0.1 °C apart, generate a reading note from the figures (most of the final level
   is warming already observed; the scenarios only change what is yet to come) rather than
   letting a reader think the model is broken.
@@ -236,7 +236,7 @@ ignores everything after the cutoff. Keep both: the evaluation fit unchanged, an
 on all observed years for production use, checked at the seam as above and backtested at two
 earlier cutoffs. Flag single-year data anomalies (a war-time spike at the start of a training
 window can dominate one country's smoothing parameters) rather than altering them, and say what
-the backtest does *not* show (skill over a 19-year horizon).
+the backtest does *not* show (skill over a 15-year horizon).
 
 ## 9. Operating it: scheduled refresh and alerts
 
@@ -248,6 +248,10 @@ A pipeline that runs monthly without a person watching needs operational habits 
   timestamp is worse than no regression. A test should compare the key set of an unavailable
   output with an available one so the shapes cannot diverge, and parse every output with a
   strict JSON parser (`NaN` and `Infinity` are not JSON).
+- **Reasons are public text.** `unavailable_reason` ends up in an API response, so it holds only
+  wording the stage wrote or the kind of failure ("a source file could not be read"), never the
+  exception's own message, which can name folders, addresses and values. The detail goes to the
+  alert and the log.
 - **Failure domains.** A stage that merges independent sources (harmonisation) does not gate on
   any one of them — each source's age is in its provenance. A stage that *reads* another
   stage's output declares the dependency (`DEPENDS_ON`) and is **skipped, recorded as a

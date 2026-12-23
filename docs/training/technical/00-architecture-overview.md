@@ -10,7 +10,7 @@
 > | Streamlit Dashboards | [`03-streamlit-frontend/`](README.md#streamlit-dashboards) | Core concepts → charting & visualization → testing → deployment |
 > | React Front Ends | [`04-react-frontend/`](README.md#react-front-end) | Core concepts → routing & API integration → testing → deployment → patterns for data-heavy dashboards |
 > | MCP Servers | [`05-mcp-server/`](README.md#mcp-servers) | Core concepts → tool design → testing → deployment |
-> | Conversational Agents | [`06-conversational-agent/`](README.md#conversational-agents) | Core concepts → tool calling, guardrails & generative UI → testing → deployment |
+> | Conversational Agents | [`06-conversational-agent/`](README.md#conversational-agents) | Core concepts → tool calling, guardrails & generative UI → testing → deployment → evaluating models |
 
 This document explains the general pattern that ties all six areas together, the
 architectural principles behind it, and the design options available at each layer — read it
@@ -197,7 +197,8 @@ A refinement of §2.8: wherever an output **must** contain something — a discl
 series is preliminary, the correct unit conversion, a rank computed over the right population,
 a link to the matching page — generate it in ordinary code from the data, not by asking a
 model (or a developer, per consumer) to remember it. The LLM then phrases; the code decides
-the facts and the obligations. See [Agent Guardrails,
+the facts and the obligations. The same goes for how a question was read (which "Korea", which year
+"last year" means) and for what the data does not have. See [Agent Guardrails,
 §7–§10](06-conversational-agent/02-tool-calling-and-guardrails.md#7-structural-guardrails-required-statements-must-not-depend-on-the-model-remembering-them).
 
 ### 2.11 Presentation decisions are shared as tokens, not copied as styles
@@ -589,7 +590,15 @@ A running product is more than its code, and a few operational habits recur acro
   environment changed needs its service-manager job reloaded, not merely restarted.
 - **Know when the build is the release.** If production serves the build directory directly,
   running the build is the point of no return ([React Deployment,
-  §8](04-react-frontend/04-deployment.md#8-when-the-build-is-the-release)).
+  §8](04-react-frontend/04-deployment.md#8-when-the-build-is-the-release)). Building each release
+  in its own folder and switching between them removes that risk and makes a rollback a matter of
+  seconds.
+- **Release the producer before the consumer.** When an API, a tool server and an agent change
+  together, the API goes first; and when the public notice describes what a service records, the
+  notice goes first.
+- **Decide what is recorded about visitors, and for how long.** Keep their words out of the logs,
+  delete old lines by age, and publish both ([Agent Deployment,
+  §9.1](06-conversational-agent/04-deployment.md#91-record-what-you-need-not-what-visitors-wrote)).
 - **Verify with evidence from outside.** The content-hashed asset filename the live page loads;
   a 403 for a wrong token from a machine that is not the host; a service worker unregistered
   before judging a frontend release.
@@ -607,11 +616,11 @@ control"; it means deciding it **per trust boundary**:
 
 | Boundary | Typical decision |
 |---|---|
-| Browser → public app and API | Anonymous. Protect with edge rate limits and security headers, not a token |
+| Browser → public app and API | Anonymous. Protect with edge rate limits and security headers, not a token; add per-client limits in the app where one request is expensive, as with an agent |
 | Service → the API it wraps, same host | Network isolation (bind to loopback); a token with nothing to validate it is dead code |
 | External machine clients → an MCP server | Edge service-auth policy with one named, revocable token per client ([MCP Deployment, §2.1](05-mcp-server/04-deployment.md#21-a-worked-example-four-boundaries-four-decisions)) |
 | A co-located agent → the MCP server | The loopback case, not the external-client case |
-| A human operator → an admin page | Edge **login** policy through an identity provider, one allow-listed account |
+| A human operator → an admin page | Edge **login** policy through an identity provider, one allow-listed account; the service also verifies the edge's token and refuses if it can't |
 
 Admin capabilities follow one rule: **each service owns its own admin routes** (the service
 that owns the setting), and a single edge application gates them all by path — adding a future

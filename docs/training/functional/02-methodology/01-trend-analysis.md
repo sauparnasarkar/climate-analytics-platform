@@ -11,7 +11,7 @@
 |---|---|---|---|
 | **Level** (MtCO₂) | How much is emitted? | Overview, Country Profile, Data Explorer | Large countries dominate any comparison of levels |
 | **Year-on-year change** (%) | Is the country emitting more or less than last year? | Country Profile (YoY chart) | Noisy; one recession, pandemic or data revision swings a single year |
-| **Change since a base year** (%, or index with base = 100) | How far has it moved from the starting point? | Historical Trends ("Top Movers" and "% Change Since 1990", with a Year control), Scenario Comparison | The answer depends on the base year chosen (§2) |
+| **Change since a base year** (%, or index with base = 100) | How far has it moved from the starting point? | Historical Trends ("Top Movers" and "% Change Since 1990", with a Year control), Scenario Comparison, Ask the Agent (from any year since 1990) | The answer depends on the base year chosen (§2) |
 | **Per capita** (tCO₂ per person) | How much per resident? | Country Profile | Hides total scale: a small, rich country can be high per person and tiny in total |
 | **Share** (% of a total) | Who accounts for how much? | Overview share section, gas-composition charts | A share can fall while the level rises, if others grow faster |
 | **Composition by decade** (% by gas) | Which gases make up the total? | Historical Trends | Needs a source that covers all gases (PRIMAP-hist), so it starts later than the CO₂ series |
@@ -41,6 +41,14 @@ distorted: German reunification and the collapse of the Soviet economy both occu
 which cut emissions in the affected countries for reasons unrelated to climate policy. A
 country's decline since 1990 is therefore not the same as the effect of its climate policy.
 
+**A different start year can change the answer completely.** Measured from 1990, 159 countries emit
+more CO₂ in 2025 and 55 emit less. Measured from 2024, 142 emit more, 69 less and 9 the same.
+
+**Rankings by percentage have a size limit.** Small emitters produce huge percentages from tiny
+changes, so when Ask the Agent ranks countries by percentage change it includes only those that
+emitted at least 5 MtCO₂ in the start year, and says so. The counts of countries that rose or fell
+include every country with data for both years.
+
 ## 3. Which countries, and the aggregation choices
 
 - **Featured (10) and Selected (up to 10)** drive the readable comparison charts. Past ten lines,
@@ -51,6 +59,11 @@ country's decline since 1990 is therefore not the same as the effect of its clim
 - **Non-sovereign entries** (regions, income groups, the European Union aggregates, international
   transport) are excluded from every country ranking. They would double count the countries they
   contain.
+
+- **Regions and groups in Ask the Agent.** The dataset has no totals for regions such as Africa, only
+  for individual countries, so an answer about a region covers the member countries it looked up.
+  Continents and subregions follow the UN's geographic classification (M49). Groups such as the G20
+  or BRICS use a dated list of confirmed members, and the answer names the members without figures.
 
 A global total from the World row and a total from summing countries differ by design: the World
 row includes international aviation and shipping, and the sum of countries does not.
