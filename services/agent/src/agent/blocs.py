@@ -303,7 +303,7 @@ def label_members(widget: WidgetSpec, record: ToolCallRecord, query: str) -> Non
     label = region_label(named_regions(query), without_places(query))
     if got is not None and len(blocs) == 1:
         n, total = len(MEMBERS[blocs[0]] & got), len(MEMBERS[blocs[0]])
-        label += f" ({f'all {total}' if n == total else f'{n} of {total}'} member countries)"
+        label = label.replace(blocs[0], f"{blocs[0]} ({f'all {total}' if n == total else f'{n} of {total}'} member countries)", 1)
     r = record.result
     if record.tool_name == TOP:
         widget.title = f"{label}: emissions in {r.get('year')}"
@@ -320,6 +320,8 @@ def label_members(widget: WidgetSpec, record: ToolCallRecord, query: str) -> Non
     if record.tool_name == TOP:
         widget.summary = widget.summary | {"smallest": [{"name": e["country"], "co2": round(e["co2"], 1)} for e in r["emitters"][-3:]]}
         widget.summary.pop("top_n", None)
+    if record.tool_name == GASES:
+        widget.summary = widget.summary | {"blocs": [{"name": b, "member_countries": len(MEMBERS[b]), "covers": "these shares are for all of them added together"} for b in blocs]}
     if got is not None:
         widget.summary = widget.summary | {"blocs": [_bloc_figures(b, record, got, query) for b in blocs]}
         if record.tool_name == HISTORICAL:
@@ -348,15 +350,15 @@ def _movements(series: list[dict], query: str) -> dict:
     start = _start_year(query) or (end - 1 if _asks_year_on_year(query, end) else first)
     start = start if first <= start < end else first
     rows = [
-        {"name": n, "mt": round(v[end] - v[start], 1), "pct": round((v[end] - v[start]) / v[start] * 100, 1) if v[start] > 0 else None}
+        {"name": n, "mt": v[end] - v[start], "pct": (v[end] - v[start]) / v[start] * 100 if v[start] > 0 else None}
         for n, v in values.items() if start in v and end in v
     ]
-    up, down = [r for r in rows if values[r["name"]][end] > values[r["name"]][start]], [r for r in rows if values[r["name"]][end] < values[r["name"]][start]]
+    up, down = [r for r in rows if r["mt"] > 0], [r for r in rows if r["mt"] < 0]
 
     def most(items: list[dict], key: str) -> str:
         ordered = sorted((r for r in items if r[key] is not None), key=lambda r: abs(r[key]), reverse=True)[:5]
-        pct = lambda r: "no percentage" if r["pct"] is None else f"{r['pct']:+}%"  # noqa: E731
-        return _numbered(f"{r['name']} {pct(r)} ({r['mt']:+} Mt)" if key == "pct" else f"{r['name']} {r['mt']:+} Mt ({pct(r)})" for r in ordered)
+        pct = lambda r: "no percentage" if r["pct"] is None else f"{r['pct']:+.1f}%"  # noqa: E731
+        return _numbered(f"{r['name']} {pct(r)} ({r['mt']:+.1f} Mt)" if key == "pct" else f"{r['name']} {r['mt']:+.1f} Mt ({pct(r)})" for r in ordered)
 
     def largest(year: int, last: bool = False) -> str:
         rows = sorted(((v[year], n) for n, v in values.items() if year in v), reverse=not last)[:5]

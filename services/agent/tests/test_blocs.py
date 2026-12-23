@@ -28,7 +28,7 @@ ALL_TOOLS = {HISTORICAL, CHANGES, TOP, SHARE, GASES, FORECASTS, SCENARIOS}
 def _value(country, year):
     if country == "East Timor" and year < 1994:
         return None
-    step = -0.01 if country in FALLING else 0.02
+    step = -0.004 * (1 + sorted(FALLING).index(country)) if country in FALLING else 0.02
     return round(SIZE[country] * (1 + step * (year - 1990)), 3)
 
 
@@ -195,6 +195,7 @@ async def test_one_call_per_country_becomes_one_lookup_and_one_chart():
 async def test_countries_named_beside_the_bloc_and_two_blocs():
     out, _, _ = await _ask("Compare BRICS with Japan since 1990", _call(HISTORICAL, countries=["Brazil", "Japan", "France"]))
     assert set(out["tool_calls"][0].args["countries"]) == MEMBERS["BRICS"] | {"Japan"}  # France was the model's own idea
+    assert out["widgets"][0].title == "Historical emissions – BRICS (all 10 member countries) and Japan"
     out, _, _ = await _ask("Compare the G7 and BRICS since 1990", _call(HISTORICAL))
     assert set(out["tool_calls"][0].args["countries"]) == MEMBERS["the G7"] | MEMBERS["BRICS"] and [b["member_countries"] for b in _summary(out)["blocs"]] == [7, 10]
     out, _, _ = await _ask("Compare the EU with Nigeria and Africa", _call(HISTORICAL, countries=["Germany", "Nigeria", "Kenya"]))
@@ -277,3 +278,8 @@ async def test_the_answer_step_gets_numbered_rankings_of_every_member():
     top = max(MEMBERS["the European Union"], key=lambda c: _value(c, 2005))
     assert b["from_year"] == 2000 and b["largest_emitters_in_2005"].startswith(f"1. {top} {round(_value(top, 2005), 1)} Mt; 2. ") and b["largest_emitters_in_2005"].count(";") == 4
     assert "12 of" not in _summary(out)["series_note"] and "countries_note" not in _summary(out)
+
+
+async def test_a_gas_mix_says_it_adds_every_member_together():
+    out, _, _ = await _ask("What is the EU's gas mix by decade?", _call(GASES))
+    assert _summary(out)["blocs"] == [{"name": "the European Union", "member_countries": 27, "covers": "these shares are for all of them added together"}]
