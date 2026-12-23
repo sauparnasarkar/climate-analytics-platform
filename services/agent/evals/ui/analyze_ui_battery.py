@@ -8,6 +8,7 @@ Cases, expected classifications and expected-tool sets come from `evals/run_batt
 cannot drift apart. Classification and tools are INFERRED from the SSE `result` event, which carries neither:
 widget source_tool_call == "general_climate" -> general_climate; any other widget -> data_query (tools = the prefixes);
 no widgets and text == OFF_TOPIC_RESPONSE -> off_topic; no widgets otherwise -> opinion.
+The event carries no tool failures either, so a tool crash behind a correct answer shows only in `run_battery.py`.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ import run_battery as rb  # noqa: E402
 from agent.prompts import OFF_TOPIC_RESPONSE  # noqa: E402
 
 CASES = {c.id: c for c in rb.CASES}
+UNRECOGNIZED = "This result type isn't recognized yet."  # climate-dashboard-react/src/agent/WidgetRenderer.tsx, GenericFallbackWidget
 
 
 def infer(widgets, text):
@@ -88,6 +90,8 @@ def score(rec):
             problems.append(f"widgets from tools on a {case.cls} query: {tools}")
         if not text.strip():
             problems.append("empty answer")
+        if UNRECOGNIZED in rec.get("ui_text", ""):
+            problems.append("the page shows a result it cannot draw")
         if text.strip() and not answer_in_page(text, rec.get("ui_text", "")):
             problems.append("answer text not found in the rendered page")
     out["problems"], out["ok"] = problems, not problems
