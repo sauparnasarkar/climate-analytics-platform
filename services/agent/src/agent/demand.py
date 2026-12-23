@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 # Groups with no member list in regions.py: the name logged -> how it is written. One that gets a list there comes off this one (a test checks).
 GROUPS = {
-    "OPEC": r"(?i:opec(?!\+| ?plus)|organi[sz]ation of (?:the )?petroleum exporting countries)", "OPEC+": r"(?i:opec(?:\+| ?plus))", "NATO": r"NATO|Nato|nato|(?i:north atlantic treaty organi[sz]ation)",
+    "OPEC": r"(?i:opec(?!\+| ?plus)|organi[sz]ation of (?:the )?petroleum exporting countries)", "OPEC+": r"(?i:opec(?:\+| ?plus))", "NATO": r"(?i:nato|north atlantic treaty organi[sz]ation)",
     "African Union": r"(?i:african union)", "Arab League": r"(?i:arab league|league of arab states)", "GCC": r"(?i:gcc)|(?i:gulf (?:states|countries|cooperation council))", "APEC": r"(?i:apec)",
     "Mercosur": r"(?i:mercosur|mercosul)", "Commonwealth": r"(?i:commonwealth(?! of independent))", "CIS": r"CIS|(?i:commonwealth of independent states)", "SCO": r"SCO|(?i:shanghai cooperation organi[sz]ation)",
     "Eurasian Economic Union": r"(?i:eaeu)|(?i:eurasian economic union)", "CSTO": r"(?i:csto)|(?i:collective security treaty organi[sz]ation)", "SAARC": r"(?i:saarc)", "BIMSTEC": r"(?i:bimstec)",

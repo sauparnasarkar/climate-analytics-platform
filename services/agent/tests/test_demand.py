@@ -51,7 +51,7 @@ def test_only_not_in_the_dataset_errors_count():
 @pytest.mark.parametrize("name, logged", [
     ("Kosovo", ["Kosovo"]), ("the state of california", ["California"]), ("Africa", ["Africa"]), ("Mercosur", ["Mercosur"]), ("Jane Smith", ["(other)"]), ("Jordan Smith", ["(other)"]), ("Jordan", ["Jordan"]), ("the Falklands", ["Falkland Islands"]),
     ("Curacao", ["Curaçao"]), ("The Isle of Man", ["Isle of Man"]), ("Guam", ["Guam"]), ("Svalbard", ["Svalbard and Jan Mayen"]), ("New Jersey", ["(other)"]), ("African Union", ["African Union"]),
-    ("East African Community", ["East African Community"]), ("OPEC", ["OPEC"]), ("CEMAC", ["CEMAC"]), ("ECCAS", ["ECCAS"]), ("cemac", ["CEMAC"]), ("eccas", ["ECCAS"]), ("Rcep", ["RCEP"]), ("Nato countries", ["NATO"]), ("my neighbour in Scotland", ["Scotland"]), ("Chnia", ["(other)"]),
+    ("East African Community", ["East African Community"]), ("OPEC", ["OPEC"]), ("CEMAC", ["CEMAC"]), ("ECCAS", ["ECCAS"]), ("NaTo", ["NATO"]), ("cemac", ["CEMAC"]), ("eccas", ["ECCAS"]), ("Rcep", ["RCEP"]), ("Nato countries", ["NATO"]), ("my neighbour in Scotland", ["Scotland"]), ("Chnia", ["(other)"]),
 ])
 def test_a_rejected_name_is_logged_only_as_a_list_writes_it(name, logged):
     assert rejected_names([_rejected(name)]) == logged
