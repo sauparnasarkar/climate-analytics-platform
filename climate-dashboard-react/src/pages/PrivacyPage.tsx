@@ -24,7 +24,7 @@ export default function PrivacyPage() {
       <PageChrome title="Privacy" purpose="What this site records when you visit, who handles it, and for how long." />
       <Section title="Visits">
         <p style={prose}>
-          We log your IP address, the time and the data each page asks for (such as the countries you pick), to run and protect the site. These logs are deleted after 30 days.
+          We log your IP address, the time and the data each page asks for (such as the countries you pick), to run and protect the site. These logs are deleted after about 30 days.
           There are no accounts. Your settings, such as the theme and your default countries, stay in your browser.
         </p>
       </Section>
@@ -36,7 +36,7 @@ export default function PrivacyPage() {
         </p>
         <p style={prose}>
           We don’t keep a record of your questions. The conversation is held in memory while the service runs, so that follow-up questions work. If something fails, the error report
-          may include part of a question; it is deleted after 30 days. We also count questions about places and groups the data doesn’t cover, without recording who asked.
+          may include part of a question; it is deleted after about 30 days. We also count questions about places and groups the data doesn’t cover, without recording who asked.
         </p>
       </Section>
       <Section title="Cloudflare">
