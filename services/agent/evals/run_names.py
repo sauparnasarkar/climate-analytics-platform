@@ -1,7 +1,7 @@
 """Can the model write the names of the countries? A check for every candidate local model, before Tier 1 and Tier 2.
 
-Qwen 4 could not write "Taiwan": it wrote "Taiwain" or "Taiw an", stopped at "Taiw" and ended the answer, or gave Taiwan's figure to
-"the United States" (2026-12-22, SPEC.md §15.19). The agent now
+Qwen 4 could not write "Taiwan": it wrote "Taiwain" or "Taiw an", stopped at "Taiw" and ended the answer, gave Taiwan's figure to
+"the United States", or asked a tool for China instead (2026-12-22, SPEC.md §15.19). The agent now
 works around that one name (`agent/spelling.py`), so a battery that goes through the agent no longer shows it. This calls the model directly, with the
 answer step's own prompt and output schema and no workaround, and makes no tool call.
 

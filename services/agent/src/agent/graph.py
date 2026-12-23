@@ -69,7 +69,7 @@ from .prompts import (
     OPINION_SYSTEM_PROMPT,
     UI_SELECTION_COUNTRY_PROFILE_PROMPT,
 )
-from .spelling import for_model, for_reader
+from .spelling import for_model, for_reader, messages_for_model, reply_for_reader
 from .state import AgentState, ToolCallRecord, WidgetSpec
 from .assumptions import assumption_notes, named_regions, region_note
 from .tool_errors import is_crash, triage_failures
@@ -162,7 +162,7 @@ async def guardrail_router_node(state: AgentState, *, llm: BaseChatModel) -> dic
         [
             system_message,
             *fit_messages(
-                [*state.messages, HumanMessage(content=state.current_query)],
+                messages_for_model([*state.messages, HumanMessage(content=state.current_query)]),
                 reserved=message_tokens(system_message) + schema_tokens(_Classification),
             ),
         ]
@@ -213,7 +213,7 @@ async def opinion_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list
             [
                 system_message,
                 *fit_messages(
-                    [HumanMessage(content=state.current_query)],
+                    messages_for_model([HumanMessage(content=state.current_query)]),
                     reserved=message_tokens(system_message) + schema_tokens(_OpinionOutput),
                 ),
             ]
@@ -227,10 +227,10 @@ async def opinion_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list
         # "Do you think carbon taxes are fair?". The failure is raised inside the model call (ChatOpenAI parses the
         # schema itself), so `include_raw=True` cannot catch it; the exception carries the model's text instead. That
         # prose is already a valid opinion-style answer, so use it -- and a trailing "Suggested prompts" list, which these models write unprompted, is lifted back into the real field.
-        text, prompts = _split_suggested_prompts(_unparsed_text(exc) or OPINION_FALLBACK_TEXT)
+        text, prompts = _split_suggested_prompts(for_reader(_unparsed_text(exc)) or OPINION_FALLBACK_TEXT)
         logger.warning("opinion_node: model did not return the structured schema; using its plain-text reply (%d chars)", len(text))
         return {"response_text": text, "suggested_prompts": prompts}
-    return {"response_text": result.response_text, "suggested_prompts": result.suggested_prompts}
+    return {"response_text": for_reader(result.response_text), "suggested_prompts": [for_reader(p) for p in result.suggested_prompts]}
 
 
 _SUGGESTED_HEADING = re.compile(r"^\s*(?:#+\s*)?\**\s*suggested prompts\s*:?\s*\**\s*:?\s*$", re.IGNORECASE)
@@ -268,9 +268,9 @@ async def general_climate_node(state: AgentState, *, llm: BaseChatModel) -> dict
     system_message = SystemMessage(content=GENERAL_CLIMATE_SYSTEM_PROMPT)
     messages = [
         system_message,
-        *fit_messages(state.messages, reserved=message_tokens(system_message)),
+        *fit_messages(messages_for_model(state.messages), reserved=message_tokens(system_message)),
     ]
-    response = await llm.ainvoke(messages)
+    response = reply_for_reader(await llm.ainvoke(messages))
     content = response.content
     # Same unwrap ui_selection_node already does (see _text_from_content_blocks) -- missing here
     # meant AgentState's plain-str response_text field rejected Claude Sonnet 5's real content
@@ -334,7 +334,7 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
     reserved = message_tokens(system_message) + sum(
         estimate_tokens(compact_json(convert_to_openai_tool(t))) + 8 for t in mcp_tools
     )
-    messages = [system_message, *fit_messages(state.messages, reserved=reserved)]
+    messages = [system_message, *fit_messages(messages_for_model(state.messages), reserved=reserved)]
     ai_message: AIMessage = await bound.ainvoke(messages)
     if _cut_short(ai_message):  # the same question often finishes normally the next time
         logger.warning("agent_node: output limit reached; trying once more")
@@ -346,7 +346,7 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
     if usage := getattr(ai_message, "usage_metadata", None):
         estimate = reserved + sum(message_tokens(m) for m in messages[1:])
         logger.info("prompt_tokens node=agent actual=%s estimate=%d", usage.get("input_tokens"), estimate)
-    return {"messages": [ai_message]}
+    return {"messages": [reply_for_reader(ai_message)]}
 
 
 def route_after_agent(state: AgentState) -> Literal["tools", "call_cap_notice", "ui_selection"]:
@@ -526,7 +526,7 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
                     [
                         system_message,
                         *fit_messages(
-                            [HumanMessage(content=state.current_query)],
+                            messages_for_model([HumanMessage(content=state.current_query)]),
                             reserved=message_tokens(system_message) + schema_tokens(_CountryProfileSelection),
                         ),
                     ]
