@@ -24,7 +24,7 @@ GROUPS = {
     "Mercosur": r"(?i:mercosur|mercosul)", "Commonwealth": r"(?i:commonwealth(?! of independent))", "CIS": r"CIS|(?i:commonwealth of independent states)", "SCO": r"SCO|(?i:shanghai cooperation organi[sz]ation)",
     "Eurasian Economic Union": r"EAEU|(?i:eurasian economic union)", "CSTO": r"CSTO|(?i:collective security treaty organi[sz]ation)", "SAARC": r"(?i:saarc)", "BIMSTEC": r"(?i:bimstec)",
     "ECOWAS": r"(?i:ecowas|economic community of west african states)", "SADC": r"SADC|(?i:southern african development community)", "East African Community": r"EAC|(?i:east african community)",
-    "COMESA": r"(?i:comesa)", "ECCAS": r"ECCAS|CEMAC", "IGAD": r"IGAD", "Maghreb": r"(?i:maghreb)", "Sahel": r"(?i:sahel)", "OIC": r"OIC|(?i:organi[sz]ation of islamic cooperation)",
+    "COMESA": r"(?i:comesa)", "ECCAS": r"ECCAS|(?i:economic community of central african states)", "CEMAC": r"CEMAC", "IGAD": r"IGAD", "Maghreb": r"(?i:maghreb)", "Sahel": r"(?i:sahel)", "OIC": r"OIC|(?i:organi[sz]ation of islamic cooperation)",
     "OAS": r"OAS|(?i:organi[sz]ation of american states)", "CARICOM": r"(?i:caricom)", "CELAC": r"CELAC", "Andean Community": r"(?i:andean community)", "Pacific Alliance": r"(?i:pacific alliance)",
     "Pacific Islands Forum": r"(?i:pacific islands? forum)", "USMCA": r"(?i:usmca|nafta)", "CPTPP": r"(?i:cptpp|tpp)", "RCEP": r"RCEP", "AUKUS": r"(?i:aukus)", "Five Eyes": r"(?i:five eyes)", "Quad": r"(?i:the quad)",
     "Council of Europe": r"(?i:council of europe)", "OSCE": r"OSCE", "Schengen area": r"(?i:schengen)", "EEA or EFTA": r"EEA|(?i:efta|european economic area|european free trade association)",
