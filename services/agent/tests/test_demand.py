@@ -6,8 +6,9 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 from agent.assumptions import named_regions
-from agent.demand import GROUPS, rejected_names, unrecognised_groups
+from agent.demand import GROUPS, PLACES, rejected_names, unrecognised_groups
 from agent.graph import guardrail_router_node, ui_selection_node
+from agent.regions import countries_in
 from agent.state import AgentState, ToolCallRecord
 from agent.tracing import _INSTRUMENTED_LOGGERS
 
@@ -35,13 +36,24 @@ async def test_a_question_leaves_only_names_in_the_log(caplog):
     query = "I am Jo Smith of 5 Elm Road, what do OPEC and Kosovo emit?"
     with caplog.at_level(logging.INFO, logger="agent.demand"):
         await guardrail_router_node(AgentState(current_query=query), llm=ScriptedChatModel([{"classification": "data_query"}]))
-        calls = [_rejected("Kosovo"), _rejected("Kosovo"), _rejected("jo@example.com, 5 Elm Road\nfake line")]
+        calls = [_rejected("Kosovo"), _rejected("Kosovo"), _rejected("jo@example.com, 5 Elm Road\nfake line"), _rejected("Show emissions for Jo Smith"), _rejected("Jo Smith")]
         await ui_selection_node(AgentState(current_query=query, messages=[HumanMessage(query), AIMessage("done")], tool_calls=calls), llm=None)
     lines = [r.getMessage() for r in caplog.records if r.name == "agent.demand"]
-    assert lines[:2] == ["demand kind=group name=OPEC", "demand kind=rejected name=Kosovo"] and set(lines[2:]) <= {"demand kind=rejected name=(other)"}
+    assert lines == ["demand kind=group name=OPEC", "demand kind=rejected name=Kosovo", "demand kind=rejected name=(other)"]
     assert not any(w in " ".join(lines) for w in ("Smith", "Elm", "@")) and "agent.demand" not in _INSTRUMENTED_LOGGERS
 
 
 def test_only_not_in_the_dataset_errors_count():
     failed = ToolCallRecord(tool_name="x", args={}, result={"error": "The climate API is unavailable."}, progress_label="")
-    assert rejected_names([failed, _rejected("Atlantis"), ToolCallRecord(tool_name="x", args={}, result={"series": []}, progress_label="")]) == ["Atlantis"]
+    assert rejected_names([failed, _rejected("Atlantis"), ToolCallRecord(tool_name="x", args={}, result={"series": []}, progress_label="")]) == ["(other)"]
+
+
+@pytest.mark.parametrize("name, logged", [
+    ("Kosovo", ["Kosovo"]), ("the state of california", ["California"]), ("Africa", ["Africa"]), ("Mercosur", ["Mercosur"]), ("Jane Smith", ["(other)"]), ("my neighbour in Scotland", ["Scotland"]), ("Chnia", ["(other)"]),
+])
+def test_a_rejected_name_is_logged_only_as_a_list_writes_it(name, logged):
+    assert rejected_names([_rejected(name)]) == logged
+
+
+def test_the_listed_places_are_not_in_the_dataset():
+    assert [p for p in PLACES if countries_in(p)] == []

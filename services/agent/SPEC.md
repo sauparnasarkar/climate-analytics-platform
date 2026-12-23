@@ -1472,6 +1472,6 @@ If the model would end the turn with nothing looked up, code makes the lookup (f
 
 New member lists are added when visitors ask for them, but the log never holds question text, so demand couldn't be seen. `demand.py` logs two things, one line per name per question:
 - `demand kind=group name=OPEC`: a group with no member list in `regions.py`, matched against a fixed list of about thirty. A group that is on neither list is not seen, unless a lookup rejects it.
-- `demand kind=rejected name=Kosovo`: a name a lookup refused as not in the dataset. Anything but a short plain name is logged as "(other)".
+- `demand kind=rejected name=Kosovo`: a name a lookup refused as not in the dataset. Only a name on a list in the code is written out (`places.py`, `demand.py`, the regions); anything else is logged as "(other)", because the model can pass on any phrase and no pattern tells a place from a person's name.
 
 **No question text is stored**, and the line has no trace id. The totals: `grep -oh "demand .*" ~/Library/Logs/ghgemissions-agent.error.log | sort | uniq -c | sort -rn`. Checks run against production are counted too.

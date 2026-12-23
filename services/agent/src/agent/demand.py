@@ -1,7 +1,7 @@
 """Counts of what visitors ask for that the service doesn't have: groups it doesn't recognise, and place names a lookup rejected -- SPEC.md §15.23.
 
-No question text is kept. A group is logged by its name on the fixed list below, never in the visitor's words. A rejected name is what a tool was
-asked for; anything that isn't a short plain name is logged as "(other)". This module's logger is deliberately not in tracing.py's list, so a line
+No question text is kept: every name logged comes from a fixed list in this code, never from the visitor's words. What a lookup rejected can be any
+phrase the model passed on, and no pattern tells a place from a person's name, so a rejected name on no list is counted as "(other)". This module's logger is deliberately not in tracing.py's list, so a line
 carries no trace id.
 """
 
@@ -10,7 +10,8 @@ from __future__ import annotations
 import logging
 import re
 
-from .places import _PLAIN_NAME, _REJECTED
+from .assumptions import named_regions
+from .places import _REJECTED, listed_places
 from .state import ToolCallRecord
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,12 @@ GROUPS = {
     "Developing countries": r"(?i:(?<!least )(?<!least-)(?<!island )developing (?:countries|nations|world|economies)|global south)", "Developed countries": r"(?i:(?<!least )(?<!least-)developed (?:countries|nations|world|economies)|global north)",
     "Income groups": r"(?i:(?:high|low|middle)[- ]income (?:countries|nations|economies))",
 }
+# Places the dataset lacks, besides those in places.py. Used only to name them in the log.
+PLACES = (
+    "Alaska", "California", "Czechoslovakia", "Dubai", "Florida", "Guernsey", "Hawaii", "Isle of Man", "Jersey", "London", "New York",
+    "Northern Mariana Islands", "Ontario", "Quebec", "Soviet Union", "Texas", "USSR", "Yugoslavia",
+)
+_PLACE = {name: re.compile(rf"(?<!\w){name}(?!\w)", re.I) for name in PLACES}
 _GROUP = {name: re.compile(rf"(?<!\w)(?:{pattern})(?!\w)") for name, pattern in GROUPS.items()}
 
 
@@ -37,7 +44,11 @@ def unrecognised_groups(query: str) -> list[str]:
 def rejected_names(records: list[ToolCallRecord]) -> list[str]:
     errors = [str(r.result["error"]) for r in records if isinstance(r.result, dict) and "error" in r.result]
     names = [m[1] for e in errors if (m := _REJECTED.search(e))]
-    return list(dict.fromkeys(n if _PLAIN_NAME.fullmatch(n) else "(other)" for n in names))
+    return list(dict.fromkeys(label for n in names for label in _listed(n) or ["(other)"]))
+
+
+def _listed(name: str) -> list[str]:
+    return listed_places(name) + [p for p, pattern in _PLACE.items() if pattern.search(name)] + unrecognised_groups(name) + list(named_regions(name))
 
 
 def count(kind: str, names: list[str]) -> None:
