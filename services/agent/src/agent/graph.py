@@ -48,6 +48,7 @@ from langgraph.graph import END, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, ValidationError, field_validator
 
+from .blocs import CountryScopes, bloc_prompt, label_members, look_up, member_notes, named_blocs, needs_several_calls, same_lookup_once, whole_links, widen_calls
 from .cache import cache_key
 from .caveats import mandatory_notes
 from .follow_up_prompts import follow_up_prompts
@@ -303,7 +304,7 @@ def _whole_sentences(text: str) -> str:
     return text[: ends[-1]].strip() if ends else ""
 
 
-async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[BaseTool], latest_year: LatestYear | None = None) -> dict[str, Any]:
+async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[BaseTool], latest_year: LatestYear | None = None, scopes: CountryScopes | None = None) -> dict[str, Any]:
     bound = llm.bind_tools(mcp_tools)
     # cache_control on the system block caches AGENT_SYSTEM_PROMPT *and* the ~13 MCP tool
     # schemas bound above -- Anthropic's render order is tools -> system -> messages, so one
@@ -325,7 +326,8 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
     # over what was actually passed in. ScriptedChatModel (the fake used in tests) isn't a
     # ChatOpenAI instance, so the unit test pinning this block's presence still exercises it.
     year = await latest_year.get() if latest_year else None
-    prompt = AGENT_SYSTEM_PROMPT + (year_prompt(year) if year else "")
+    blocs = named_blocs(state.current_query)
+    prompt = AGENT_SYSTEM_PROMPT + (year_prompt(year) if year else "") + (bloc_prompt(blocs) if blocs else "")
     if isinstance(llm, ChatOpenAI):
         system_message = SystemMessage(content=prompt)
     else:
@@ -347,7 +349,10 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
     if usage := getattr(ai_message, "usage_metadata", None):
         estimate = reserved + sum(message_tokens(m) for m in messages[1:])
         logger.info("prompt_tokens node=agent actual=%s estimate=%d", usage.get("input_tokens"), estimate)
-    return {"messages": [reply_for_reader(ai_message)]}
+    ai_message = reply_for_reader(ai_message)
+    if blocs:  # SPEC.md §15.21: every member is looked up, whichever the model asked for
+        ai_message = widen_calls(ai_message, state.current_query, state.tool_calls, await scopes.get() if scopes else None, {t.name for t in mcp_tools})
+    return {"messages": [ai_message]}
 
 
 def route_after_agent(state: AgentState) -> Literal["tools", "call_cap_notice", "ui_selection"]:
@@ -394,6 +399,20 @@ def _tool_result_from_message(message: ToolMessage) -> Any:
         except json.JSONDecodeError:
             return content
     return content
+
+
+async def _several_calls(call: dict[str, Any], tools_by_name: dict[str, BaseTool]) -> ToolMessage:
+    """A lookup for more countries than its tool takes (SPEC.md §15.21), as the one reply to the model's one call."""
+
+    async def run(name: str, args: dict) -> Any:
+        if name not in tools_by_name:
+            return {"error": f"Unknown tool: {name}"}
+        return _tool_result_from_message(await tools_by_name[name].ainvoke({"name": name, "args": args, "id": call["id"], "type": "tool_call"}))
+
+    result = await look_up(call["name"], call["args"], run)
+    failed = is_error_result(result) or not isinstance(result, dict)
+    content = str(result["error"] if is_error_result(result) else result) if failed else json.dumps(result)
+    return ToolMessage(content=content, tool_call_id=call["id"], name=call["name"], status="error" if failed else "success")
 
 
 async def tools_node(
@@ -456,7 +475,10 @@ async def tools_node(
                 new_messages.append(ToolMessage(content=error_text, tool_call_id=call["id"], status="error"))
             else:
                 start = time.monotonic()
-                tool_message: ToolMessage = await tool.ainvoke(call)
+                if needs_several_calls(call["name"], call["args"]):
+                    tool_message = await _several_calls(call, tools_by_name)
+                else:
+                    tool_message = await tool.ainvoke(call)
                 elapsed = time.monotonic() - start
                 result = _tool_result_from_message(tool_message)
                 status = "error" if is_error_result(result) else "success"
@@ -510,7 +532,9 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
     missing = not_covered(state.current_query, state.tool_calls)
     asked = without_places(state.current_query)
     allowed = allowed_countries(regions, asked)
-    kept = keep_region(state.tool_calls, allowed, asked) if allowed and (regions or missing) else [] if missing else [(r, False) for r in state.tool_calls]
+    blocs = named_blocs(state.current_query)
+    calls = same_lookup_once(state.tool_calls, cache_key) if blocs else state.tool_calls
+    kept = keep_region(calls, allowed, asked) if allowed and (regions or missing) else [] if missing else [(r, False) for r in calls]
     records = [r for r, _ in kept]
     originals = {id(r): next(o for o in state.tool_calls if o.tool_name == r.tool_name and o.args == r.args) for r, was_cut in kept if was_cut}
     for record in records:
@@ -546,6 +570,8 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
             if widget is not None:
                 if id(record) in originals:
                     label_cut(widget, record, originals[id(record)], region_label(regions, asked))
+                elif blocs:
+                    label_members(widget, record, state.current_query)
                 widgets.append(widget)
 
     scope_notes = state.scope_notes
@@ -614,12 +640,13 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
     said = [m.content for m in state.messages if isinstance(m, HumanMessage) and isinstance(m.content, str)]
     region = region_note(state.current_query)
     years = last_year_note(state.current_query, await latest_year.get() if latest_year else None, state.tool_calls)
-    scope_notes = [*assumption_notes(state.tool_calls, state.current_query, said, own_answer or ""), *(n for n in (region, classification_note(regions), years) if n), *scope_notes]
+    scope_notes = [*assumption_notes(state.tool_calls, state.current_query, said, own_answer or ""), *(n for n in (region, classification_note(regions), *member_notes(state.current_query, records), years) if n), *scope_notes]
 
+    links = follow_up_links(records, state.current_query)
     result: dict[str, Any] = {
         "widgets": widgets,
         "scope_notes": scope_notes,
-        "follow_up_links": follow_up_links(records, state.current_query),
+        "follow_up_links": whole_links(links, records) if blocs else links,
         "follow_up_prompts": [p for p in follow_up_prompts(records, state.current_query) if not regions or countries_in(p) <= allowed],
         "kpis": build_kpis([r for r, was_cut in kept if not was_cut]),
     }
@@ -785,7 +812,7 @@ async def build_graph(
     graph.add_node("off_topic", off_topic_node)
     graph.add_node("opinion", _timed_node("opinion", functools.partial(opinion_node, llm=llm, mcp_tools=mcp_tools), model=model))
     graph.add_node("general_climate", _timed_node("general_climate", functools.partial(general_climate_node, llm=llm), model=model))
-    graph.add_node("agent", _timed_node("agent", functools.partial(agent_node, llm=llm, mcp_tools=mcp_tools, latest_year=latest_year), model=model))
+    graph.add_node("agent", _timed_node("agent", functools.partial(agent_node, llm=llm, mcp_tools=mcp_tools, latest_year=latest_year, scopes=CountryScopes(mcp_tools)), model=model))
     graph.add_node("tools", _timed_node("tools", functools.partial(tools_node, mcp_tools=mcp_tools)))
     graph.add_node("call_cap_notice", call_cap_notice_node)
     graph.add_node("ui_selection", _timed_node("ui_selection", functools.partial(ui_selection_node, llm=llm, latest_year=latest_year), model=model))

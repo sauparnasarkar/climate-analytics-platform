@@ -1444,3 +1444,26 @@ From the live tests: asked about Tibet, the model called it "an autonomous regio
 - No "closest name" is offered: for "Somaliland" that would be Somalia.
 
 **Status.** The rule (`NO_STATUS_RULE`) ends the four prompts that write text: agent, compose, general climate and opinion. Code backs it up: a sentence that names a listed place or a disputed one in the dataset (Taiwan, Hong Kong, Macao, Palestine and others) and uses the vocabulary of status ("province", "independent", "part of China") is taken out, and if nothing is left the answer is one fixed sentence. **A sentence with a figure is never taken out**: only its comma-separated parts about status go ("Hong Kong, a special administrative region, emitted 30.4 Mt" becomes "Hong Kong emitted 30.4 Mt"), and when such a part holds the figure itself the sentence stays as written. A bare year is not a figure. The check works from a list of phrases, so it can miss an unusual wording. The dataset's own word for its entries is "country", and "220 countries" in an answer is not a statement about any one of them.
+
+### 15.21 A bloc is looked up in full (2026-12-22)
+
+From the production checks of §15.18: "Which BRICS country cut emissions most since 1990?" was answered from the five founding members, chosen by the model, beside a note dating a list of ten. When a question names a bloc in `BLOCS` (the EU, the G7, the G20, BRICS, the OECD, ASEAN), code now supplies the members (`blocs.py`).
+
+**Every call is widened before it runs**, whatever the model sent: all the members on the dated list, plus any country the visitor named. A country the model added by itself is dropped. The stored call is the widened one, so the cache, the title and the thread's history agree with what was looked up.
+
+| Lookup | What runs |
+|---|---|
+| Yearly emissions, gas mix by decade | all members, `scope="sovereign"` |
+| Emissions change | the tool settles the years; the rows come from the members' yearly series, because it lists at most 25 a side. Counts are the bloc's own, and the 5 Mt minimum of the percentage ranking doesn't apply |
+| Top emitters | the full ranking for the year, cut to the members; no World total or share |
+| Cumulative share | ten countries a call, merged. The "rest of world" of each part is dropped, so more than ten countries are drawn as lines, not a stacked area |
+| Forecast and scenario comparison | the members in the expanded set, read from the data: one name outside it fails the whole call |
+| One country's profile, forecast or scenario; the forecast and cumulative-impact rankings | the matching comparison, once. A country the visitor named keeps its own call |
+
+If the model would end the turn with nothing looked up, code makes the lookup (forecasts or scenarios when the question asks for them, otherwise yearly emissions), once. A step that only repeats lookups already made this turn ends the lookups: a narrower request is widened back to the same one. The agent prompt also carries the dated list.
+
+**Members without a figure are named**, in fixed text worked out from the result: "No forecast for 2 of the 10 member countries of BRICS: Ethiopia and United Arab Emirates." Members whose figures start late are named as left out of the counts and rankings (East Timor, 1994), and so are the G20's two members that are not countries, the EU and the African Union.
+
+**Key figures cover every member.** A historical summary holds at most 12 series, ranked by percentage only, so each bloc also gets `blocs`: how many members have figures, how many rose and fell, the largest rises and falls in Mt and in percent, and the largest emitters in the latest year and in any year the question names. These are numbered text: from plain rows of both rankings, one answer called Germany's fall the G20's second largest by percentage when it was fourth. Titles say how many members are shown. A dashboard link that could carry only some of the members carries none.
+
+"Non-EU" and "outside the G7" no longer count as naming the bloc. Continents and other regions keep §15.18's rules. A bloc that isn't in `BLOCS` (OPEC, NATO) isn't recognised; adding one needs a checked, dated list.

@@ -152,6 +152,7 @@ If the user asked for a CUMULATIVE total of a single gas other than CO2 (methane
 Never say how many countries the data covers, has or includes unless a summary gives that count (`n_ranked`, `countries_with_data`): the countries \
 in a widget are only the ones looked up for this question. When the question is about a region or group (Africa, the EU) and the widgets show \
 individual countries, say that the figures are for the countries looked up, not for the whole region; scope_notes already says there is no regional total. \
-Then name only countries in that region. \
+Then name only countries in that region. A summary's `blocs` is the exception: that lookup covered every member of the group with data, so say \
+how many member countries that is, take counts and rankings from it when it has them (by percent and by Mt are different rankings: never mix them), and name the members in its `no_figure`, if any; if there are more than five, say how many. \
 `not_covered`, when present, lists places in the question that are not in the dataset. The reader is told so separately: don't mention them or anything about them, and answer only for the others. \
 Call a change the largest by percentage only from a summary whose `ranking` is by percentage, and the largest in Mt only from one ranked by Mt.""" + NO_STATUS_RULE

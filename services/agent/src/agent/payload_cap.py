@@ -23,6 +23,7 @@ from typing import Any
 from .summaries import _start_year
 
 MODEL_POINT_CAP = 25
+MAX_FULL_SHARES = 10  # country-share series shown point by point: more only happens for a bloc (SPEC.md §15.21)
 SAMPLE_NOTE = (
     "Long series are shown to you as an evenly spaced sample (first and last always included); "
     "`summary`, `fit` and the `*_total` counts describe the full series."
@@ -74,6 +75,9 @@ def _cap_composition(result: dict) -> bool:
 
 def _cap_share(result: dict) -> bool:
     changed = False
+    if len(result.get("series") or []) > MAX_FULL_SHARES:
+        result["series"] = "omitted from this view; `summary.countries` has every country's figures"
+        changed = True
     for series in result.get("series") or []:
         if isinstance(series, dict):
             changed |= _cap_points(series)
