@@ -21,8 +21,8 @@ verdict), that no tools ran on non-data queries, and that the answer is non-empt
 records `ungrounded`: numbers in the answer that match no tool-result value. That catches fabricated figures,
 NOT a real figure misread (e.g. a 2024 annual value reported as a since-2000 total) -- read the answers.
 Per-case results (answer text, tools, timings) are written to the JSON file after every case.
-A second argument such as `1-13` runs only those cases. On a local model, run three parts (1-13, 14-25, 26-37) and unload the model after
-each: README.md says why.
+A second argument such as `1-13` runs only those cases. README.md covers a run on a local model, and its
+memory limit.
 
 Exit status is 1 if any case fails (including coarse expected-tool misses -- read those), else 0.
 """
