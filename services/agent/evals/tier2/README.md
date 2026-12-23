@@ -1,6 +1,6 @@
 # Tier 2 battery -- a ranking tier
 
-Tier 1 (`evals/run_battery.py`, 37 cases) is the regression tier and saturates: Qwen 4 and Muse Glimmer 1.5 both score 37/37. Tier 2 is
+Tier 1 (`evals/run_battery.py`, 38 cases) is the regression tier and saturates: Qwen 4 and Muse Glimmer 1.5 both scored 37/37 before the 38th was added. Tier 2 is
 harder (multi-step chains, ambiguous references, questions the data cannot answer, unit traps, guardrail boundaries) and is scored on
 four dimensions, so models can be ranked. Tier 1 is not modified.
 

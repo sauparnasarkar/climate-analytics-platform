@@ -8,6 +8,7 @@ Cases, expected classifications and expected-tool sets come from `evals/run_batt
 cannot drift apart. Classification and tools are INFERRED from the SSE `result` event, which carries neither:
 widget source_tool_call == "general_climate" -> general_climate; any other widget -> data_query (tools = the prefixes);
 no widgets and text == OFF_TOPIC_RESPONSE -> off_topic; no widgets otherwise -> opinion.
+The event carries no tool failures either, so a tool crash behind a correct answer shows only in `run_battery.py`.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ import run_battery as rb  # noqa: E402
 from agent.prompts import OFF_TOPIC_RESPONSE  # noqa: E402
 
 CASES = {c.id: c for c in rb.CASES}
+UNRECOGNIZED = "This result type isn't recognized yet."  # climate-dashboard-react/src/agent/WidgetRenderer.tsx, GenericFallbackWidget; ui_battery.mjs looks for it too, in the whole page
 
 
 def infer(widgets, text):
@@ -77,7 +79,9 @@ def score(rec):
                    suggested_prompts=res.get("suggested_prompts", []), ungrounded=ung, progress=sse.get("progress", []), ui_text=rec.get("ui_text", ""))
         if cls != case.cls:
             problems.append(f"inferred {cls}, expected {case.cls}")
-        if case.cls == "data_query":
+        if case.not_covered:
+            problems += rb.not_covered_problems(case, text, [(w.get("source_tool_call", ""), str((w.get("props") or {}).get("text", ""))) for w in widgets])
+        elif case.cls == "data_query":
             if case.any_tool and not (case.any_tool & set(tools)):
                 problems.append(f"expected one of {sorted(case.any_tool)}, widgets from {tools or 'none'}")
             if ung:
@@ -86,6 +90,8 @@ def score(rec):
             problems.append(f"widgets from tools on a {case.cls} query: {tools}")
         if not text.strip():
             problems.append("empty answer")
+        if rec.get("unrecognized") or UNRECOGNIZED in rec.get("ui_text", ""):
+            problems.append("the page shows a result it cannot draw")
         if text.strip() and not answer_in_page(text, rec.get("ui_text", "")):
             problems.append("answer text not found in the rendered page")
     out["problems"], out["ok"] = problems, not problems
@@ -117,7 +123,7 @@ def main():
         scored[label] = res
         (root / sub / "results.json").write_text(json.dumps({"summary": summarize(res), "results": res}, indent=1))
     lines = ["# UI battery review", "",
-             f"36 cases driven through the real Ask page, one fresh browser context per case. Raw SSE + rendered text + screenshot per case in each model's folder (`screens/<id>.png`).", "",
+             f"{len(CASES)} cases driven through the real Ask page, one fresh browser context per case. Raw SSE + rendered text + screenshot per case in each model's folder (`screens/<id>.png`).", "",
              "| Model | Passed | Total (s) | Slowest (s) | Data-query avg (s) | Starter avg (s) | Cases with ungrounded numbers |", "|---|---|---|---|---|---|---|"]
     for label, res in scored.items():
         s = summarize(res)

@@ -39,3 +39,17 @@ def test_text_that_is_not_on_the_page_is_still_a_mismatch():
 def test_an_empty_answer_has_nothing_to_match():
     assert analyze.answer_in_page("", "anything")
     assert analyze.answer_in_page("##  ", "anything")  # only markup left once stripped
+
+
+def _ui_record(text: str, *more_widgets) -> dict:
+    widgets = [{"title": "Answer", "source_tool_call": "not_covered", "props": {"text": text}}, *more_widgets]
+    return {"id": "nd1", "seconds": 5.0, "sse": {"result": {"widgets": widgets, "response_text": text}}, "ui_text": text}
+
+
+def test_the_case_about_a_place_not_in_the_data_is_scored_on_the_fixed_text():
+    fixed = analyze.rb.not_covered_text(["Kosovo"])
+    assert analyze.score(_ui_record(fixed))["problems"] == []
+    assert analyze.score({**_ui_record(fixed), "ui_text": f"{fixed}\n\nAnswer\n\nThis result type isn't recognized yet."})["problems"] == ["the page shows a result it cannot draw"]
+    assert analyze.score({**_ui_record(fixed), "unrecognized": True})["problems"] == ["the page shows a result it cannot draw"]
+    assert not analyze.score(_ui_record("Kosovo emitted 8.7 Mt in 2023."))["ok"]
+    assert not analyze.score(_ui_record(fixed, {"title": "Serbia", "source_tool_call": "get_country_profile:1", "props": {}}))["ok"]
