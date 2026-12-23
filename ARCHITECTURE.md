@@ -311,6 +311,10 @@ it has no way to show a change that adds an endpoint. A second API job, `com.ghg
 `GHG_DATA_DIR` pointing at production's `data`, read-only), plus `API_PROXY_TARGET=http://127.0.0.1:8084` in the preview job's environment, lets the preview run
 ahead of production without touching it. Both plists are local to the host (`deploy/launchd/README.md`); `deploy-preview.sh` restarts the API job with the front end.
 
+**Log retention.** The API's and the agent's access logs (`~/Library/Logs/ghgemissions-{uvicorn,agent}*.log`) hold visitors' IP addresses, and nothing
+outside the services rotates them. Each service removes lines more than 30 days old from its own two files, at startup and once a day
+(`api/log_retention.py`, `services/agent/src/agent/log_retention.py`; `API_LOG_RETENTION_DAYS` and `AGENT_LOG_RETENTION_DAYS` change the number).
+
 **Deploy sequencing**: `syena-design-system` must be pulled (`git merge --ff-only`) *before*
 `climate-dashboard-react` is rebuilt, since the frontend build reads the design system's
 source directly (§5) — pulling frontend changes without first updating a design system
