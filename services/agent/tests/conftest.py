@@ -29,25 +29,28 @@ def _free_port() -> int:
 
 
 @pytest.fixture
-def running_mcp_server():
+def running_mcp_server(tmp_path):
     if not MCP_SERVER_VENV_PYTHON.exists():
         pytest.skip("services/mcp-server/.venv not present -- run its own setup first")
 
     port = _free_port()
-    proc = subprocess.Popen(
-        [str(MCP_SERVER_VENV_PYTHON), "-m", "mcp_server"],
-        cwd=str(REPO_ROOT / "services" / "mcp-server"),
-        env={
-            "MCP_TRANSPORT": "streamable-http",
-            "MCP_SERVER_PORT": str(port),
-            "API_BASE_URL": "http://127.0.0.1:1/api",
-            "PYTHONPATH": str(MCP_SERVER_SRC),
-            "PATH": "/usr/bin:/bin",
-        },
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
+    # The server's output goes to a file, not a pipe: nothing reads it while a test runs, and one failed tool call
+    # logs about 43 KB, so a second failure fills a pipe (64 KB) and the server blocks on its next write forever.
+    log = tmp_path / "mcp-server.log"
+    with log.open("wb") as log_file:
+        proc = subprocess.Popen(
+            [str(MCP_SERVER_VENV_PYTHON), "-m", "mcp_server"],
+            cwd=str(REPO_ROOT / "services" / "mcp-server"),
+            env={
+                "MCP_TRANSPORT": "streamable-http",
+                "MCP_SERVER_PORT": str(port),
+                "API_BASE_URL": "http://127.0.0.1:1/api",
+                "PYTHONPATH": str(MCP_SERVER_SRC),
+                "PATH": "/usr/bin:/bin",
+            },
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+        )
     try:
         url = f"http://127.0.0.1:{port}/mcp"
         deadline = time.monotonic() + 10
@@ -62,9 +65,7 @@ def running_mcp_server():
                 last_error = exc
                 time.sleep(0.2)
         else:
-            proc.terminate()
-            out, _ = proc.communicate(timeout=5)
-            raise RuntimeError(f"mcp-server never came up on {url}: {last_error}\n{out}")
+            raise RuntimeError(f"mcp-server never came up on {url}: {last_error}\n{log.read_text(errors='replace')}")
         yield url
     finally:
         proc.terminate()
