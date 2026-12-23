@@ -60,7 +60,7 @@ Dockerfile: build the app in one stage, then copy only the built static output i
 minimal nginx image:
 
 ```dockerfile
-FROM node:20 AS build
+FROM node:24 AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -76,6 +76,10 @@ EXPOSE 80
 This **multi-stage build** keeps the final image small — it contains only nginx and the
 built static files, not the entire Node.js toolchain and `node_modules` needed to produce
 them.
+
+Declare the Node versions you support in `package.json` (`engines`) and set `engine-strict=true` in
+`.npmrc`, so an install on an unsupported version fails at once instead of producing a build nobody
+tested. Move the build image, the developers' machines and the host together.
 
 ## 5. Environment configuration at build time vs. deploy time
 
@@ -177,6 +181,22 @@ files are live the moment they are written, before any restart or confirmation. 
   silently keeps the old environment.
 - Confirm with evidence, not feel: the content-hashed bundle filename the live page requests is
   the reliable proof that the fresh build, rather than a cached or stale one, is serving.
+
+### 8.1 Separate the build from the release
+
+The way out of that trap is to stop building in the directory being served. This project's production
+front end now works like this:
+
+1. Build into a **new folder named after the commit**, beside the live one.
+2. Check it there: every file matches a manifest, and the entry bundle has the same content hash as
+   the preview build that was tested.
+3. **Switch** by repointing a symbolic link from the old folder to the new one, then confirm the
+   bundle name the live page loads.
+4. Keep the previous folder. **Rolling back is the same switch in reverse**, and takes seconds
+   because nothing is rebuilt.
+
+Visitors with the old page open may still ask for its bundles, so carry the previous release's
+hashed files into the new folder. Record the rollback command with each release.
 
 ## 9. Core tools summary
 

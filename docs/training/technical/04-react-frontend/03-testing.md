@@ -204,6 +204,14 @@ of components, which makes most of it cheap to test:
   agent links to): export them from one module, and let the other side's test read them.
   Stub only the heavy renderer (`SyChart`); a page smoke test per page (loading → data → error)
   is the cheapest regression net.
+- **Contracts the other way round.** If the UI chooses a component by a type name another service
+  sends, a new type there breaks the UI here, and neither suite notices. In this project the agent
+  gained a "not in the dataset" answer that the dashboard showed as "This result type isn't
+  recognized yet". The test that now guards it reads the agent's source for every type it sends and
+  fails if one has no renderer. Prove a test like that works by adding an unknown type and watching
+  it fail.
+- **Deep links:** hold one request back and assert that the page does not scroll yet, then that it
+  scrolls exactly once. Check that a failed request still lets it scroll.
 
 ## 7. Core libraries summary
 

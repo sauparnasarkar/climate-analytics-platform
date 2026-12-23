@@ -3,8 +3,9 @@
 > Part of the [Conversational Agent curriculum](../README.md#conversational-agents). This document covers an
 > injectable LLM seam for hermetic tests, stub-based graph-routing tests, testing reducers
 > against a real graph invocation, real-subprocess integration testing of the tool connection,
-> exactly one gated live-LLM smoke test, table-driven tests for the deterministic parts, and
-> answer linting plus a manually-run golden-prompt evaluation.
+> exactly one gated live-LLM smoke test, table-driven tests for the deterministic parts,
+> answer linting plus a manually-run golden-prompt evaluation, and comparing models with a
+> regression tier and a ranking tier.
 
 ## 1. The core problem: LLM calls are slow, costly, and non-deterministic
 
@@ -91,6 +92,12 @@ instance of the MCP server as a subprocess and exercises the actual client conne
 it — slower than a pure mock, but specifically able to catch this class of adapter-shape bug
 that a hand-built fake, by construction, cannot.
 
+One trap when launching it: if the test opens a pipe for the server's output and never reads it,
+the pipe fills once the server has logged enough, the server blocks on its next write, and the
+suite hangs with no error. Whether that happens depends on how much is logged, so it can appear
+long after the test was written. Send the output to a file in the test's temporary directory, which
+also leaves a log to read when a test fails.
+
 ## 6. Exactly one gated, real-LLM smoke test
 
 Everything else in the suite runs on stubs. Keep exactly one test that makes a genuine call to
@@ -174,6 +181,35 @@ by nature, so it belongs on the release checklist, not in CI. Run it on the mode
 (and say in the docs which models it has and has not been validated on — a smaller local
 model that passes the tool-calling battery has not thereby passed the guardrail one).
 
+### 9.1 Choosing between models: a regression tier and a ranking tier
+
+A fixed set of questions answers "did we break anything?" well and "which model is better?" badly:
+once two good models both pass every case, it can no longer tell them apart. Keep two sets.
+
+| Tier | Purpose | Contents |
+|---|---|---|
+| **1. Regression** | Every supported model should pass all of it, before any release that touches the agent | Ordinary questions, one or more per tool, plus every failure seen live (a place the data does not have, for example) |
+| **2. Ranking** | Separate models that all pass tier 1 | Harder cases: several steps, ambiguous references, questions the data can't answer, unit traps, an instruction injected into a tool result |
+
+What makes the comparison worth trusting:
+
+- **Freeze the expected figures from the tools**, by script, with the data's own timestamp. Never
+  type them from memory. Warn when the live data is newer than the frozen copy.
+- **Score separate dimensions separately**: the right tool, the right arguments, every number
+  traceable to a result, and the final answer. A single pass mark hides which one failed.
+- **Prefer rules to a model as judge.** Rules give the same verdict twice and can be unit-tested.
+  Their cost is that they miss correct answers phrased unexpectedly, so read every failed answer
+  before believing it.
+- **Version the scorer.** Any change is a new version, applied to *every* saved result for every
+  model. Freeze it before running a new model, and don't loosen it after reading that model's
+  answers.
+- **Repeat each case**, and report cases that pass only sometimes. For a model you host, record
+  its settings and memory use as well.
+- **Say whose fault a failure is**: the model, the agent around it, or the case. In this project
+  several early "model" failures were figures the agent never passed to the answer step.
+- **Test a known weakness directly.** If the agent works around a model's flaw, such as a name it
+  cannot spell, the agent's own tests will hide it. Ask the bare model too.
+
 ## 10. A change in the tool server is a change in the agent's test surface
 
 The agent's suite launches a real tool-server subprocess ([§5](#5-integration-testing-the-tool-calling-connection-against-a-real-server-not-a-mock)),
@@ -196,6 +232,7 @@ time it is right).
 | Lookups, caps, summary/KPI builders | Table-driven unit tests, no LLM | Deterministic code; exact outputs can be asserted |
 | Cross-repo contracts (routes, anchors, URL params) | A test that reads the other side's source | Fails the day either side renames something |
 | Answer wording and disclosure rules | An answer linter + a manually-run golden-prompt script | Only visible in real model output; too costly and non-deterministic for CI |
+| The choice of model | A regression tier, then a ranking tier with frozen figures and a versioned scorer | A set that every good model passes cannot rank them (§9.1) |
 
 ## See also
 

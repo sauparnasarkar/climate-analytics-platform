@@ -187,6 +187,31 @@ def test_endpoint_returns_503_when_data_missing(data_dir):
     assert "not found" in response.json()["detail"]
 ```
 
+### 5.1 Test what an error must not say
+
+An error message can be helpful and still reveal too much. Make every place that can fail raise an
+exception whose text holds a fake secret, such as a made-up folder path, and assert that the path
+appears in no response and in no file the API serves:
+
+```python
+SECRET = "/Users/someone/private-folder/secret.csv"
+
+def test_read_error_does_not_leak(client, monkeypatch):
+    monkeypatch.setattr(loaders, "read_table", Mock(side_effect=OSError(SECRET)))
+    response = client.get("/items")
+    assert response.status_code == 503
+    assert "private-folder" not in response.text
+```
+
+Assert that the detail does reach the log, too. Otherwise the easy way to pass is to discard it.
+
+### 5.2 Prove that a new option changes nothing by default
+
+When an existing endpoint gains an optional parameter, save its response *before* the change and
+compare the default response with that file afterwards, field by field. Fields may be added; none may
+move. For results that matter, also recompute the expected figures straight from the source file,
+without using the endpoint's code, so the test doesn't repeat the endpoint's mistake.
+
 ## 6. Prove your tests actually catch the bug they claim to
 
 A test that passes today isn't automatically protecting against the regression it's meant to

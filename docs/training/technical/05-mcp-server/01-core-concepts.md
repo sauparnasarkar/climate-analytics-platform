@@ -87,9 +87,9 @@ functions, and the SDK handles JSON-RPC framing, schema generation from type hin
 initialize handshake:
 
 ```python
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
-mcp = FastMCP("example-server")
+mcp = MCPServer("example-server")
 
 @mcp.tool()
 def get_widget(widget_id: str) -> dict:
@@ -99,6 +99,9 @@ def get_widget(widget_id: str) -> dict:
 if __name__ == "__main__":
     mcp.run(transport="stdio")
 ```
+
+(This is version 2 of the official Python SDK. In version 1 the same class was called `FastMCP`, in
+`mcp.server.fastmcp`, and many older examples still use that name.)
 
 The function's type hints become the tool's input JSON schema automatically (the same
 type-hints-drive-validation idea FastAPI uses for
@@ -153,7 +156,7 @@ calls itself — but a purpose-built MCP server buys several things that approac
 
 | Library/tool | Used for |
 |---|---|
-| An MCP SDK (e.g. the official Python `mcp` package, or a higher-level wrapper like `FastMCP`) | Protocol framing, schema generation from type hints, transport handling |
+| An MCP SDK (e.g. the official Python `mcp` package, whose `MCPServer` class is used above) | Protocol framing, schema generation from type hints, transport handling |
 | A fuzzy-matching library (e.g. `rapidfuzz`) | Argument-resolution guards for free-text identifiers — see [Tool Design, §3](02-tool-design.md#3-argument-resolution-guards) |
 | An HTTP client (e.g. `httpx`) | When the server wraps a REST API rather than a database or filesystem directly |
 

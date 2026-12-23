@@ -184,6 +184,14 @@ what the per-endpoint `503` handling from
 two would cause the platform to kill and restart otherwise-healthy instances just because an
 optional upstream data file hasn't been generated yet.
 
+### 7.1 Logs hold personal data
+
+An access log line has the visitor's IP address, and a service manager that redirects output to a
+file usually never rotates it, so the file grows for ever. Choose how long lines are kept, publish
+it, and enforce it: a log rotation tool, or the service itself trimming old lines at startup and once
+a day. Remember that a running process keeps writing to the file it opened, even after another has
+taken its name. Point the process at the new file, and test that no line is lost while it happens.
+
 ## 8. Core tools summary
 
 | Tool | Used for |

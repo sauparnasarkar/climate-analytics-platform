@@ -2,8 +2,9 @@
 
 > Part of the [Conversational Agent curriculum](../README.md#conversational-agents). This document covers trust
 > boundaries between an agent and its tool source, session-id validation as a public input
-> boundary, secrets, streaming responses, rate limiting, runtime model switching behind an
-> edge-gated admin endpoint, and observability.
+> boundary, secrets, streaming responses, rate limiting at the edge and in the app, runtime
+> model switching behind a gated admin endpoint, observability, and what to record about
+> visitors.
 
 ## 1. Trust boundaries between the agent and its tool source
 
@@ -29,6 +30,10 @@ public. Validate and bound it explicitly:
 - Check the identifier's format rather than accepting an arbitrary string.
 - Cap how many distinct threads a long-lived, never-evicting in-memory checkpointer will hold
   — an unbounded store fed by a public endpoint is an unbounded memory-growth vector.
+- Bound each conversation as well as their number: prune old checkpoints and cap the turns
+  ([Core Concepts, §6.1](01-core-concepts.md#61-bound-what-one-conversation-can-keep)).
+- Refuse an oversized request body before reading it (this project's limit is 64 KB, answered
+  with `413`).
 
 This is exactly the kind of guard that needs a **direct unit test on the validating function
 itself** ([Testing, §7](03-testing.md#7-testing-guardrail-and-limit-behavior-directly-not-just-end-to-end))
@@ -72,14 +77,27 @@ progress instead of a single all-or-nothing wait state.
 
 ## 6. Rate limiting: app layer vs. edge layer
 
-Decide **once, deliberately**, whether rate limiting belongs in the agent's own application
-code or in whatever already sits in front of it (a reverse proxy, a CDN/edge layer, an API
-gateway). Duplicating it in both places is wasted effort; skipping it entirely on a
-public LLM-backed endpoint is a genuine cost-control gap, since every request can trigger one
-or more paid model calls. If an edge layer already rate-limits the path this service is
-deployed under, inheriting that coverage is usually sufficient — add application-layer
-limiting only when that existing coverage demonstrably doesn't extend to this specific
-endpoint.
+An edge layer (a reverse proxy, a CDN, an API gateway) and the application can both limit
+requests, and on a public LLM-backed endpoint they do **different jobs**:
+
+| Layer | Stops | Cannot see |
+|---|---|---|
+| **Edge** | Floods: too many requests from one address in a few seconds, refused before they reach the host | What a request costs. A rate that is harmless for a static file still allows thousands of model calls an hour |
+| **Application** | One visitor using up the service: queries running at once (in total and per client), queries per client per hour and per day, a total for the day | Traffic the edge has already dropped |
+
+An ordinary read-only API can often rely on the edge alone. An endpoint where each request can
+start several slow or paid model calls needs both. Details that matter in the application
+layer:
+
+- **Limit concurrency per client, not only in total.** With a shared cap alone, one client can
+  hold every slot.
+- **Count an IPv6 client by its network prefix** (a /64), not by the single address: one
+  subscriber usually has a whole prefix to choose from.
+- **Check the request's shape before admission**, so a malformed request doesn't use up an
+  allowance, and release the slot on every exit path, including a visitor who leaves.
+- **Say what happened.** Answer `429` with a sentence a person can act on ("please wait for
+  your other questions to finish"), and have the UI show it.
+- **Make every limit a setting**, with 0 meaning off, so it can be tuned without a release.
 
 ## 7. Independent versioning and deployability
 
@@ -128,11 +146,16 @@ these constraints:
   login policy answers an unauthenticated request with a redirect to the identity provider,
   which only a real top-level page navigation can follow — a bare `fetch()` cannot. The page
   navigation performs the login and sets the cookie; later same-origin `fetch()` calls carry it.
-  No application-layer auth code is needed, and the convention "each service owns its own admin
+  The convention "each service owns its own admin
   routes — no shared admin service" means a future capability elsewhere adds one more path rule
   to the same edge application, not a new auth system. (A browser page's own `fetch()` to a
   gated endpoint may also need the identity provider's domain in the page's content-security
   `connect-src`, or the redirect fails silently.)
+- **Check the edge's token in the application too, and fail closed.** The edge rule is one
+  setting in a dashboard; if it is dropped or reordered, the endpoint is open and nothing says
+  so. An access proxy signs a token onto each request it lets through, so the service can verify
+  the signature and the audience itself. If the verification settings are missing, refuse every
+  admin request instead of skipping the check.
 
 ## 9. Observability: trace each query, time each step
 
@@ -144,19 +167,40 @@ models, whose latency has a long tail — and treat a timeout as a handled outco
 error to the user), not a hung request. Log tool-call failures and flag a turn whose every tool
 call failed, so a silently empty answer is distinguishable from a legitimately empty one.
 
+### 9.1 Record what you need, not what visitors wrote
+
+Logs that help an operator can also hold personal data: an access log has an IP address on every
+line, and an error message can quote what somebody typed. Decide what is recorded before
+recording it:
+
+- **Keep visitors' words out of the log.** The leak is usually indirect. A failed tool call logs
+  the server's message, and that message quotes the argument, which came from the question. Log
+  the kind of error, and write out a name only when it is on a list in the code.
+- **Delete by age, in the service that writes the log**, at startup and once a day. Test the trim
+  against a live writer, so no line is lost while the file is replaced.
+- **Record usage as values from fixed lists.** To learn what people ask and which kinds of
+  question fail, record the *shape* of a question (its class, the tools called, how many
+  entities, the outcome, a time bucket), never its text. Build the record from lists of allowed
+  values, with anything else written "(other)". Taking the private parts out of free text always
+  misses something.
+- **Publish the notice first.** The privacy page that describes a recording goes live before the
+  recording starts, and any later change to logging, retention or model provider changes the page
+  too.
+
 ## 10. Deployment checklist
 
 | Concern | Decide |
 |---|---|
 | Agent → tool-server auth | Independently of the tool server's own upstream auth; co-location can justify skipping it, a remote server can't |
-| Thread/session ids | Validate format, cap store growth, unit-test the guard directly |
+| Thread/session ids | Validate format, cap store growth and turns per conversation, unit-test the guard directly |
 | Secrets | Env var as a pragmatic default; know the keychain-backed alternative and when it's warranted |
 | Errors to a public caller | Log real detail server-side; return a fixed generic message |
 | Long-running turns | Stream progress + result over one channel (e.g. SSE), not one blocking call |
-| Rate limiting | Pick one layer (app or edge) deliberately; confirm coverage actually reaches this endpoint |
+| Rate limiting | Edge for floods, application for concurrency and per-client allowances (§6); confirm the edge rule's path pattern actually matches this endpoint |
 | Deployability | Own manifest, independently versioned from both its tool source and its UI |
-| Runtime model switch | Allow-list of validated models; persisted outside the repo; build → persist → swap; same checkpointer; edge login policy on both page and API |
+| Runtime model switch | Allow-list of validated models; persisted outside the repo; build → persist → swap; same checkpointer; edge login policy on both page and API, and the edge's token verified in the app |
 | Observability | Trace id per query; per-node/tool timings; per-call model timeout |
+| Logs and usage records | No visitor text; a retention limit; list-valued usage records; privacy notice live first (§9.1) |
 | Pre-deploy gate | Run the golden-prompt evaluation on the model you ship after any prompt or guardrail change |
 
 ## See also

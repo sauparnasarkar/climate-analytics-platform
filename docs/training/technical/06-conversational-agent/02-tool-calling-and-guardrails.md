@@ -4,7 +4,7 @@
 > MCP server as a tool source, classifying requests before acting on them, bounding the
 > tool-calling loop, two different kinds of caching, streaming progress, mapping results
 > to real UI components instead of freeform generated markup, and the "structural" guardrails
-> that keep required disclosures, numbers and links out of the model's hands.
+> that keep required disclosures, assumptions, numbers and links out of the model's hands.
 
 ## 1. Using an MCP server as an agent's tool source
 
@@ -70,6 +70,19 @@ error state that aborts the turn.
 exempting cached calls would open a loophole where a stuck model spams "free" repeated calls
 without ever tripping the guard. The cache exists to save network round-trips and API cost —
 it doesn't grant extra loop iterations.
+
+### 3.1 Bound the output of each call, too
+
+A cap on the number of calls does not stop one call that never ends. A local model can start
+repeating itself and write until the timeout, holding the machine all the while. Set a maximum
+output size, thinking included, a little above the longest reply you have measured, and decide
+what a reply cut off there becomes:
+
+- in the tool-calling step: try once more, then answer from what has already been looked up, with
+  a note;
+- in the answer-writing step: show the figures with a fixed sentence, never half a paragraph;
+- in the classifier: fail the turn. Guessing a class could let through a question that should
+  have been declined.
 
 ## 4. Two different kinds of caching, easy to conflate
 
@@ -201,6 +214,35 @@ knowledge and answered from the model's memory, with no data and no required not
 examples of exactly these borderline questions to the classifier's prompt, on the data side —
 and distinguish them from conceptual ones ("what is X?"), which really are general knowledge.
 
+### 7.1 Say what was assumed and what is missing, in fixed text
+
+The same reasoning covers a quieter kind of statement: how the question was *read*. A model
+settles an ambiguity silently and answers fluently, and the reader never learns there was a
+choice. Each of these is code in this project, not a prompt instruction:
+
+| The question | What goes wrong | What the code does |
+|---|---|---|
+| **A name that could mean several entities** ("Korea") | The model picks one before calling any tool, so a guard in the tool never sees the original | Compare the user's words with the entities looked up. If only some of the possible ones were used, put a fixed sentence first: "This answer assumes South Korea" |
+| **A relative date** ("last year") | The model uses its own idea of the current year | Read the latest year from the data, put it in the prompt, and tell the reader which year was used |
+| **An entity the data does not have** | The model explains the gap from memory, or offers a neighbour's figures instead | A fixed answer: it is not in this dataset, so there is no figure for it here |
+| **A region** ("Africa") | No tool knows regions, so a world ranking is presented as an answer about one | Hold the member lists in code, cut results to the members, and drop any total that was worked out with outsiders |
+| **A named group** (a trade or political bloc) | The model looks up the members it remembers and calls that the group | Widen the call to the full member list, date the list, and name any member without a figure |
+
+Three rules sit behind the table:
+
+- **Never leave a sensitive description to the model.** Whether a place is a country, for example,
+  is not a question a dataset answers. The fixed text says only what the data holds, and applies
+  the same wording to every place.
+- **State whose list was used.** Regions and groups have more than one definition. Use a published
+  one where it exists, keep the date of the last check beside any list kept by hand, and show the
+  reader both.
+- **Check the finished text as well as the inputs.** The prompt carries the same rules, but a check
+  on the output is what makes them hold.
+
+A fixed answer still has to reach the screen: if it is sent as a widget with a type of its own, the
+frontend must know that type ([React Testing,
+§6](../04-react-frontend/03-testing.md#6-testing-the-patterns-of-a-data-heavy-dashboard)).
+
 ## 8. Bounding what the model sees: the model view vs. the widget view
 
 A result can be right for the chart and wrong for the model. A 150-year monthly series is what
@@ -229,6 +271,27 @@ re-inflates the context). Never cap the pre-computed summary or the caveat/attri
 envelope — those are the parts the model is supposed to quote. And do the capping in the
 *agent*, not in the tool server: the server should stay consumer-agnostic, since a different
 client (a desktop app, say) may want the full series.
+
+**Send the model compact JSON.** Indented JSON puts every number of a series on its own line and
+can about double what the model reads, with nothing gained. Some SDKs indent by default and offer
+no setting, so rewrite the text on the way out.
+
+### 8.1 A ceiling for the whole prompt
+
+Capping each result does not bound their sum: several results plus the earlier turns can still
+overflow. A hosted model answers with an error or a bill; a local server may process a prompt far
+larger than the context you named, using gigabytes of memory for each one. Enforce a ceiling just
+before sending, counting the system text and the tool schemas, and cut in a fixed order:
+
+1. earlier turns' tool results, oldest first, each replaced by a line saying to call again if the
+   data is needed;
+2. earlier turns, oldest first;
+3. this turn's results, largest first. The widget and its summary are built from the full result,
+   so the answer keeps its key figures.
+
+Cut the copy that is sent, never the stored state. If the prompt still doesn't fit, don't send it:
+ask the user for a narrower question. An estimate of the token count is enough if it errs high.
+Log it beside the model's own count and compare the two.
 
 ## 9. Compute the numbers; let the model phrase them
 
@@ -265,6 +328,15 @@ the model to do arithmetic on the way to the user:
    number of recognised countries. Return the denominator from the tool (`n_ranked`) instead
    of letting the agent assume it. Likewise, if a ranking is capped by one field, only build
    "top three" cards when the cap and the ranking field agree — otherwise the cards are a guess.
+5. **Give the answer step everything it must say.** If one step calls tools and another writes the
+   answer, the writer sees only what is handed over. A peak year or a per-person figure that is in
+   the tool result but not in the summary cannot appear in the answer, however good the model is.
+   The same goes for failures: pass on the plain reason a lookup failed ("not in the dataset", "no
+   data for that year"), but only from a list of reasons fit for a reader. Other error text is
+   advice to the model and names tools and parameters.
+6. **Label what kind of figure it is.** A forecast, a scenario pathway and an implied outcome look
+   the same as numbers. A `kind` field in each summary lets the model call a forecast a forecast,
+   and stops wording meant for one kind from spreading to another.
 
 ## 10. Follow-ups are fixed lookups, too
 
@@ -293,13 +365,14 @@ order flexible.
 | Concern | Mechanism |
 |---|---|
 | Off-topic/subjective requests | Classify first, in a dedicated routing node, before the tool loop |
-| Runaway tool-calling | A hard per-turn cap, checked on the routing edge, cache hits included |
+| Runaway tool-calling | A hard per-turn cap, checked on the routing edge, cache hits included; an output limit on each call |
 | Repeated identical calls (same thread) | App-level cache, keyed on normalized arguments |
 | Repeated identical request prefix (same provider) | Provider-side prompt caching on large, unchanging request components |
 | Long-running loops | Stream templated, per-tool progress events, not a single blocking call |
 | Rendering | Fixed tool → UI-intent lookup; LLM judgment reserved for genuinely ambiguous cases only |
 | Statements an answer must carry | Deterministic notes attached after the tools run, from a fixed per-tool table |
-| Large results | Two views: full result for the widget, capped sample for the model |
+| Assumptions and gaps | Fixed sentences for ambiguous names, relative dates, uncovered entities, and group membership (§7.1) |
+| Large results | Two views: full result for the widget, capped sample for the model; a ceiling on the whole prompt |
 | Numbers in sentences | Computed in code (`summary`, KPI cards, source lines); the model only phrases them |
 | Next steps | Fixed lookups for links (with URL state) and prompt chips, validated against the real frontend |
 

@@ -156,6 +156,27 @@ history, a **reset** action on the client must also abort any request still in f
 ignore its eventual reply, or a slow answer from the discarded conversation lands in the new
 one.
 
+### 6.1 Bound what one conversation can keep
+
+A checkpointer saves state after every step, not once per turn, and each save can hold the whole
+history so far. Left alone, a long conversation's memory therefore grows much faster than its
+length. Two limits keep it in check:
+
+- **Prune to the latest checkpoint after each turn**, unless you use the older ones (to rewind or
+  branch). Don't prune while another request is running on the same thread. Check that your saver
+  really implements pruning: a method can exist on the base class and be missing from the
+  in-memory version. If you write your own, pin the library version and test that a later turn
+  still sees earlier state.
+- **Cap the turns per conversation**, and refuse the next one with a clear status (`409`) that the
+  UI turns into a "start a new conversation" button.
+
+Trimming the history sent to the model looks like a third option, but it can drop the earlier tool
+results that a follow-up question relies on. If the prompt itself needs a limit, cut it in a
+stated order ([Tool Calling and Guardrails,
+§8.1](02-tool-calling-and-guardrails.md#81-a-ceiling-for-the-whole-prompt)).
+
+### 6.2 Register stored types with the serializer
+
 One more state-schema consequence worth knowing: when a checkpointer serializes state, every
 custom type stored in it (a record of a tool call, a widget spec, a link, a key-figure card)
 may need to be explicitly registered with the checkpointer's serializer. An unregistered type

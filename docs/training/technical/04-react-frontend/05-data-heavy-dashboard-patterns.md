@@ -127,7 +127,10 @@ Other phone-specific patterns worth knowing:
   not scrolling" rule avoids the highlight flickering as content moves.
 - **Deep links that survive async content.** `#section` anchors land wrong when the target
   doesn't exist yet or the sticky header's height hasn't been measured. A
-  `useJumpToHashOnLoad` hook waits for the target and the measured offset before scrolling.
+  `useJumpToHashOnLoad` hook waits for the target and the measured offset before scrolling. The
+  target existing is not enough: if tables *above* it are still loading, they push it down after
+  the jump. Wait until the requests above it have answered (or failed) and the page's height has
+  stopped changing, with a time limit so the jump always happens.
 - **Stable viewport height.** On phones the inner height *grows* when the browser toolbar
   collapses as you scroll, so sizing a full-height hero (or a canvas) from it resizes the
   picture under the user's thumb. Use a hook that follows rotations and shrinks but ignores
@@ -181,8 +184,10 @@ contract](../06-conversational-agent/02-tool-calling-and-guardrails.md#6-generat
 
 - **A renderer registry keyed by tool name.** `WidgetRenderer` maps each tool's result to a real
   component — ideally *the same components the dashboard's own pages use*, wrapped with the
-  tool result as props — so an answer and its page can never disagree. An unmapped tool falls
-  back to a generic renderer rather than crashing.
+  tool result as props — so an answer and its page can never disagree. An unmapped tool gets a
+  fallback message rather than a crash, but readers see that message as an error, so test that
+  every type the agent can send has a renderer ([Testing,
+  §6](03-testing.md#6-testing-the-patterns-of-a-data-heavy-dashboard)).
 - **Streaming with a one-shot client.** Native `EventSource` is GET-only, and a query needs a
   body, so use a fetch-based SSE client. Guard against a stale stream: tag each submit with a
   request id and ignore events from older ones; make `onopen`/`onerror` throw so the library's
@@ -198,6 +203,11 @@ contract](../06-conversational-agent/02-tool-calling-and-guardrails.md#6-generat
   above the router outlet so going to another page and back doesn't blank it; a `reset()` must
   abort the in-flight request and invalidate it, and a new answer must cancel any queued scroll
   restoration so the page doesn't jump to the previous answer's position.
+- **Give each refusal its own way forward.** A busy service (`429`) asks the visitor to wait and
+  offers "Try again"; a conversation that has reached its limit (`409`) offers "Start a new
+  conversation", since trying again can never work.
+- **Say what is recorded, where people type.** A line under the empty question box linking to the
+  privacy page is seen before the first question is sent; a footer link alone may not be.
 - **Route names must not collide with proxy prefixes.** If the dev server proxies `/agent` to
   the backend, a page route also named `/agent` is proxied too and never renders the app.
   Name the page route something else (`/ask`).

@@ -48,15 +48,23 @@ complete confidence and never suspect its own input had a typo.
 A layered resolution guard, sitting in front of every tool argument shaped like a free-text
 identifier:
 
-1. **Exact match** against the canonical set of valid values first.
+1. **Exact match** against the canonical set of valid values first, ignoring case, then a short
+   table of **aliases** for everyday names no spelling comparison can connect ("UK", "Holland").
 2. **Fuzzy match above a high similarity threshold** — auto-resolve to the closest match
-   without asking, since above that threshold a mismatch is essentially always a typo, not a
-   genuinely different intended value.
-3. **Below that threshold**, return an explicit, structured tool error naming the nearest
-   candidates (`"No match for 'Congo' — did you mean: Congo, Democratic Republic of Congo?"`)
-   so the model has a concrete, correctable next step, rather than guessing silently or
-   returning an empty result with no explanation.
-4. A distinct fourth case, easy to miss: a value that's **valid in general but out of scope
+   without asking, since above that threshold a mismatch is essentially always a typo. Check what
+   your scorer gives a name merely *contained* in a longer one: a common one returns exactly 90,
+   so "at least 90" silently turned "Africa" into Central African Republic and "Korea" into North
+   Korea. "Above 90" does not.
+3. **A name that could mean several entries is a question, not a guess.** Return an error that
+   lists them: `"'Korea' could mean more than one country in this dataset. Ask for the one
+   intended by its full name: North Korea, South Korea."` This includes a name that is an exact
+   match for one entry but that people use for two.
+4. **Otherwise say plainly that it isn't in the dataset**, and suggest a name only when the input
+   is within a typing slip of it ("Chnia" → China). Offering the nearest string regardless does
+   harm: asked about Kosovo, an earlier version of this project's server suggested Laos. The
+   message must also never say that a place *does not exist*, because the model repeats it to the
+   user.
+5. A distinct last case, easy to miss: a value that's **valid in general but out of scope
    for this specific tool or its current arguments** (a real, recognized entity that this
    particular tool simply doesn't cover) — this deserves its own clear message pointing at
    what scope *would* include it, rather than being folded into the same bucket as "not
@@ -79,6 +87,9 @@ identifier:
   those, uncapped — trimming an explicit request would silently drop something the caller
   asked for by name, which is a different and worse failure than trimming an open-ended
   default query.
+- **Write the result as compact JSON.** Indentation about doubles what the model reads. If the SDK
+  indents and has no setting for it, rewrite the text block and leave the structured content
+  alone.
 - **Return structured data, never a UI directive.** A tool's job ends at "here is the answer,
   structured"; deciding *how* to render that answer is a separate, later concern (see the
   [conversational-agent curriculum's generative-UI
@@ -95,6 +106,12 @@ identifier:
   other tool with it) or swallowing the error into a misleadingly "successful" empty response
   (which looks to the model exactly like "there is genuinely no data," the same trap as an
   unannotated silent drop in §4).
+- **Check that the reason actually reaches the model.** SDKs separate errors meant for the model
+  from crashes. In the official Python SDK, only a `ToolError` carries its message; any other
+  exception arrives as a bare "Error executing tool …", so a carefully worded explanation raised
+  as a `ValueError` is lost. Raise a `ToolError` for a name that can't be resolved, a rejected
+  argument, and the wrapped API's 4xx reasons. Leave 5xx responses and bugs as crashes: their text
+  can reveal internals.
 - Keep a data-serving server **stateless across calls** wherever possible — the same
   [statelessness principle](../00-architecture-overview.md#25-statelessness-where-possible)
   that applies to a REST API applies here for the same reasons: a server that just re-reads or
@@ -148,6 +165,11 @@ honored as given, say so.
 - **An explicit empty list is not "use the default."** `countries=[]` means "none of them,"
   which is a caller bug; silently substituting the default selection answers a question nobody
   asked. Reject it, in every tool that takes a list (a missed tool is a hole — check them all).
+- **Cap the length of a list, and remove duplicates after resolving names**, not before: a typo and
+  the correct spelling are two inputs and one entity, and counting it twice corrupts a total.
+- **Notice when the upstream ignored your argument.** An older API silently drops a query parameter
+  it doesn't know and answers the default question. If the response states which year or scope it
+  used, compare that with what was asked and return an error on a mismatch.
 - **Arguments that belong to a different mode are errors, not noise.** If a tool has two modes
   (a time series for named entities vs. a ranking), reject an argument from the wrong mode
   rather than dropping it; the model otherwise believes its filter was applied.
@@ -190,9 +212,9 @@ honored as given, say so.
 | Concern | Do | Avoid |
 |---|---|---|
 | Naming | `verb_noun`, consistent across the tool set | Ambiguous or cutely-abbreviated names |
-| Ambiguous identifiers | Layered resolution guard (§3), explicit error with candidates | Silent drop or empty result on a near-miss |
+| Ambiguous identifiers | Layered resolution guard (§3): ask which one was meant, or say it isn't in the dataset | Silent drop, a silent guess, or an unrelated "did you mean" |
 | Large/default responses | Cap + explicit annotation field (§4) | Silent truncation |
-| Failure | Structured `isError` result (§5) | Uncaught exceptions; misleadingly "successful" empty results |
+| Failure | Structured `isError` result whose reason reaches the model (§5) | Uncaught exceptions; misleadingly "successful" empty results |
 | State | Stateless by default (§5) | Per-session caching added preemptively |
 | Rendering | Structured data only (§4) | Returning a UI directive or generated markup |
 | Framing | What the tool is *not*, in its own description (§6.1) | Relying on one client's system prompt to supply the caveat |
