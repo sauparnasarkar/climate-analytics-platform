@@ -421,9 +421,9 @@ function MethodologyNotesWidget({ widget }: WidgetProps) {
   );
 }
 
-// general_climate_node and ui_selection_node's zero-tool-call path (graph.py) both build this
+// general_climate_node, ui_selection_node's zero-tool-call path and its fixed text for a place not in the data (graph.py) all build this
 // widget shape directly, not via ui_selection.py's tool -> intent lookup -- their source_tool_call
-// is a fixed literal ("general_climate" / "context_reuse"), not a real tool's cache key (no colon
+// is a fixed literal ("general_climate" / "context_reuse" / "not_covered": TEXT_ANSWER_TAGS), not a real tool's cache key (no colon
 // at all, so toolNameFromSourceTaggedCall returns it whole). Without an entry for each, they'd
 // silently fall through to GenericFallbackWidget's "not recognized" message. Text renders as
 // markdown (MarkdownText), not a plain string: both paths carry the model's own largely
@@ -480,6 +480,7 @@ const RENDERERS: Record<string, (props: WidgetProps) => ReactElement> = {
   get_correlation_metadata: CorrelationMetadataWidget,
   general_climate: TextAnswerWidget,
   context_reuse: TextAnswerWidget,
+  not_covered: TextAnswerWidget,
 };
 
 // Each widget states its source exactly once, in its own card: a chart card in its footer (ChartCard's `source`), any other card

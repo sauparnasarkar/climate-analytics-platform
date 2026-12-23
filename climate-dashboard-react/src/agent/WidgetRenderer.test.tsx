@@ -1,7 +1,9 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Themed } from '../test/Themed';
 import { WidgetRenderer } from './WidgetRenderer';
+import { TEXT_ANSWER_TAGS } from './types';
 import type { WidgetSpec } from './types';
 
 // Same convention as CountryProfilePage.test.tsx/OverviewPage.test.tsx -- Plotly's DOM
@@ -274,6 +276,23 @@ describe('WidgetRenderer', () => {
     render(<Themed><WidgetRenderer widget={w} /></Themed>);
     expect(screen.getByText('CO2 is the primary driver of anthropogenic warming.')).toBeInTheDocument();
     expect(screen.queryByText(/recognized yet/)).not.toBeInTheDocument();
+  });
+
+  it('knows every text answer the agent builds itself, and renders each one', () => {
+    // Read from the agent's code: `not_covered` was added there and not here, so "What are Kosovo's CO2 emissions?" showed "not recognized" under its answer.
+    const dir = '../services/agent/src/agent';
+    const agent = readdirSync(dir).filter((f) => f.endsWith('.py')).map((f) => readFileSync(`${dir}/${f}`, 'utf8')).join('\n');
+    const given = [...agent.matchAll(/source_tool_call\s*=(?!=)\s*([^,)\n]+)/g)].map((m) => m[1].trim());
+    const tags = given.filter((v) => v !== 'source').map((v) => /^["'](\w+)["']$/.exec(v)?.[1] ?? `unreadable: ${v}`);
+    // `source` is a tool call's own key (ui_selection.py). Every WidgetSpec sets one or the other, so none is missed.
+    expect(given).toHaveLength([...agent.matchAll(/(?<!class )WidgetSpec\(/g)].length);
+    expect(new Set(tags)).toEqual(TEXT_ANSWER_TAGS);
+    for (const tag of tags) {
+      const { unmount } = render(<Themed><WidgetRenderer widget={widget({ intent: 'text', source_tool_call: tag, title: 'Answer', props: { text: `Text of ${tag}` } })} /></Themed>);
+      expect(screen.getByText(`Text of ${tag}`)).toBeInTheDocument();
+      expect(screen.queryByText(/recognized yet/)).not.toBeInTheDocument();
+      unmount();
+    }
   });
 
   it('renders ui_selection_node\'s context_reuse tag (zero-tool-call turn) the same way as general_climate', () => {

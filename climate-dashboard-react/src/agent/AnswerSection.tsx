@@ -7,15 +7,14 @@ import { MarkdownText } from './MarkdownText';
 import { ScenarioBadge } from './SourceLine';
 import { WidgetRenderer } from './WidgetRenderer';
 import { categoryFor } from './starterPrompts';
-import { toolNameFromSourceTaggedCall } from './types';
+import { TEXT_ANSWER_TAGS, toolNameFromSourceTaggedCall } from './types';
 import type { AgentQueryResult } from './types';
 
 // A section renders as plain response text (no intro paragraph above it) when its one widget's own content already *is* response_text, so showing
 // both would repeat the same paragraph twice -- true for general_climate_node's fixed text widget and, since SPEC.md correction #22,
-// ui_selection_node's "context_reuse" widget (a zero-tool-call turn that answered from prior context). Deliberately NOT any single text-intent
+// ui_selection_node's "context_reuse" widget (a zero-tool-call turn that answered from prior context), and its "not_covered" widget (the fixed text for a place that is not in the data). Deliberately NOT any single text-intent
 // widget: get_methodology_notes, for example, also produces exactly one text widget, but its response_text is compose_response_node's own separate
 // summary of it, not a copy -- showing both there is intentional.
-const TEXT_ANSWER_TAGS = new Set(['general_climate', 'context_reuse']);
 
 function isTextOnlyAnswer(result: AgentQueryResult): boolean {
   return (

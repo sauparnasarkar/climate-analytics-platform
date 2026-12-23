@@ -322,6 +322,23 @@ describe('AgentPage', () => {
     expect(screen.queryAllByRole('status').filter((el) => el.textContent?.trim())).toHaveLength(0);
   });
 
+  it('shows the answer about a place that is not in the data once, in its card, with no category label', async () => {
+    const stream = mutableStream();
+    const user = userEvent.setup();
+    const { rerender } = renderPage();
+    await user.type(screen.getByLabelText('Ask about climate emissions'), "What are Kosovo's CO2 emissions?{Enter}");
+    const text = 'Kosovo is not in this dataset, so there is no figure for it here.';
+    stream.result = resultOf({
+      widgets: [{ intent: 'text', chart_kind: null, title: 'Answer', as_of: null, source_tool_call: 'not_covered', props: { text } }],
+      response_text: text,
+    });
+    rerender(page());
+    expect(screen.getAllByText(text)).toHaveLength(1);
+    expect(screen.getByText('Answer')).toBeInTheDocument(); // the card's title, as for the agent's other text answers
+    expect(screen.queryByText(/recognized yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Historical trends')).not.toBeInTheDocument();
+  });
+
   it('keeps the thread when the page is left and opened again (in-memory, above the routes)', async () => {
     const stream = mutableStream();
     const user = userEvent.setup();
