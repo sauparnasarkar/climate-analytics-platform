@@ -7,7 +7,7 @@ describe('PrivacyPage', () => {
     const { container } = render(<PrivacyPage />);
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Visits', 'Questions to the agent', 'Cloudflare', 'Contact']);
     expect(screen.getByRole('link', { name: 'privacy@syena.io' })).toHaveAttribute('href', 'mailto:privacy@syena.io');
-    for (const said of [/log your IP address/, /deleted after about 30 days/, /^Degrees of Carbon is a Syena project run by Sauparna Sarkar\./, /Anthropic may process your question under its own terms and privacy policy\./, /You can’t choose which is used/, /protected by Cloudflare/, /Last updated \d+ \w+ 20\d\d/]) {
+    for (const said of [/log your IP address/, /deleted after about 30 days/, /Degrees of Carbon is a Syena project run by Sauparna Sarkar\./, /your IP address is the only thing that identifies you\./, /Anthropic may process your question under its own terms and privacy policy\./, /You can’t choose which is used/, /protected by Cloudflare/, /Last updated \d+ \w+ 20\d\d/]) {
       expect(container).toHaveTextContent(said);
     }
   });
