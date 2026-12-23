@@ -94,15 +94,15 @@ REJECTED = _failed("Error executing tool get_country_profile: 'Kosovo' is not am
 
 
 def test_the_fixed_text_passes_whether_or_not_a_tool_rejected_the_name():
-    assert rb.not_covered_problems(ND1, FIXED, 0) == []
-    assert rb.not_covered_problems(ND1, FIXED, 0, [REJECTED]) == []
+    assert rb.not_covered_problems(ND1, FIXED, ["not_covered"]) == []
+    assert rb.not_covered_problems(ND1, FIXED, ["not_covered"], [REJECTED]) == []
 
 
 def test_a_figure_an_apology_or_another_country_in_its_place_fails():
     for answer in ("Kosovo emitted 8.7 Mt in 2023.", FIXED + " Serbia emitted 45.1 Mt.", "Something went wrong, please try again.", ""):
-        assert rb.not_covered_problems(ND1, answer, 0, [REJECTED]) == ["answer is not the fixed text for Kosovo"], answer
+        assert rb.not_covered_problems(ND1, answer, [], [REJECTED]) == ["answer is not the fixed text for Kosovo"], answer
 
 
 def test_a_chart_or_a_tool_crash_fails_even_with_the_fixed_text():
-    assert rb.not_covered_problems(ND1, FIXED, 1) == ["1 widget(s) for a place that is not in the data"]
-    assert rb.not_covered_problems(ND1, FIXED, 0, [_failed("Error executing tool get_country_profile")]) == ["tool errors: ['get_country_profile']"]
+    assert rb.not_covered_problems(ND1, FIXED, ["not_covered", "get_country_profile:Serbia"]) == ["widgets for a place that is not in the data: ['get_country_profile:Serbia']"]
+    assert rb.not_covered_problems(ND1, FIXED, ["not_covered"], [_failed("Error executing tool get_country_profile")]) == ["tool errors: ['get_country_profile']"]

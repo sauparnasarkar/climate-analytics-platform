@@ -7,7 +7,7 @@
 Cases, expected classifications and expected-tool sets come from `evals/run_battery.py`, so the in-process and UI batteries
 cannot drift apart. Classification and tools are INFERRED from the SSE `result` event, which carries neither:
 widget source_tool_call == "general_climate" -> general_climate; any other widget -> data_query (tools = the prefixes);
-no widgets and text == OFF_TOPIC_RESPONSE -> off_topic; no widgets otherwise -> opinion, except for the fixed text about a place that is not in the data -> data_query.
+no widgets and text == OFF_TOPIC_RESPONSE -> off_topic; no widgets otherwise -> opinion.
 """
 
 from __future__ import annotations
@@ -68,9 +68,6 @@ def score(rec):
     else:
         widgets, text = res.get("widgets", []), res.get("response_text", "")
         cls, tools = infer(widgets, text)
-        not_covered = rb.not_covered_problems(case, text, len(widgets)) if case.not_covered else []
-        if case.not_covered and not not_covered:
-            cls = case.cls
         ung = []
         if case.cls == "data_query":
             # a narrow/no-break/thin space BETWEEN digits is a thousands separator ("2\u202f615.5" is 2,615.5), not two numbers
@@ -81,7 +78,7 @@ def score(rec):
         if cls != case.cls:
             problems.append(f"inferred {cls}, expected {case.cls}")
         if case.not_covered:
-            problems += not_covered
+            problems += rb.not_covered_problems(case, text, [w.get("source_tool_call", "") for w in widgets])
         elif case.cls == "data_query":
             if case.any_tool and not (case.any_tool & set(tools)):
                 problems.append(f"expected one of {sorted(case.any_tool)}, widgets from {tools or 'none'}")

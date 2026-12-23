@@ -194,13 +194,14 @@ def ungrounded_numbers(answer: str, tool_calls, widgets=()) -> list[str]:
     return bad
 
 
-def not_covered_problems(case: Case, answer: str, widgets: int, tool_calls=()) -> list[str]:
-    """What is wrong with an answer about a place that is not in the data. A tool that rejects the name is expected; any other tool failure is not."""
+def not_covered_problems(case: Case, answer: str, widget_sources: list[str], tool_calls=()) -> list[str]:
+    """What is wrong with an answer about a place that is not in the data. The agent puts its fixed text in a text widget (source `not_covered`), so
+    only another widget is a chart or table. A tool that rejects the name is expected; any other tool failure is not."""
     problems = []
     if answer.strip() != not_covered_text([case.not_covered]):
         problems.append(f"answer is not the fixed text for {case.not_covered}")
-    if widgets:
-        problems.append(f"{widgets} widget(s) for a place that is not in the data")
+    if shown := [s for s in widget_sources if s != "not_covered"]:
+        problems.append(f"widgets for a place that is not in the data: {shown}")
     if unexplained := [r.tool_name for r in triage_failures(list(tool_calls))[1]]:
         problems.append(f"tool errors: {unexplained}")
     return problems
@@ -235,7 +236,7 @@ async def run_case(graph, case: Case) -> dict:
         if rec["cls"] != case.cls:
             problems.append(f"classified {rec['cls']}, expected {case.cls}")
         if case.not_covered:
-            problems += not_covered_problems(case, rec["answer"], rec["widgets"], result["tool_calls"])
+            problems += not_covered_problems(case, rec["answer"], [w.source_tool_call for w in result["widgets"]], result["tool_calls"])
         elif case.cls == "data_query":
             if case.any_tool and not (case.any_tool & set(rec["tools"])):
                 problems.append(f"expected one of {sorted(case.any_tool)}, called {rec['tools'] or 'none'}")
