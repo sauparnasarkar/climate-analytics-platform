@@ -60,7 +60,7 @@ The live model is Qwen 4 (`qwen4-35b-a3b-ctx32k`); the 2026-12-23 model round is
 
 **Found on 2026-12-23**
 
-7. **A link straight to `/data-explorer#summary-stats` does not always reach the section**, on production and preview. It can stop part of the way down or stay at the top. Clicking the jump link on the page works. `DataExplorerPage.tsx` starts the jump when the metadata arrives, without the `useLayoutSettled` wait that Historical Trends and Scenario Comparison use; that is the likely cause, not yet confirmed.
+7. **A link straight to `/data-explorer#summary-stats` did not always reach the section: fixed 2026-12-23.** The jump ran when the metadata arrived, before the two tables had pushed the section down. It now waits for both tables and for the layout to settle, as Historical Trends and Scenario Comparison do.
 
 **Checked on 2026-12-23 and closed**
 

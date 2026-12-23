@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MethodNote } from '../components/MethodNote';
 import { METHODS_ANCHORS, type MethodsAnchor } from '../lib/methodology';
 import { MultiSelect, RangeSlider, DataTable, InlineAlert, Select, Spinner, Text, useReducedMotion, type DataTableColumn, type DataTableFilterInfo } from '@syena/ds';
@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import { useAsync } from '../hooks/useAsync';
 import { useSettled } from '../hooks/useSettled';
 import { useJumpToHashOnLoad } from '../hooks/useJumpToHashOnLoad';
+import { useLayoutSettled } from '../hooks/useLayoutSettled';
 import { useUrlChoice } from '../hooks/useUrlChoice';
 import type { ExplorerDataset, ExplorerMetaResponse } from '../api/types';
 import { humanize } from '../lib/humanize';
@@ -81,7 +82,7 @@ function FilterReach({ children }: { children: (onFilterChange: (info: DataTable
 // initial fetch of every column before the intended default subset is set. It is mounted with
 // `key={dataset.id}`, so switching data set resets countries, years and columns to the
 // new data set's defaults with no reset code.
-function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta: ExplorerMetaResponse }) {
+function DataExplorerContent({ dataset, meta, onTablesIn }: { dataset: ExplorerDataset; meta: ExplorerMetaResponse; onTablesIn: () => void }) {
   const defaultColumns = meta.columns_detail.filter((c) => c.default).map((c) => c.id);
   const initialRange = dataset.default_year_range ?? [meta.year_min, meta.year_max];
   const [countries, setCountries] = useState<string[]>([]);
@@ -116,6 +117,8 @@ function DataExplorerContent({ dataset, meta }: { dataset: ExplorerDataset; meta
   const waiting = asked !== selection;
   const dataLoading = waiting || data.loading;
   const summaryLoading = waiting || summary.loading;
+  const tablesIn = !dataLoading && !summaryLoading; // answered or failed: either way nothing more is coming
+  useEffect(() => { if (tablesIn) onTablesIn(); }, [tablesIn, onTablesIn]);
   const detail = useMemo(() => new Map(meta.columns_detail.map((c) => [c.id, c])), [meta]);
 
   // AG Grid treats a new `columnDefs` array reference as a real column-model change and
@@ -265,7 +268,11 @@ function DataExplorerBody({ datasets, rowReady, reduceMotion }: { datasets: Expl
   );
   const meta = useAsync(() => (dataset.available ? api.explorerMeta(dataset.id) : Promise.resolve(null)), [dataset.id, dataset.available]);
   // The deep-link jump also waits for the pinned row's first measurement: where it wraps, the offset is wrong until then.
-  useJumpToHashOnLoad(rowReady && Boolean(meta.data), reduceMotion);
+  // It waits for both tables and for the layout to stop growing too: measured on the short, still-loading page, it stopped above Summary Statistics or did not move.
+  const [tablesIn, setTablesIn] = useState(false);
+  const onTablesIn = useCallback(() => setTablesIn(true), []);
+  const layoutSettled = useLayoutSettled(rowReady && tablesIn);
+  useJumpToHashOnLoad(rowReady && tablesIn && layoutSettled, reduceMotion);
 
   return (
     <>
@@ -283,7 +290,7 @@ function DataExplorerBody({ datasets, rowReady, reduceMotion }: { datasets: Expl
       ) : meta.error ? (
         <InlineAlert variant="error">{meta.error}</InlineAlert>
       ) : meta.data ? (
-        <DataExplorerContent key={dataset.id} dataset={dataset} meta={meta.data} />
+        <DataExplorerContent key={dataset.id} dataset={dataset} meta={meta.data} onTablesIn={onTablesIn} />
       ) : null}
     </>
   );

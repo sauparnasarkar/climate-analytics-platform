@@ -27,12 +27,14 @@ function mockReducedMotion(matches: boolean) {
 // rules: a column is numeric when its `numeric` says so or, left out, when every value is a number; a cell is written by the
 // column's `format` when it has one, otherwise a number is written with the most decimals any value in the column has.
 // The header (name, then its unit on its own line) is drawn too, so a test can read the units.
+const scrollSpy = vi.hoisted(() => vi.fn());
 vi.mock('@syena/ds', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@syena/ds')>();
   type Col = { key: string; header: string; unit?: string; numeric?: boolean; valuesFilter?: boolean; format?: (v: unknown, row: unknown) => string };
   const digits = (n: number) => (String(n).split('.')[1] ?? '').length;
   return {
     ...actual,
+    scrollToJumpTarget: (id: string) => scrollSpy(id),
     DataTable: ({ caption, columns, rows, density, maxVisibleRows, onFilterChange }: { caption: string; columns: Col[]; rows: Record<string, unknown>[]; density?: string; maxVisibleRows?: number; onFilterChange?: (info: unknown) => void }) => (
       <>
       {/* Stands in for the table's filter report: a filter that leaves no rows, and one taken off. */}
@@ -781,3 +783,29 @@ describe('DataExplorerPage in the dashboard shell', () => {
   });
 });
 
+describe('a link straight to #summary-stats', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/data-explorer#summary-stats');
+    onTestFinished(() => window.history.replaceState(null, '', '/'));
+  });
+
+  it('waits for both tables, which push the section down, then jumps once', async () => {
+    setUp();
+    let answer!: (d: ExplorerDataResponse) => void;
+    vi.mocked(api.explorerData).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    renderPage('/data-explorer#summary-stats');
+    await screen.findByRole('table', { name: 'Summary statistics' });
+    await new Promise((resolve) => setTimeout(resolve, 500)); // longer than the layout has to be quiet for
+    expect(scrollSpy).not.toHaveBeenCalled();
+    answer(DATA);
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalledWith('summary-stats'), { timeout: 3000 });
+    expect(scrollSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('still jumps when a table fails to load', async () => {
+    setUp();
+    vi.mocked(api.explorerData).mockRejectedValue(new Error('no table'));
+    renderPage('/data-explorer#summary-stats');
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalledWith('summary-stats'), { timeout: 3000 });
+  });
+});
