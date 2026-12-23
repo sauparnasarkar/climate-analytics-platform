@@ -56,6 +56,16 @@ def test_old_lines_go_with_their_tracebacks_and_the_counts_stay():
     assert kept_lines(lines, date(2026, 11, 23)) == [DEMAND, NEW, b"Traceback\n"]
 
 
+def test_a_write_under_way_when_the_log_is_swapped_is_kept(tmp_path, monkeypatch):
+    path = tmp_path / "a.log"
+    path.write_bytes(OLD + NEW)
+    old = os.open(path, os.O_WRONLY | os.O_APPEND)  # a writer still on the old file once the descriptors have moved
+    monkeypatch.setattr("agent.log_retention.time.sleep", lambda _: os.write(old, b"2026-12-21T10:00:00 late\n"))
+    assert trim(str(path), 30, [], date(2026, 12, 23)) == 1
+    os.close(old)
+    assert path.read_bytes() == NEW + b"2026-12-21T10:00:00 late\n"
+
+
 def test_no_line_is_lost_when_another_thread_logs_during_a_trim(tmp_path):
     path = tmp_path / "a.log"
     path.write_bytes(OLD * 20000 + NEW)

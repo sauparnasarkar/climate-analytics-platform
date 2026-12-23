@@ -13,12 +13,14 @@ import logging
 import os
 import re
 import stat
+import time
 from datetime import date, timedelta
 
 logger = logging.getLogger("uvicorn.error")  # the logger whose lines reach the log file
 DEFAULT_DAYS = 30
 
 _DATE = re.compile(rb"(\d{4}-\d\d-\d\d)[ T]")
+_SETTLE_SECONDS = 0.1  # far longer than writing one log line takes; requests wait this long, once a day
 
 
 def _own_log_files() -> dict[str, list[int]]:
@@ -65,6 +67,7 @@ def trim(path: str, days: int, fds: list[int], today: date | None = None) -> int
             os.replace(temporary, path)
             for fd in fds:
                 os.dup2(new, fd)
+            time.sleep(_SETTLE_SECONDS)  # a write already under way on the old file finishes first
             if late := old.read():
                 os.write(new, late)
         finally:
