@@ -8,7 +8,7 @@ import { SettingsMenu } from '../components/settings/SettingsMenu';
 import { SettingsPanel } from '../components/settings/SettingsPanel';
 import { PHONE_LANDSCAPE_QUERY, TABLET_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { useRouteAnnouncements } from '../hooks/useRouteAnnouncements';
-import { FOOTER_COPYRIGHT, LANDING_NAV_FOOTER_IDS, NAV_ITEMS, PRODUCT_NAME, RAIL_PRODUCT_NAME } from '../navigation';
+import { FOOTER_COPYRIGHT, LANDING_NAV_FOOTER_IDS, NAV_ITEMS, PRIVACY_ITEM, PRODUCT_NAME, RAIL_PRODUCT_NAME } from '../navigation';
 
 const linkStyle = { color: 'inherit', textDecoration: 'none', fontSize: 14, whiteSpace: 'nowrap' } as const;
 
@@ -38,7 +38,7 @@ export function LandingLayout() {
 
   // Desktop top nav omits the pages the footer carries; the phone menu below lists them all.
   const topNavItems = NAV_ITEMS.filter((item) => !(LANDING_NAV_FOOTER_IDS as readonly string[]).includes(item.id));
-  const footerLinks = NAV_ITEMS.filter((item) => (LANDING_NAV_FOOTER_IDS as readonly string[]).includes(item.id)).map((item) => ({
+  const footerLinks = [...NAV_ITEMS.filter((item) => (LANDING_NAV_FOOTER_IDS as readonly string[]).includes(item.id)), PRIVACY_ITEM].map((item) => ({
     label: item.label,
     // Footer renders plain anchors, not router Links, so the base path (basename) is added here.
     href: `${import.meta.env.BASE_URL}${item.path.slice(1)}`,

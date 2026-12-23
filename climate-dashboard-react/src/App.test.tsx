@@ -14,6 +14,7 @@ vi.mock('./pages/ForecastsPage', () => ({ default: () => <div>Forecasts stub</di
 vi.mock('./pages/ScenarioComparisonPage', () => ({ default: () => <div>Scenarios stub</div> }));
 vi.mock('./pages/DataExplorerPage', () => ({ default: () => <div>Data explorer stub</div> }));
 vi.mock('./pages/AboutPage', () => ({ default: () => <div>About page stub</div> }));
+vi.mock('./pages/PrivacyPage', () => ({ default: () => <div>Privacy page stub</div> }));
 vi.mock('./pages/AdminPage', () => ({ default: () => <div>Admin page stub</div> }));
 vi.mock('./pages/AgentPage', () => ({ AgentPage: () => <div>Agent page stub</div> }));
 
@@ -49,6 +50,16 @@ describe('App routing', () => {
     expect(within(footer).getByText('Degrees of Carbon · A Syena project · Sauparna Sarkar')).toBeInTheDocument();
     expect(within(footer).getByRole('link', { name: 'Data Explorer' })).toHaveAttribute('href', '/data-explorer');
     expect(within(footer).getByRole('link', { name: 'Methods & data' })).toHaveAttribute('href', '/about');
+    expect(within(footer).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
+  });
+
+  it('opens the privacy notice from the dashboard footer within the app, so an Ask conversation is kept', () => {
+    renderAt('/ask');
+    const link = within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Privacy' });
+    expect(link).toHaveAttribute('href', '/privacy');
+    expect(fireEvent.click(link)).toBe(false); // the browser's own navigation is prevented
+    expect(screen.getByText('Privacy page stub')).toBeInTheDocument();
+    expect(document.title).toBe('Privacy — Degrees of Carbon');
   });
 
   it('moved the Overview from "/" to "/overview", inside the dashboard shell', () => {

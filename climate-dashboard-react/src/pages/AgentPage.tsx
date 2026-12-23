@@ -1,4 +1,5 @@
 import { useContext, useEffect, useId, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { Button, InlineAlert, Progress, PromptBar, Text, useReducedMotion, useShell } from '@syena/ds';
 import { AnswerSection, QuestionHeading } from '../agent/AnswerSection';
 import { AnswerSkeleton } from '../agent/AnswerSkeleton';
@@ -8,6 +9,7 @@ import { categoryFor } from '../agent/starterPrompts';
 import { useAskThread } from '../agent/askThread';
 import { useCoverage } from '../hooks/useCoverage';
 import { purposeFor } from '../agent/purpose';
+import { PRIVACY_ITEM } from '../navigation';
 import { PageChrome, PageChromeContext } from '../layouts/PageChrome';
 
 // The Ask the Agent page.
@@ -163,7 +165,7 @@ export function AgentPage() {
         loading={loading}
         ariaLabel="Ask about climate emissions"
         placeholder={hasSubmitted ? 'Ask a follow-up…' : 'Ask about emissions, warming or pathways…'}
-        hint={hasSubmitted ? undefined : 'Enter to send · Shift + Enter for a new line'}
+        hint={hasSubmitted ? undefined : <>Enter to send · Shift + Enter for a new line<br />Please don’t include personal details. <Link to={PRIVACY_ITEM.path} style={{ color: 'inherit' }}>How questions are handled</Link></>}
         belowContent={hasSubmitted ? undefined : <StarterPromptColumns onSelect={prefillAndFocus} />}
         aboveContent={chips.length > 0 ? <FollowUpChips prompts={chips} onSelect={prefillAndFocus} /> : undefined}
       />

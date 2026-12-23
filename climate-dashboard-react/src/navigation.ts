@@ -44,6 +44,9 @@ export const APP_TITLE = PRODUCT_NAME;
 export const LANDING_TITLE = `${PRODUCT_NAME}: ${TAGLINE.charAt(0).toLowerCase()}${TAGLINE.slice(1, -1)}`;
 export const FOOTER_COPYRIGHT = `${PRODUCT_NAME} · A Syena project · Sauparna Sarkar`;
 
+/** Linked from both footers and the Ask page; not in the rail or the top nav. */
+export const PRIVACY_ITEM = { label: 'Privacy', path: '/privacy' } as const;
+
 // The landing top nav fits one line at 1280px by leaving these two to the footer and (below 768px)
 // the menu, which still lists every page (Area 2 design, L1 SPEC NOTES "Nav").
 export const LANDING_NAV_FOOTER_IDS = ['data-explorer', 'about'] as const;
