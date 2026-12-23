@@ -27,3 +27,4 @@ def test_an_empty_forecast_still_has_no_summary():
 def test_the_prompt_keeps_the_wording_for_scenario_temperatures_only():
     assert "illustrative implied outcomes, not projections. That wording is for scenario TEMPERATURES only" in COMPOSE_RESPONSE_SYSTEM_PROMPT.replace("\\\n", "")
     assert "Call a forecast a forecast" in COMPOSE_RESPONSE_SYSTEM_PROMPT
+    assert 'its scenario pathway, never "illustrative", "implied" or an "outcome"' in COMPOSE_RESPONSE_SYSTEM_PROMPT

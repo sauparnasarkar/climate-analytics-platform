@@ -229,7 +229,7 @@ def _top_emitters_summary(r: dict) -> dict | None:
 
 # Without it, answers called these "scenario-derived implied outcomes rather than projections", the wording for scenario temperatures (SPEC.md §15.22).
 FORECAST_KIND = "statistical forecast (ETS) from each country's past emissions; not a scenario"
-SCENARIO_KIND = "scenario pathways for each country's CO\u2082: what emissions would be under each scenario's assumptions; not a forecast and not a temperature"
+SCENARIO_KIND = "scenario pathways for each country's CO\u2082: what emissions would be under each scenario's assumptions; not a forecast, and not an implied or illustrative outcome (those words are for temperatures)"
 
 
 def _forecast_summary(r: dict) -> dict | None:
