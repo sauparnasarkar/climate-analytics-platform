@@ -1,5 +1,6 @@
 """What is recorded about each question, and above all what is not -- SPEC.md §15.26."""
 
+import asyncio
 import json
 import re
 import stat
@@ -201,12 +202,26 @@ def test_records_are_private_to_the_owner_and_not_in_the_order_asked(where):
     assert [p.name for p in where.iterdir()] == ["2026-12.jsonl"]
 
 
-def test_no_record_is_kept_longer_than_twelve_months(where):
+@pytest.mark.parametrize("today, kept", [(DAY, {"2026-01.jsonl", "2026-02.jsonl"}), (date(2026, 12, 31), {"2026-01.jsonl", "2026-02.jsonl"}), (date(2027, 1, 1), {"2026-02.jsonl"})])
+def test_no_record_is_kept_longer_than_twelve_months(where, today, kept):
     where.mkdir()
-    for name in ("2025-11.jsonl", "2025-12.jsonl", "2026-01.jsonl", "notes.txt"):
+    for name in ("2025-11.jsonl", "2025-12.jsonl", "2026-01.jsonl", "2026-02.jsonl", "notes.txt", ".writing-abc"):  # the last: a write cut off by a crash
         (where / name).write_text("")
-    qs.prune(where, DAY)
-    assert {p.name for p in where.iterdir()} == {"2026-01.jsonl", "notes.txt"}
+    qs.prune(where, today)
+    assert {p.name for p in where.iterdir()} == kept | {"notes.txt"}
+
+
+async def test_the_daily_clean_up_runs_just_after_midnight(where, monkeypatch):
+    waits = []
+
+    async def stop(seconds):
+        waits.append(seconds)
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(qs.asyncio, "sleep", stop)
+    with pytest.raises(asyncio.CancelledError):
+        await qs.prune_daily()
+    assert 60 <= waits[0] <= 24 * 3600 + 60
 
 
 async def test_every_tool_the_server_has_is_on_the_list(running_mcp_server):

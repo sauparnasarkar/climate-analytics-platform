@@ -13,7 +13,7 @@ import os
 import random
 import re
 import tempfile
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +27,7 @@ from .ui_selection import is_error_result
 logger = logging.getLogger(__name__)
 
 OTHER = "(other)"
-KEEP_DAYS = 366
+KEEP_MONTHS = 12
 MAX_NAMED = 10  # a question about more countries records how many, not which
 
 TOOLS = frozenset({
@@ -149,9 +149,14 @@ def write(record: dict[str, Any], where: Path) -> None:
 
 
 def prune(where: Path, today: date) -> None:
+    """A month goes on the first day of the same month a year later. So does any copy that a crash left half-way through `write`: both run without a
+    pause in one event loop, so none found here is still being written."""
     for path in where.glob("????-??.jsonl"):
-        if date.fromisoformat(f"{path.stem}-01") < today - timedelta(days=KEEP_DAYS):
+        first = date.fromisoformat(f"{path.stem}-01")
+        if (today.year - first.year) * 12 + today.month - first.month >= KEEP_MONTHS:
             path.unlink()
+    for path in where.glob(".writing-*"):
+        path.unlink()
 
 
 async def prune_daily() -> None:
@@ -160,7 +165,8 @@ async def prune_daily() -> None:
             prune(where, date.today())
         except (OSError, ValueError) as exc:
             logger.warning("question shapes: could not remove old records (%s)", type(exc).__name__)
-        await asyncio.sleep(24 * 3600)
+        midnight = datetime.combine(date.today() + timedelta(days=1), time(0, 1))
+        await asyncio.sleep(max(60, (midnight - datetime.now()).total_seconds()))
 
 
 def remember(query: str, turn: dict[str, Any], *, follow_up: bool, outcome: str, seconds: float) -> None:
