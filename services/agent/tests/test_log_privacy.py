@@ -4,6 +4,8 @@ import logging
 import os
 import subprocess
 import sys
+import threading
+import time
 from datetime import date
 
 import pytest
@@ -54,21 +56,38 @@ def test_old_lines_go_with_their_tracebacks_and_the_counts_stay():
     assert kept_lines(lines, date(2026, 11, 23)) == [DEMAND, NEW, b"Traceback\n"]
 
 
-def test_the_open_log_keeps_working_after_a_trim(tmp_path):
+def test_no_line_is_lost_when_another_thread_logs_during_a_trim(tmp_path):
     path = tmp_path / "a.log"
-    path.write_bytes(OLD * 3 + NEW)
-    with open(path, "ab", buffering=0) as writer:
-        assert trim(str(path), 30, date(2026, 12, 23)) == 3
-        writer.write(NEW)
-    assert path.read_bytes() == NEW * 2
-    assert trim(str(path), 30, date(2026, 12, 23)) == 0
+    path.write_bytes(OLD * 20000 + NEW)
+    log = os.open(path, os.O_WRONLY | os.O_APPEND)
+    written, stop = [], threading.Event()
+
+    def write():
+        while not stop.is_set():
+            line = b"2026-12-21T10:00:00 line %d\n" % len(written)
+            os.write(log, line)
+            written.append(line)
+
+    writer = threading.Thread(target=write)
+    writer.start()
+    try:
+        assert trim(str(path), 30, [log], date(2026, 12, 23)) == 20000
+        time.sleep(0.05)
+    finally:
+        stop.set()
+        writer.join()
+        os.close(log)
+    got = path.read_bytes().splitlines(keepends=True)
+    assert got[0] == NEW and sorted(got[1:]) == sorted(written) and len(written) > 10
+    assert [p.name for p in tmp_path.iterdir()] == ["a.log"]
+    assert trim(str(path), 30, [], date(2026, 12, 23)) == 0
 
 
 def test_a_line_exactly_at_the_limit_stays_and_a_file_without_dates_is_left_alone(tmp_path):
     assert kept_lines([OLD], date(2026, 11, 1)) == [OLD] and kept_lines([OLD], date(2026, 11, 2)) == []
     path = tmp_path / "b.log"
     path.write_bytes(b"no dates here\n")
-    assert trim(str(path), 30) == 0 and path.read_bytes() == b"no dates here\n"
+    assert trim(str(path), 30, []) == 0 and path.read_bytes() == b"no dates here\n"
 
 
 async def test_nothing_is_trimmed_unless_the_limit_is_set(monkeypatch):
@@ -80,7 +99,7 @@ async def test_nothing_is_trimmed_unless_the_limit_is_set(monkeypatch):
 @pytest.mark.parametrize("mode, left", [("ab", False), ("wb", True)])
 def test_a_process_trims_only_files_opened_for_appending(tmp_path, mode, left):
     log = tmp_path / "out.log"
-    code = "import os,sys;os.write(1,b'2020-01-01 00:00:00 old\\n');from agent import log_retention as r;[r.trim(p,30) for p in r._own_log_files()]"
+    code = "import os,sys;os.write(1,b'2020-01-01 00:00:00 old\\n');from agent import log_retention as r;[r.trim(p,30,f) for p,f in r._own_log_files().items()];os.write(1,b'2099-01-01 00:00:00 later\\n')"
     with open(log, mode) as f:
         subprocess.run([sys.executable, "-c", code], stdout=f, stderr=subprocess.DEVNULL, check=True, env={**os.environ, "PYTHONPATH": "src"})
-    assert (b"old" in log.read_bytes()) is left
+    assert (b"old" in log.read_bytes()) is left and b"later" in log.read_bytes()

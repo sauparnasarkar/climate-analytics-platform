@@ -3,6 +3,8 @@
 import os
 import subprocess
 import sys
+import threading
+import time
 from datetime import date
 from pathlib import Path
 
@@ -18,19 +20,37 @@ def test_old_lines_go_with_what_follows_them():
     assert kept_lines([OLD], date(2026, 11, 1)) == [OLD] and kept_lines([OLD], date(2026, 11, 2)) == []
 
 
-def test_the_open_log_keeps_working_after_a_trim(tmp_path):
+def test_no_line_is_lost_when_another_thread_logs_during_a_trim(tmp_path):
     path = tmp_path / "a.log"
-    path.write_bytes(OLD * 3 + NEW)
-    with open(path, "ab", buffering=0) as writer:
-        assert trim(str(path), 30, date(2026, 12, 23)) == 3
-        writer.write(NEW)
-    assert path.read_bytes() == NEW * 2
+    path.write_bytes(OLD * 20000 + NEW)
+    log = os.open(path, os.O_WRONLY | os.O_APPEND)
+    written, stop = [], threading.Event()
+
+    def write():
+        while not stop.is_set():
+            line = b"2026-12-21T10:00:00 line %d\n" % len(written)
+            os.write(log, line)
+            written.append(line)
+
+    writer = threading.Thread(target=write)
+    writer.start()
+    try:
+        assert trim(str(path), 30, [log], date(2026, 12, 23)) == 20000
+        time.sleep(0.05)
+    finally:
+        stop.set()
+        writer.join()
+        os.close(log)
+    got = path.read_bytes().splitlines(keepends=True)
+    assert got[0] == NEW and sorted(got[1:]) == sorted(written) and len(written) > 10
+    assert [p.name for p in tmp_path.iterdir()] == ["a.log"]
+    assert trim(str(path), 30, [], date(2026, 12, 23)) == 0
 
 
 def test_a_file_without_dates_is_left_alone(tmp_path):
     path = tmp_path / "b.log"
     path.write_bytes(b"no dates here\n")
-    assert trim(str(path), 30) == 0 and path.read_bytes() == b"no dates here\n"
+    assert trim(str(path), 30, []) == 0 and path.read_bytes() == b"no dates here\n"
 
 
 @pytest.mark.parametrize("raw, days", [(None, 30), ("", 30), ("7", 7), ("0", 0), ("x", 30)])

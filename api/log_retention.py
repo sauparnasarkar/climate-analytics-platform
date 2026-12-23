@@ -21,16 +21,17 @@ DEFAULT_DAYS = 30
 _DATE = re.compile(rb"(\d{4}-\d\d-\d\d)[ T]")
 
 
-def _own_log_files() -> list[str]:
-    """The files stdout and stderr go to, if opened for appending as launchd does. Rewriting any other kind would leave the writer at its old place."""
-    paths = []
+def _own_log_files() -> dict[str, list[int]]:
+    """The files stdout and stderr go to, each with its descriptors, if opened for appending as launchd does."""
+    found: dict[str, list[int]] = {}
     for fd in (1, 2):
         try:
             if stat.S_ISREG(os.fstat(fd).st_mode) and fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_APPEND:
-                paths.append(fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).rstrip(b"\0").decode() if hasattr(fcntl, "F_GETPATH") else os.readlink(f"/proc/self/fd/{fd}"))
+                path = fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).rstrip(b"\0").decode() if hasattr(fcntl, "F_GETPATH") else os.readlink(f"/proc/self/fd/{fd}")
+                found.setdefault(path, []).append(fd)
         except OSError:
             continue
-    return list(dict.fromkeys(paths))
+    return found
 
 
 def kept_lines(lines: list[bytes], oldest: date) -> list[bytes]:
@@ -44,17 +45,30 @@ def kept_lines(lines: list[bytes], oldest: date) -> list[bytes]:
     return out
 
 
-def trim(path: str, days: int, today: date | None = None) -> int:
-    """Removes lines more than `days` old, in place so that the open log keeps working. Returns how many went."""
-    with open(path, "r+b") as f:
-        lines = f.readlines()
+def trim(path: str, days: int, fds: list[int], today: date | None = None) -> int:
+    """Removes lines more than `days` old. Returns how many went.
+
+    The kept lines go to a new file, which takes the old one's name, and `fds` (this process's descriptors for the log) are pointed at it. Another thread
+    may log meanwhile: what reached the old file after it was read is copied over, so no line is lost. Rewriting the old file in place would lose it."""
+    with open(path, "rb") as old:
+        lines = old.readlines()
         if not any(_DATE.match(line) for line in lines):
             return 0
         kept = kept_lines(lines, (today or date.today()) - timedelta(days=days))
-        if len(kept) < len(lines):
-            f.seek(0)
-            f.writelines(kept)
-            f.truncate()
+        if len(kept) == len(lines):
+            return 0
+        temporary = f"{path}.trimming"
+        new = os.open(temporary, os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND, stat.S_IMODE(os.fstat(old.fileno()).st_mode))
+        try:
+            with open(new, "ab", closefd=False) as f:
+                f.writelines(kept)
+            os.replace(temporary, path)
+            for fd in fds:
+                os.dup2(new, fd)
+            if late := old.read():
+                os.write(new, late)
+        finally:
+            os.close(new)
     return len(lines) - len(kept)
 
 
@@ -68,10 +82,9 @@ def retention_days(environ=os.environ) -> int:
 async def trim_daily() -> None:
     days = retention_days()
     while days > 0:
-        for path in _own_log_files():
+        for path, fds in _own_log_files().items():
             try:
-                # On the event loop, not in a thread: nothing here logs while the file is rewritten. A few MB take well under a second.
-                if gone := trim(path, days):
+                if gone := trim(path, days, fds):
                     logger.info("log retention: removed %d lines more than %d days old", gone, days)
             except OSError:
                 logger.warning("log retention: could not trim a log file", exc_info=True)
