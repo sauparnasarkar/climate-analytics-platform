@@ -31,6 +31,7 @@ from .graph import _default_checkpointer, build_graph
 from .prompt_limit import PromptTooLargeError
 from .limits import QueryLimiter, QuerySlot, _env_int, client_key
 from .llm import get_llm
+from .log_retention import trim_daily
 from .mcp_client import get_mcp_tools
 from .tracing import configure_logging, new_trace_id, trace_id_var
 
@@ -199,7 +200,9 @@ async def lifespan(app: FastAPI):
     app.state.mcp_tools = mcp_tools
     app.state.llm_choice = _llm_choice_response(allowed, settings.now_iso())
     app.state.graph = await build_graph(llm=llm, mcp_tools=mcp_tools, checkpointer=checkpointer)
+    trimming = asyncio.create_task(trim_daily())
     yield
+    trimming.cancel()
 
 
 # Serializes two near-simultaneous admin writes -- last-write-wins, which is fine for a

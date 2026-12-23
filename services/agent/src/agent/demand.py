@@ -107,6 +107,18 @@ def _listed(name: str) -> list[str]:
     return listed_places(name) + [p for p, pattern in _PLACE.items() if pattern.search(name)] or unrecognised_groups(name) or list(named_regions(name))
 
 
+def loggable_error(error: object, args: dict) -> str:
+    """A failed call's error without anything the model passed on, which can be a visitor's words. A rejected place is named as the lists name it."""
+    text = str(error)
+    if m := _REJECTED.search(text):
+        return f"not in the dataset: {', '.join(_listed(m[1]) or ['(other)'])}"
+    values = [v for a in args.values() for v in (a if isinstance(a, list) else [a]) if isinstance(v, str) and v]
+    for value in sorted(values, key=len, reverse=True):
+        text = text.replace(value, "(removed)")
+    # From the first quote to the last: a name can hold an apostrophe, and a validation error quotes only part of a long value.
+    return " ".join(re.sub(r"['\"].*['\"]", "(removed)", text, flags=re.S).split())[:300]
+
+
 def count(kind: str, names: list[str]) -> None:
     """One line per name per question: `grep -oh "demand .*" <log> | sort | uniq -c | sort -rn` gives the totals."""
     for name in names:

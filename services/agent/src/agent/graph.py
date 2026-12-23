@@ -51,7 +51,7 @@ from pydantic import BaseModel, ValidationError, field_validator
 from .blocs import CountryScopes, bloc_prompt, label_members, look_up, member_notes, named_blocs, needs_several_calls, same_lookup_once, whole_links, widen_calls
 from .cache import cache_key
 from .caveats import mandatory_notes
-from .demand import count, rejected_names, unrecognised_groups
+from .demand import count, loggable_error, rejected_names, unrecognised_groups
 from .follow_up_prompts import follow_up_prompts
 from .follow_ups import follow_up_links
 from .kpis import build_kpis, scenario_lead
@@ -470,7 +470,7 @@ async def tools_node(
             label = progress_label(call["name"], call["args"])
             if tool is None:
                 error_text = f"Unknown tool: {call['name']}"
-                logger.warning("tools_node: %s", error_text)
+                logger.warning("tools_node: the model called a tool that does not exist")  # its name is the model's own text
                 record = ToolCallRecord(
                     tool_name=call["name"], args=call["args"], result={"error": error_text}, progress_label=label
                 )
@@ -485,7 +485,7 @@ async def tools_node(
                 result = _tool_result_from_message(tool_message)
                 status = "error" if is_error_result(result) else "success"
                 if status == "error":
-                    logger.warning("tools_node: %s failed: %s", call["name"], result.get("error"))
+                    logger.warning("tools_node: %s failed: %s", call["name"], loggable_error(result.get("error"), call["args"]))
                 logger.info("tool_call name=%s cache=miss status=%s elapsed=%.3fs", call["name"], status, elapsed)
                 record = ToolCallRecord(tool_name=call["name"], args=call["args"], result=result, progress_label=label)
                 # SPEC.md §15.4: `record.result` stays full (widget source, thread cache); the model
