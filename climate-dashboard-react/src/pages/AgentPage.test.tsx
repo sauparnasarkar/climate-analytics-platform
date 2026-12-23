@@ -322,7 +322,7 @@ describe('AgentPage', () => {
     expect(screen.queryAllByRole('status').filter((el) => el.textContent?.trim())).toHaveLength(0);
   });
 
-  it('shows the answer about a place that is not in the data once, with no card and no category', async () => {
+  it('shows the answer about a place that is not in the data once, in its card, with no category label', async () => {
     const stream = mutableStream();
     const user = userEvent.setup();
     const { rerender } = renderPage();
@@ -334,6 +334,7 @@ describe('AgentPage', () => {
     });
     rerender(page());
     expect(screen.getAllByText(text)).toHaveLength(1);
+    expect(screen.getByText('Answer')).toBeInTheDocument(); // the card's title, as for the agent's other text answers
     expect(screen.queryByText(/recognized yet/)).not.toBeInTheDocument();
     expect(screen.queryByText('Historical trends')).not.toBeInTheDocument();
   });
