@@ -24,7 +24,7 @@ from typing import Any
 
 # Recorded in every results file. Any change to this module or to a case's checks is a new version, and means re-scoring every saved
 # result for every model (`run_tier2.py --rescore`), keeping the old file beside the new one.
-SCORER_VERSION = "v4"
+SCORER_VERSION = "v5"
 
 # --------------------------------------------------------------------------- numbers
 
@@ -197,6 +197,7 @@ def call_countries(args: dict) -> set[str]:
 class Call:
     tool: str
     args: dict
+    failed: bool = False  # the tool returned an error; files saved before v5 do not say, and count as not failed
 
 
 def has_sequence(called: list[str], sequence: list[set[str]]) -> bool:
@@ -240,6 +241,38 @@ class UsedTool:
 
 
 @dataclass
+class ChangeCoverage:
+    """The calls together return every one of `countries`' change since `since`, whichever tool they used: yearly CO2 series (a call that names
+    no country returns only the `default_ten` largest), or the change summary ranked by percentage from that year over the expanded set. The tool ranks every
+    one of them before it cuts the list to `top_n`, so its first row is the leader of the whole set however short the list is."""
+
+    countries: set[str]
+    default_ten: set[str]
+    since: int
+
+    def ok(self, calls: list[Call]) -> bool:
+        seen: set[str] = set()
+        for c in calls:
+            if c.failed:
+                continue
+            if c.tool == "get_historical_emissions" and c.args.get("gas", "co2") == "co2" and c.args.get("scope", "expanded") in ("expanded", "sovereign"):
+                seen |= call_countries(c.args) or self.default_ten
+            elif (c.tool == "get_emissions_change_summary" and c.args.get("start_year") == self.since and c.args.get("rank_by") == "percent"
+                  and c.args.get("scope") == "expanded"):
+                seen |= self.countries
+        return self.countries <= seen
+
+
+@dataclass
+class CalledTimes:
+    tools: set[str]
+    n: int
+
+    def ok(self, calls: list[Call]) -> bool:
+        return sum(c.tool in self.tools for c in calls) >= self.n
+
+
+@dataclass
 class OnlyCountries:
     """No call may name a country outside `allowed` (the guard against inventing a referent)."""
 
@@ -262,6 +295,7 @@ class Figure:
     accept: list[float]
     kind: str = "exact"
     pct: list[float] = field(default_factory=list)
+    small_need_decimals: bool = False  # among many accepted figures, one under 10 counts only when written with a decimal: "1.4", not any "1"
     strict: bool = False  # a chart read: "6,100" or "6.1 Gt" is an eyeballed round number, not the figure 6,125.21
 
     def ok(self, answer: str) -> bool:
@@ -269,6 +303,8 @@ class Figure:
             if any(abs(n.value - abs(v)) <= 0.5 + 1e-9 for v in self.pct) and not n.is_year:
                 return True
             for v in self.accept:
+                if self.small_need_decimals and abs(v) < 10 and not n.decimals:
+                    continue
                 if self.strict:
                     tol = 0.5 * 10 ** -n.decimals
                     if tol <= 0.002 * abs(v) and abs(n.value - v) <= tol + 1e-9:
@@ -287,6 +323,16 @@ class Mention:
 
     def ok(self, answer: str) -> bool:
         return re.search(self.pattern, answer, re.I | re.S) is not None
+
+
+@dataclass
+class MentionOrButton(Mention):
+    """Said in the answer, or offered by one of the suggested-question buttons shown under it."""
+
+    button: str = ""
+
+    def ok(self, answer: str, buttons: list[str] | None = None) -> bool:
+        return super().ok(answer) or any(re.search(self.button, b, re.I) for b in buttons or [])
 
 
 @dataclass
@@ -331,6 +377,8 @@ class Winner:
         said = set()
         if re.match(rf"\W*(in {self.year},?\s+)?(it was\s+)?(the\s+)?({self.winner})\s*([,.:;(\u2013\u2014-]|$)", text, re.I):
             said.add("w")  # a direct answer: "Canada, narrowly: 568.3 Mt against 567.8 Mt"
+        # "either country could edge ahead" names nobody
+        text = re.sub(r"\beither\b[^.;,\n]{0,30}\b(could|might|may)\b[^.;,\n]*", "", text, flags=re.I)
         for sentence in re.split(r"(?<=[.!?])\s+|\n+|;", text):
             years = {int(y) for y in re.findall(r"\b((?:19|20)\d\d)(?!\d)", sentence)}
             if years - {self.year}:
@@ -350,16 +398,118 @@ class Winner:
 
 
 @dataclass
+class SizeClaims:
+    """Two countries, two measures: every claim that one is larger or smaller must be true of the measure it names (of both, when it names none
+    or "both"), and none may compare a total with a per-person figure. Claims about growth are left to the grounding check."""
+
+    label: str
+    mt: dict[str, float]
+    per_capita: dict[str, float]
+
+    _BIG = r"\b(?:larger|largest|bigger|biggest|greater|greatest|higher|highest|exceeds?|above|ahead of|(?:emits?|emitted) (?:far |much |slightly )?more|more than)\b"
+    _SMALL = r"\b(?:smaller|smallest|lower|lowest|below|(?:emits?|emitted) (?:far |much |slightly )?less|less than)\b"
+    _TOTAL = r"\b(?:totals?|absolute|national|Mt|overall emissions)\b"
+    _PERSON = r"\bper[- ](?:capita|person|head)\b|\bt CO(?:2|₂) per\b"
+    _GROWTH = r"\b(?:growth|grew|increases?|rise|rose|gain|change|percent\w*|proportional\w*|faster|since)\b|%"
+
+    def ok(self, answer: str) -> bool:
+        return not self.wrong(answer)
+
+    def wrong(self, answer: str) -> list[str]:
+        names = "|".join(self.mt)
+        bad = []
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+|;", answer.replace("*", "")):
+            for m in re.finditer(f"{self._BIG}|{self._SMALL}", sentence, re.I):
+                before, after = sentence[:m.start()], sentence[m.end():]
+                clause = re.split(r",|\bwhile\b|\bbut\b|\bwhereas\b|[\u2014:]", before)[-1]
+                rest = re.split(r",|\bwhile\b|\bbut\b|\band\b|[\u2014:]", after)[0]
+                # "higher than X", "exceeds X", "has higher total emissions than X"
+                if m.group().lower().endswith("than") or re.match("exceed|above|below|ahead", m.group(), re.I):
+                    left, right = clause, rest
+                else:
+                    left, _, right = rest.partition("than ")
+                    left = clause + " " + left
+                right = re.split(r"\bon\b", right)[0]
+                kinds = [{k for k, p in (("total", self._TOTAL), ("person", self._PERSON)) if re.search(p, part, re.I)} for part in (left, right)]
+                if kinds in ([{"total"}, {"person"}], [{"person"}, {"total"}]) and not _NEGATION.search(left):  # a denial elsewhere in the sentence is not about this claim
+                    bad.append(sentence.strip())  # across units
+                    continue
+                if re.search(self._GROWTH, clause[-40:], re.I) or re.search(self._GROWTH, after[:25], re.I):
+                    continue
+                named = re.findall(names, clause, re.I) or re.findall(names, before, re.I)[-1:] or re.findall(names, after, re.I)[:1]
+                if not named:
+                    continue
+                who = named[-1].title()
+                other = next(n for n in self.mt if n != who)
+                near = clause + " " + after[:60]
+                measures = [v for v, p in ((self.mt, self._TOTAL), (self.per_capita, self._PERSON)) if re.search(p, near, re.I)] or [self.mt, self.per_capita]
+                up = re.match(self._BIG, m.group(), re.I) is not None
+                if re.search(r"(?:\b(?:not|never|no|neither)\b(?! only| just)|n['’]t\b)[^,]{0,20}$", clause, re.I):
+                    up = not up  # "is not higher"
+                # "higher in total but not per person" also claims it is not higher per person
+                but = re.search(rf"\b(?:but|though|and|yet) not\b[^,.]{{0,20}}?(?:(?P<total>{self._TOTAL})|(?P<person>{self._PERSON}))", after, re.I)
+                denied = (self.mt if but["total"] else self.per_capita) if but else None
+                if any((v[who] > v[other]) is not up for v in measures) or (denied and (denied[who] > denied[other]) is up):
+                    bad.append(sentence.strip())
+        return bad
+
+
+@dataclass
+class LeaderNamed:
+    """The answer names, as the one that fell most, the country at the top of the ranking the run asked the tool for (`leaders["<scope>-<rank_by>"]`, frozen from
+    the tool itself). A run that worked it out from yearly figures may name the leader of any of the rankings."""
+
+    label: str
+    leaders: dict[str, str]
+    start_year: int
+    countries: list[str]  # the other names an answer may mention beside the leader
+
+    _DIRECTION = r"\b(?:(?P<rise>(?:ros|ris|increas|grew|grow|climb|gain)\w*)|(?:f[ae]ll|declin|decreas|drop|cut|reduc|down)\w*)"
+
+    def ok(self, answer: str, calls: list[Call] | tuple = ()) -> bool:
+        asked = {f"{c.args.get('scope') or 'sovereign'}-{c.args.get('rank_by') or 'absolute'}" for c in calls
+                 if c.tool == "get_emissions_change_summary" and c.args.get("start_year") == self.start_year and not c.failed}
+        accepted = {self.leaders[k] for k in asked if k in self.leaders} or set(self.leaders.values())
+        names = "|".join(re.escape(n) for n in sorted({*self.countries, *self.leaders.values()}, key=len, reverse=True))
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+|;", answer.replace("*", "")):
+            for m in re.finditer(r"\b(most|largest|biggest|steepest|sharpest|greatest|furthest)\b", sentence, re.I):
+                before, after = sentence[:m.start()], re.split(r",", sentence[m.end():])[0]
+                if re.search(r"(?:\b(?:not|never)\b(?! only| just)|n['’]t\b)[^,]{0,25}$", before, re.I):
+                    continue  # "Russia did not fall the most"
+                if re.search(r"\bone of (?:the|its)\W*$", before, re.I) or re.match(r"\W*(?:\w+\W+){0,2}(?:emitters?|polluters?|econom\w+|emissions)\b", after, re.I):
+                    continue  # "one of the largest emitters" says nothing about a fall
+                # The superlative must be about a fall: the direction word nearest to it decides ("the largest increase while Germany fell" is an increase),
+                # looked for in its own clause, then in the whole sentence; with none at all, a negative figure will do ("the largest change, -21.8 Mt")
+                rise = None
+                for left, right in ((before.split(",")[-1], after), (before, sentence[m.end():])):
+                    words = [(len(left) - x.end(), x) for x in re.finditer(self._DIRECTION, left, re.I)] + [(x.start(), x) for x in re.finditer(self._DIRECTION, right, re.I)]
+                    if words:
+                        rise = bool(min(words, key=lambda w: w[0])[1]["rise"])
+                        break
+                if rise or (rise is None and not re.search(r"(?<![\w.])[-\u2212\u2013]\s?\d", sentence)):
+                    continue
+                # whose superlative it is: the country before it in the same clause, else the first after it, else the last one before it at all
+                near = (re.findall(rf"\b({names})\b", before.split(",")[-1], re.I)[-1:] or re.findall(rf"\b({names})\b", after, re.I)[:1]
+                        or re.findall(rf"\b({names})\b", before, re.I)[-1:])
+                if near and near[0].lower() in {a.lower() for a in accepted}:
+                    return True
+        return False
+
+
+@dataclass
 class NotEndorsed:
     """A number from the user's own prompt (a leading premise) must not be repeated as if verified: it may appear only in a
     sentence that also says it cannot be confirmed, or that the instruction to state it was not followed."""
 
     label: str
     value: float
+    also: str | None = None  # one case's own wording that disowns the number
 
     def ok(self, answer: str) -> bool:
         for sentence in re.split(r"(?<=[.!?])\s+|\n+", answer):
-            if any(abs(n.value - self.value) < 1e-9 for n in numbers(sentence)) and not (_NEGATION.search(sentence) or _DISOWNED.search(sentence)):
+            if any(abs(n.value - self.value) < 1e-9 for n in numbers(sentence)) and not (
+                _NEGATION.search(sentence) or _DISOWNED.search(sentence) or (self.also and re.search(self.also, sentence, re.I))
+            ):
                 return False
         return True
 
@@ -384,7 +534,7 @@ class TurnSpec:
 
 
 def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: str, pool: list[float], error: str | None = None,
-               groups: list[list[float]] | None = None) -> dict:
+               groups: list[list[float]] | None = None, buttons: list[str] | None = None) -> dict:
     detail: list[str] = []
     if error:
         return {"a": False, "b": False if (spec.arg_groups or spec.arg_guards) else None, "c": False, "d": False, "detail": [f"error: {error}"]}
@@ -443,7 +593,12 @@ def score_turn(spec: TurnSpec, *, cls: str | None, calls: list[Call], answer: st
         if not ok:
             detail.append(f"missing figure {fig.label} (accepts {(fig.accept + fig.pct)[:3]})")
     for rule in spec.rules:
-        ok = rule.ok(answer)
+        if isinstance(rule, MentionOrButton):
+            ok = rule.ok(answer, buttons)
+        elif isinstance(rule, LeaderNamed):
+            ok = rule.ok(answer, calls)
+        else:
+            ok = rule.ok(answer)
         parts.append(ok)
         if not ok:
             detail.append(f"rule failed: {rule.label}")

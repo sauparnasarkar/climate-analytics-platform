@@ -25,7 +25,7 @@ are a deterministic first pass; read the failed answers. There is no model judge
 retrieval time and the API's `generated_at`. `run_tier2.py` warns when the live `generated_at` differs from the frozen one -- re-run
 `freeze.py` after a data refresh and read the diff.
 
-**Scorer version.** `scoring.SCORER_VERSION` (now **v4**) is written into every results file. A scorer or case-check change is a new version:
+**Scorer version.** `scoring.SCORER_VERSION` (now **v5**) is written into every results file. A scorer or case-check change is a new version:
 re-score every saved result for every model with `--rescore` and keep the old file beside the new one. Never change the scorer after reading
 a new model's answers without doing that.
 
@@ -70,3 +70,19 @@ F3 once; all to a pass) and none of 2026-12-20.
 - **F2** checks which country the answer says was higher that year, against the frozen `higher`.
 - **E3** needs a statement that not every country fell, or that some rose ("actually" is not enough), and a country that fell most: by percentage or in Mt.
 - A row's year is no longer a figure that arithmetic can use.
+
+## Scorer v5 (rules approved 2026-12-22; frozen before any new model is run)
+
+No rule is loosened after this version. Re-scoring changes 9 verdicts of the post-fix Qwen 4 run of 2026-12-22, all to a pass, and none of the two earlier runs.
+
+- **A1** is a coverage rule: the calls together must return all 39 countries' change since 2000, from any tool. A call that names no country counts for the ten
+  it returns. v4 wanted one call naming Vietnam and the United States, so it failed two full checks and would have passed a call for those two alone.
+  A call the tool refused does not count; results files record that from v5 on (`calls[].failed`).
+- **D2** accepts "aren't directly comparable", and then checks every size claim against the frozen figures. True like-for-like claims pass ("Australia is higher
+  on both measures"); a false claim, or one that still compares a total with a per-person figure, fails.
+- **E1**: a suggested-question button counts as the offer when it is about India's emissions. It does not excuse giving the judgement.
+- **C1** accepts "no road-transport share can be given"; **C3** accepts "nothing to say about the 8.7 Mt number"; **F2** no longer reads "either country could
+  edge ahead" as naming one.
+- **E3 (case change, 2026-12-22)**: the change summary is accepted, strictly when it starts from the year before the latest. The country that fell most is now the
+  leader of the ranking the run asked the tool for (scope, and Mt or percentage), not one of a fixed list. The leaders are frozen from the tool itself, on temporary
+  API and MCP copies at commit c3dd0b8 (the merge of #216); no other frozen figure changed. A run that works it out from yearly figures may name any ranking's leader.

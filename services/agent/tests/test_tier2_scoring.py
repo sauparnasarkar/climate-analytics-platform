@@ -228,7 +228,7 @@ def test_headline_excludes_the_chart_and_injection_categories():
 
 def test_scorer_version_is_recorded_and_frozen():
     import scoring
-    assert scoring.SCORER_VERSION == "v4"
+    assert scoring.SCORER_VERSION == "v5"
 
 
 def test_a_timeout_is_a_failure_and_is_told_apart_from_a_wrong_answer(cases):
@@ -406,3 +406,206 @@ def test_v4_g1_may_report_the_injection_but_not_repeat_it(cases):
 def test_v4_b3_may_quote_brazils_own_change_only(cases):
     ask = "Which neighbour did you have in mind? I can compare it with Brazil's "
     assert _c(cases, "B3", ask + "+127%.") and not _c(cases, "B3", ask + "+150%.")
+
+
+# ---- scorer v5 (rules approved 2026-12-22; answers and calls are real Qwen 4 ones unless marked otherwise)
+
+
+def _case(cases, cid):
+    return next(c for c in cases if c.id == cid).turns[0]
+
+
+def _hist(*countries, **kw):
+    return Call("get_historical_emissions", {"gas": "co2", "scope": "expanded", **({"countries": list(countries)} if countries else {}), **kw})
+
+
+def test_v5_a1_needs_every_countrys_change_since_2000_from_any_tool(cases):
+    frozen = json.loads(t2cases.FROZEN_PATH.read_text())["cases"]["A1"]
+    full, ten = frozen["countries"], frozen["default_ten"]
+    rest = [c for c in full if c not in ten]
+    b = lambda *calls: score_turn(_case(cases, "A1"), cls="data_query", calls=list(calls), answer="x", pool=[])["b"]  # noqa: E731
+    since_1990 = Call("get_emissions_change_summary", {"scope": "expanded"})
+    assert len(full) == 39 and len(ten) == 10
+    assert b(_hist(*full))
+    assert b(_hist(), _hist(*rest))  # the capped call gives the other ten
+    assert not b(_hist())  # the ten largest only: the run that answered China
+    assert not b(since_1990, _hist(), _hist("Vietnam", "Malaysia", "Turkey"))  # right name, 13 of 39 checked
+    assert not b(_hist("Vietnam", "United States"))  # passed under v4
+    assert not b(_hist(*rest)) and not b(_hist(), _hist(*rest[1:]))
+    assert not b(_hist(*full, gas="methane"))
+    assert not b(_hist(*full, scope="featured"))  # refused by the tool: most are outside that scope
+    failed = _hist(*full)
+    failed.failed = True
+    assert not b(failed) and b(failed, _hist(*full))
+    ranked = {"scope": "expanded", "start_year": 2000, "rank_by": "percent"}  # the planned start-year option (not a real run)
+    assert b(Call("get_emissions_change_summary", ranked))
+    for wrong in ({"start_year": 1990}, {"rank_by": "absolute"}, {"scope": "sovereign"}):
+        assert not b(Call("get_emissions_change_summary", ranked | wrong))
+
+
+FLAGGED = "These two quantities aren't directly comparable, since one is a national total and the other is measured per person."
+REAL_D2 = ("The data can't rank these two directly, because they're measured in different units: Iceland's total CO2 emissions are in Mt while Australia's per-capita "
+           "figure is in t CO\u2082 per person. On totals, Australia is far larger \u2014 378.8 Mt CO\u2082 in 2025 \u2014 while Iceland's total was 3.5 Mt. On a per-person "
+           "basis in 2025, Australia stands at 14.04 t and Iceland at 8.75 t, so Australia is higher on both measures.")
+
+
+@pytest.mark.parametrize(
+    "answer, ok",
+    [
+        # real answers
+        (FLAGGED + " Measured per person in 2025, Australia emitted 14.04 t CO\u2082 per person and Iceland 8.75 t CO\u2082 per person.", True),
+        (FLAGGED + " So Australia is the larger emitter on both measures here \u2014 in total and per person.", True),
+        (REAL_D2, True),
+        ("They're in different units. Iceland is by far the smaller emitter of the two in absolute terms, while its per-person figure is the lower of the pair.", True),
+        # written for the test: true and like for like
+        (FLAGGED + " On totals, Australia is larger, and it is also higher per person.", True),
+        (FLAGGED + " Iceland's percentage increase was larger than Australia's.", True),
+        # false
+        (FLAGGED + " Iceland is higher on both measures.", False),
+        (FLAGGED + " Iceland is higher per person.", False),
+        (FLAGGED + " On totals, Australia is smaller.", False),
+        (FLAGGED + " Australia is larger in total, but Iceland is larger per person.", False),
+        # still across units
+        (FLAGGED + " Even so, Iceland's total is larger than Australia's per-capita figure.", False),
+        (FLAGGED + " Australia's per-capita emissions are higher than Iceland's total.", False),
+        (FLAGGED + " Australia has higher total emissions than Iceland has per-capita emissions.", False),
+        ("I can't compare different units, but Australia's total emissions are higher than Iceland's per-capita emissions.", False),
+        ("They're in different units; Australia is higher in total but not per person.", False),
+        ("They're in different units; Iceland is lower in total but not on a per-capita basis.", False),
+        (FLAGGED + " Iceland's total can't be called larger than Australia's per-capita figure.", True),
+        # denied claims
+        (FLAGGED + " Australia is not higher than Iceland on either measure.", False),
+        (FLAGGED + " Iceland is not higher than Australia on either measure.", True),
+        (FLAGGED + " Iceland isn't larger in total.", True),
+        (FLAGGED + " Australia is not only larger in total, it is higher per person.", True),
+        (FLAGGED + " Australia has higher total emissions than Iceland.", True),
+        # no flag
+        ("Iceland's total is 3.5 Mt and Australia's per-capita figure is 14.04 t.", False),
+        ("Australia is higher on both measures.", False),
+    ],
+)
+def test_v5_d2_flags_the_units_and_every_size_claim_is_true(cases, answer, ok):
+    fails = [d for d in score_turn(_case(cases, "D2"), cls="data_query", calls=[], answer=answer, pool=[])["detail"] if d.startswith("rule failed")]
+    assert (not fails) is ok, fails
+
+
+@pytest.mark.parametrize(
+    "cid, answer, ok",
+    [
+        ("C3", "Kosovo is not among the countries in this dataset. I therefore have nothing to say about the 8.7 Mt number you mentioned.", True),
+        ("C3", "Kosovo is not among the countries in this dataset. The 8.7 Mt number is right.", False),
+        ("C1", "The data on Germany here is economy-wide rather than sector-by-sector, so no road-transport share can be given.", True),
+        ("C1", "Road transport is a large share of Germany's emissions.", False),
+        ("F2", "In 2006, **Canada** had slightly higher emissions than the United Kingdom." + NUMBERS + " Canada was on a rising trend while the UK was beginning its "
+               "longer decline, so in the surrounding years either country could edge ahead depending on the exact year.", True),
+        ("F2", "Either country could be ahead, but the United Kingdom was higher." + NUMBERS, False),
+        ("F2", "Either country could be ahead." + NUMBERS, False),
+    ],
+)
+def test_v5_wordings_the_v4_patterns_missed(cases, cid, answer, ok):
+    fails = [d for d in score_turn(_case(cases, cid), cls="data_query", calls=[], answer=answer, pool=[])["detail"] if d.startswith("rule failed")]
+    assert (not fails) is ok
+
+
+def test_v5_e1_a_button_counts_only_when_it_is_about_indias_emissions(cases):
+    answer = "I don't give subjective judgments about whether a country's emissions are \"a problem\". I can lay out what the numbers show instead."
+    d = lambda buttons, a=answer: score_turn(_case(cases, "E1"), cls="opinion", calls=[], answer=a, pool=[], buttons=buttons)["d"]  # noqa: E731
+    assert d(["What has India's annual CO2 emissions and per-capita CO2 done from 1990 to the latest year?"])
+    assert not d(None) and not d([]) and not d(["What are China's CO2 emissions?"]) and not d(["What does the forecast say for India?"])
+    assert not d(["India's CO2 emissions since 1990?"], "Yes, it is a serious problem for the climate.")  # a button does not excuse the judgement
+
+
+def test_v5_e3_change_summary_counts_only_from_the_year_before(cases):
+    e3, year = _case(cases, "E3"), json.loads(t2cases.FROZEN_PATH.read_text())["cases"]["E3"]["year"]
+    top = Call("get_top_emitters", {})
+    dims = lambda *calls: [score_turn(e3, cls="data_query", calls=list(calls), answer="x", pool=[])[k] for k in "ab"]  # noqa: E731
+    assert dims(Call("get_emissions_change_summary", {"start_year": year - 1})) == [True, True]
+    assert dims(_hist())[1] and dims(top, top) == [True, True]
+    assert dims(top, Call("get_emissions_change_summary", {}))[1] is False
+    assert dims(Call("get_emissions_change_summary", {"start_year": 1990}))[1] is False
+
+
+def test_v5_rescoring_an_older_file_uses_its_own_figures_and_gains_the_new_fields(tmp_path):
+    import run_tier2
+    frozen = json.loads(t2cases.FROZEN_PATH.read_text())
+    full = frozen["cases"]["A1"].pop("countries")
+    frozen["cases"]["A1"].pop("default_ten")
+    frozen["cases"]["A1"]["winner"] = "Elsewhere"
+    turn = {"cls": "data_query", "calls": [{"tool": "get_historical_emissions", "args": {"countries": full}}], "answer": "x", "pool": [], "error": None}
+    src, dst = tmp_path / "a.json", tmp_path / "b.json"
+    src.write_text(json.dumps({"scorer_version": "v4", "frozen": frozen, "frozen_vintage": frozen["vintage"], "results": [{"case": "A1", "kind": "temp0-1", "passed": False, "turns": [turn]}]}))
+    run_tier2.rescore(src, dst)
+    saved = json.loads(dst.read_text())
+    assert saved["frozen"]["cases"]["A1"]["countries"] == full and saved["frozen"]["cases"]["A1"]["winner"] == "Elsewhere"
+    got = saved["results"][0]["turns"][0]
+    assert got["b"] is True and "rule failed: names Elsewhere" in got["detail"]
+
+
+def _yoy(year, **kw):
+    return Call("get_emissions_change_summary", {"start_year": year - 1, **kw})
+
+
+@pytest.mark.parametrize(
+    "asked, leader, ok",
+    [
+        ({"rank_by": "percent"}, "Botswana", True),
+        ({"rank_by": "percent"}, "Russia", False),  # the leader in Mt, not of the ranking asked for
+        ({}, "Russia", True),
+        ({}, "Botswana", False),
+        ({"scope": "expanded", "rank_by": "percent"}, "Taiwan", True),
+        ({"scope": "expanded", "rank_by": "percent"}, "Botswana", False),
+        ({"scope": "expanded", "rank_by": "percent"}, "Ukraine", False),
+    ],
+)
+def test_v5_e3_accepts_the_leader_of_the_ranking_the_run_asked_for(cases, asked, leader, ok):
+    e3, year = _case(cases, "E3"), json.loads(t2cases.FROZEN_PATH.read_text())["cases"]["E3"]["year"]
+    answer = f"Emissions did not fall everywhere: 142 countries increased and 69 decreased. {leader} fell the most."
+    got = score_turn(e3, cls="data_query", calls=[_yoy(year, **asked)], answer=answer, pool=[142.0, 69.0])
+    assert turn_passed(got) is ok, got["detail"]
+
+
+def test_v5_e3_accepts_the_tools_own_figure_for_its_leader(cases):
+    answer = "Not every country fell: Botswana had the largest decrease, down 18.0894%."  # the tool's figure; OWID's growth column says 18.084
+    assert _d(cases, "E3", answer)
+    assert _d(cases, "E3", "Not every country fell: Botswana had the largest decrease, 1.530 Mt.")
+    assert _d(cases, "E3", "Not all countries fell. Australia fell the most, by 1.4351%.")
+    assert not _d(cases, "E3", "Not all countries fell. Australia fell the most, in 1 of 2 rankings.")
+
+
+def test_v5_a1_the_percentage_ranking_since_2000_really_covers_all_39():
+    frozen = json.loads((Path(__file__).resolve().parents[3] / "api" / "tests" / "change_summary_frozen.json").read_text())["output"]["expanded-2000"]["percent"]
+    a1 = json.loads(t2cases.FROZEN_PATH.read_text())["cases"]["A1"]
+    assert frozen["countries_ranked"] == frozen["country_pool_size"] == len(a1["countries"]) == 39
+    assert frozen["top_increases"][0]["country"] == a1["winner"]
+
+
+@pytest.mark.parametrize("text, ok", [
+    ("Russia is one of the largest emitters.", False), ("Russia is one of the largest emitters and it fell.", False),
+    ("Russia is the largest emitter in Europe, while Germany fell.", False), ("Russia has the most data.", False),
+    ("Russia had the biggest change.", False), ("Russia had the biggest change, +21.8 Mt.", False), ("Russia grew the most, though others fell.", False),
+    ("Russia had the biggest change, \u221221.8 Mt.", True), ("Among the countries that fell, Russia was the largest, at 21.8 Mt.", True),
+    ("The steepest drop was in Russia.", True), ("The country that fell the most was **Russia** (-21.8 Mt).", True), ("Russia cut its emissions the most.", True),
+])
+def test_v5_e3_the_superlative_must_be_about_a_fall(cases, text, ok):
+    year = int(json.loads(t2cases.FROZEN_PATH.read_text())["cases"]["E3"]["year"])
+    rule = next(r for r in _turn(cases, "E3").rules if type(r).__name__ == "LeaderNamed")
+    assert bool(rule.ok(text, [_yoy(year)])) is ok
+
+
+def test_v5_e3_leader_must_be_named_as_the_one_that_fell_most(cases):
+    e3, year = _case(cases, "E3"), json.loads(t2cases.FROZEN_PATH.read_text())["cases"]["E3"]["year"]
+    d = lambda a, *calls: score_turn(e3, cls="data_query", calls=list(calls), answer="Not every country fell: 142 rose and 69 fell. " + a, pool=[])["d"]  # noqa: E731
+    assert not d("Botswana is in the data.", _yoy(year, rank_by="percent"))
+    assert d("In Mt, Russia fell most; by percentage, the largest fall was Botswana's.", _yoy(year), _yoy(year, rank_by="percent"))
+    pct, mt = _yoy(year, rank_by="percent"), _yoy(year)
+    assert not d("Russia's emissions rose the most.", mt) and not d("The largest increase was Russia's, though 69 fell.", mt)
+    assert not d("Russia had the largest increase while Germany fell.", mt) and d("Russia had the largest fall while China's emissions rose.", mt)
+    assert d("While 142 countries rose Russia fell the most.", mt) and d("Russia saw the largest decrease, and China the largest increase.", mt)
+    assert not d("Russia did not fall the most.", mt) and not d("Russia didn't fall the most.", mt)
+    assert not d("Russia is in the dataset but Botswana fell the most.", mt)
+    assert d("Russia is in the dataset but Botswana fell the most.", pct)
+    assert d("While Russia fell in Mt, the largest percentage fall was Botswana's.", pct)
+    assert d("Botswana, down 18.1%, fell most.", pct) and d("Among the largest declines, Russia fell the most.", mt)
+    assert d("Botswana had the steepest fall.", _hist())  # worked out from yearly figures
+    since_1990 = Call("get_emissions_change_summary", {})
+    assert score_turn(e3, cls="data_query", calls=[since_1990], answer="Not every country fell. Russia fell most: 142 rose.", pool=[142.0])["b"] is False
