@@ -161,7 +161,8 @@ template in [`deploy/launchd/`](deploy/launchd/README.md), behaviour in [`pipeli
 1. **Back up and download** `data/owid-co2-data.csv` (`data/owid-co2-data.csv.bak-YYYYMMDD`); a download under ~5 MB restores the backup and stops.
 2. **Week 1** notebook with its validation against the backup. A hard failure restores the backup and skips the notebooks;
    a soft flag (e.g. an unusual row-count change) continues and is reported.
-3. **Weeks 2–5** notebooks (features, models, forecasts, scenarios), executed in place.
+3. **Weeks 2–5** notebooks (features, models, forecasts, scenarios). Like week 1, they are executed to copies in
+   `data/notebook-runs/` (untracked), so the committed notebooks stay unchanged.
 4. **Area 2 pipeline** (`python -m pipeline.run --source all`), after the notebooks so the scenario stage reads this run's
    scenarios. It also runs after a notebook failure (its own failure domain).
 5. **API restart** (`com.ghgemissions.uvicorn` only, a few seconds of failed requests), so it loads the refreshed files:
