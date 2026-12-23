@@ -62,7 +62,7 @@ def report(rs: list[dict[str, Any]], first: date, last: date) -> str:
         ("Places", (p for r in rs for p in r["places"])), ("Regions and groups", (g for r in rs for g in r["groups"])), ("Fixed sentences added", (n for r in rs for n in r["notes"])),
         ("Tool errors", (c["failed"] for r in rs for c in r["tools"] if "failed" in c)), ("Answer time", (r["time"] for r in rs)),
     ):
-        out += ["", f"**{title}:** " + (", ".join(f"{v} {n}" for v, n in Counter(values).most_common(15)) or "none")]
+        out += ["", f"**{title}:** " + (", ".join(f"{v} {n}" for v, n in sorted(Counter(values).items(), key=lambda vn: (-vn[1], vn[0]))[:15]) or "none")]
     return "\n".join(out)
 
 

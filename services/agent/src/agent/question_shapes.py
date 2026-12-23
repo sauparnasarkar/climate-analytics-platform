@@ -40,7 +40,7 @@ CLASSES = frozenset({"off_topic", "opinion", "general_climate", "data_query"})
 # Our field -> (the arguments it is read from, the first one given; the values it may hold).
 CATEGORIES = {
     "scope": (("scope", "view"), frozenset({"featured", "expanded", "sovereign", "single", "global"})),
-    "gas": (("gas", "gas_scope", "variant", "source"), frozenset({"co2", "methane", "nitrous_oxide", "total", "fossil", "owid_co2", "primap_ghg"})),
+    "gas": (("gas", "gas_scope", "variant", "source"), frozenset({"co2", "methane", "nitrous_oxide", "total_ghg", "total", "fossil", "owid_co2", "primap_hist", "primap_ghg"})),
     "rank": (("rank_by", "sort_by"), frozenset({"absolute", "percent", "actual_2020", "forecast_2030", "forecast_2035", "forecast_2040", "pct_change_2020_2040", "BAU", "Moderate", "Aggressive"})),
 }
 YEARS = {"start": ("start_year", "since_year"), "end": ("end_year", "year")}
@@ -48,6 +48,7 @@ YEARS = {"start": ("start_year", "since_year"), "end": ("end_year", "year")}
 ERRORS = (
     ("not in dataset", re.compile(r"is not among the countries in this dataset")), ("ambiguous name", re.compile(r"could mean more than one country")),
     ("outside scope", re.compile(r"exists but is outside")), ("no data for year", re.compile(r"No data for year|No country shares are published for")),
+    ("unavailable", re.compile(r"Climate data is currently unavailable")),
     ("unknown tool", re.compile(r"^Unknown tool: ")), ("rejected", re.compile(r"^Error executing tool \w+: |validation error")),
 )
 NOTES = (

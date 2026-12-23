@@ -152,10 +152,20 @@ def test_the_fixed_sentences_are_recognised_as_the_code_writes_them():
 
 @pytest.mark.parametrize("error, kind", [
     (ERROR + "'Jo' is not among the countries in this dataset. Call list_countries", "not in dataset"), (ERROR + "'Korea' could mean more than one country in this dataset.", "ambiguous name"),
-    (ERROR + "No data for year 1700.", "no data for year"), ("Unknown tool: find_jo", "unknown tool"), (ERROR + "Jo is wrong", "rejected"), ("Error executing tool get_historical_emissions", "crash"),
+    (ERROR + "No data for year 1700.", "no data for year"), ("Unknown tool: find_jo", "unknown tool"), (ERROR + "Climate data is currently unavailable: x", "unavailable"), (ERROR + "Jo is wrong", "rejected"), ("Error executing tool get_historical_emissions", "crash"),
 ])
 def test_the_kind_of_a_tool_error(error, kind):
     assert _shape({"tool_calls": [_record({}, error)]})["tools"][0]["failed"] == kind
+
+
+@pytest.mark.parametrize("field, args", [
+    *(("scope", {"scope": v}) for v in ("featured", "expanded", "sovereign")), *(("scope", {"view": v}) for v in ("single", "global")),
+    *(("gas", {"gas": v}) for v in ("co2", "methane", "nitrous_oxide")), *(("gas", {"gas_scope": v}) for v in ("co2", "total_ghg")), *(("gas", {"variant": v}) for v in ("total", "fossil")),
+    *(("gas", {"source": v}) for v in ("owid_co2", "primap_hist", "primap_ghg")), *(("rank", {"sort_by": v}) for v in ("BAU", "Moderate", "Aggressive")),
+    *(("rank", {"rank_by": v}) for v in ("absolute", "percent", "actual_2020", "forecast_2030", "forecast_2035", "forecast_2040", "pct_change_2020_2040")),
+])
+def test_every_value_a_tool_accepts_is_on_its_list(field, args):
+    assert _shape({"tool_calls": [_record(args)]})["tools"][0][field] == next(iter(args.values()))
 
 
 def test_more_than_ten_countries_are_counted_not_named():
