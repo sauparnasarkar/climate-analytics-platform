@@ -1483,3 +1483,9 @@ New member lists are added when visitors ask for them, but the log never holds q
 ### 15.24 Figures for one country's scenarios (2026-12-23)
 
 "How do the scenarios compare for India's emissions?" was answered with "no specific values are available to quote": `get_scenario_projection` was the one scenario tool without key figures. It now has them: the last observed year, and each pathway's first-year, 2030 and final-year value with the change since the last observed year. The cumulative-impact figures now carry `kind` (§15.22) and their unit too.
+
+### 15.25 What the log may hold, and for how long (2026-12-23)
+
+**No visitor's words.** The warning for a failed tool call carried the server's message, with the name the model had passed, next to a trace id. It now goes through `demand.loggable_error`: a rejected place is named only as the fixed lists name it, otherwise "(other)"; from any other error the arguments and everything in quotes are removed. The model and the visitor still get the full message. A tool name the model made up is not logged.
+
+**30 days.** `log_retention.py` removes older lines from the service's own two log files at startup and once a day. The access log has a visitor's IP address on every question. `deploy/launchd/ghg-agent-launch.sh` sets `AGENT_LOG_RETENTION_DAYS=30`; without it nothing is removed. The demand counts (§15.23) are kept longer: they hold nothing about who asked.
