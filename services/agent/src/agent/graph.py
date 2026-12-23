@@ -38,6 +38,7 @@ from langchain_core.exceptions import OutputParserException
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import BaseTool
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_openai import ChatOpenAI
 from openai import LengthFinishReasonError
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -56,7 +57,8 @@ from .data_years import LatestYear, last_year_note, year_prompt
 from .llm import get_llm
 from .regions import allowed_countries, classification_note, countries_in, keep_region, label_cut, region_fallback, region_label
 from .mcp_client import get_mcp_tools
-from .payload_cap import cap_for_model
+from .payload_cap import cap_for_model, compact_json
+from .prompt_limit import estimate_tokens, fit_messages, fit_payload, message_tokens, schema_tokens
 from .places import not_covered, not_covered_text, other_errors, with_not_covered, without_places, without_status
 from .progress_labels import progress_label
 from .prompts import (
@@ -156,8 +158,15 @@ def _reset_turn_fields() -> dict[str, Any]:
 
 async def guardrail_router_node(state: AgentState, *, llm: BaseChatModel) -> dict[str, Any]:
     classifier = llm.with_structured_output(_Classification)
+    system_message = SystemMessage(content=GUARDRAIL_SYSTEM_PROMPT)
     result = await classifier.ainvoke(
-        messages_for_model([SystemMessage(content=GUARDRAIL_SYSTEM_PROMPT), *state.messages, HumanMessage(content=state.current_query)])
+        [
+            system_message,
+            *fit_messages(
+                messages_for_model([*state.messages, HumanMessage(content=state.current_query)]),
+                reserved=message_tokens(system_message) + schema_tokens(_Classification),
+            ),
+        ]
     )
     return {
         **_reset_turn_fields(),
@@ -199,9 +208,16 @@ async def opinion_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list
     system_prompt = OPINION_SYSTEM_PROMPT
     if mcp_tools:
         system_prompt = f"{OPINION_SYSTEM_PROMPT}\n\nCapability summary:\n{_capability_summary(mcp_tools)}"
+    system_message = SystemMessage(content=system_prompt)
     try:
         result = await structured.ainvoke(
-            messages_for_model([SystemMessage(content=system_prompt), HumanMessage(content=state.current_query)])
+            [
+                system_message,
+                *fit_messages(
+                    messages_for_model([HumanMessage(content=state.current_query)]),
+                    reserved=message_tokens(system_message) + schema_tokens(_OpinionOutput),
+                ),
+            ]
         )
     except LengthFinishReasonError:
         logger.warning("opinion_node: output limit reached; using the fixed reply")
@@ -250,7 +266,11 @@ def _unparsed_text(exc: ValidationError | OutputParserException) -> str:
 
 
 async def general_climate_node(state: AgentState, *, llm: BaseChatModel) -> dict[str, Any]:
-    messages = messages_for_model([SystemMessage(content=GENERAL_CLIMATE_SYSTEM_PROMPT), *state.messages])
+    system_message = SystemMessage(content=GENERAL_CLIMATE_SYSTEM_PROMPT)
+    messages = [
+        system_message,
+        *fit_messages(messages_for_model(state.messages), reserved=message_tokens(system_message)),
+    ]
     response = reply_for_reader(await llm.ainvoke(messages))
     content = response.content
     # Same unwrap ui_selection_node already does (see _text_from_content_blocks) -- missing here
@@ -312,7 +332,10 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
         system_message = SystemMessage(
             content=[{"type": "text", "text": prompt, "cache_control": {"type": "ephemeral"}}]
         )
-    messages = [system_message, *messages_for_model(state.messages)]
+    reserved = message_tokens(system_message) + sum(
+        estimate_tokens(compact_json(convert_to_openai_tool(t))) + 8 for t in mcp_tools
+    )
+    messages = [system_message, *fit_messages(messages_for_model(state.messages), reserved=reserved)]
     ai_message: AIMessage = await bound.ainvoke(messages)
     if _cut_short(ai_message):  # the same question often finishes normally the next time
         logger.warning("agent_node: output limit reached; trying once more")
@@ -321,6 +344,9 @@ async def agent_node(state: AgentState, *, llm: BaseChatModel, mcp_tools: list[B
         # Twice. Its text and any tool call in it are unfinished, so neither is used: the answer is written from what this turn has already looked up, if anything.
         logger.warning("agent_node: output limit reached again; ending the turn")
         return {"messages": [AIMessage(content=CUT_SHORT_TEXT)], "scope_notes": [*state.scope_notes, CUT_SHORT_NOTE] if state.tool_calls else state.scope_notes}
+    if usage := getattr(ai_message, "usage_metadata", None):
+        estimate = reserved + sum(message_tokens(m) for m in messages[1:])
+        logger.info("prompt_tokens node=agent actual=%s estimate=%d", usage.get("input_tokens"), estimate)
     return {"messages": [reply_for_reader(ai_message)]}
 
 
@@ -409,7 +435,7 @@ async def tools_node(
             record = tool_cache[key]
             is_error = isinstance(record.result, dict) and "error" in record.result
             # The model sees the capped view (payload_cap.py); the record keeps the full result.
-            content = record.result["error"] if is_error else json.dumps(cap_for_model(call["name"], record.result)[0])
+            content = record.result["error"] if is_error else compact_json(cap_for_model(call["name"], record.result, state.current_query)[0])
             new_messages.append(
                 ToolMessage(content=content, tool_call_id=call["id"], status="error" if is_error else "success")
             )
@@ -439,11 +465,12 @@ async def tools_node(
                 logger.info("tool_call name=%s cache=miss status=%s elapsed=%.3fs", call["name"], status, elapsed)
                 record = ToolCallRecord(tool_name=call["name"], args=call["args"], result=result, progress_label=label)
                 # SPEC.md §15.4: `record.result` stays full (widget source, thread cache); the model
-                # is handed a capped copy when the tool's payload has anything it can't use.
-                model_view, capped = cap_for_model(call["name"], result)
-                if capped:
+                # is handed a capped copy when the tool's payload has anything it can't use. Always written as
+                # compact JSON, whatever layout the server used.
+                model_view, _ = cap_for_model(call["name"], result, state.current_query)
+                if status == "success" and isinstance(model_view, (dict, list)):
                     tool_message = ToolMessage(
-                        content=json.dumps(model_view),
+                        content=compact_json(model_view),
                         tool_call_id=call["id"],
                         status=tool_message.status,
                         name=tool_message.name,
@@ -497,8 +524,17 @@ async def ui_selection_node(state: AgentState, *, llm: BaseChatModel, latest_yea
                 continue
             structured = llm.with_structured_output(_CountryProfileSelection)
             start = time.monotonic()
+            system_message = SystemMessage(content=UI_SELECTION_COUNTRY_PROFILE_PROMPT)
             try:
-                selection = await structured.ainvoke(messages_for_model([SystemMessage(content=UI_SELECTION_COUNTRY_PROFILE_PROMPT), HumanMessage(content=state.current_query)]))
+                selection = await structured.ainvoke(
+                    [
+                        system_message,
+                        *fit_messages(
+                            messages_for_model([HumanMessage(content=state.current_query)]),
+                            reserved=message_tokens(system_message) + schema_tokens(_CountryProfileSelection),
+                        ),
+                    ]
+                )
                 include_chart = selection.include_chart
             except LengthFinishReasonError:
                 logger.warning("ui_selection_node: output limit reached; showing the card only")
@@ -659,10 +695,16 @@ async def compose_response_node(state: AgentState, *, llm: BaseChatModel) -> dic
         payload_fields["tool_errors"] = errors
     if missing:
         payload_fields["not_covered"] = missing
-    payload = for_model(json.dumps(payload_fields))
+    system_message = SystemMessage(content=COMPOSE_RESPONSE_SYSTEM_PROMPT)
+    payload = for_model(
+        fit_payload(
+            payload_fields,
+            reserved=message_tokens(system_message) + schema_tokens(_ComposedResponse) + 8,
+        )
+    )
     logger.info("compose_payload chars=%d", len(payload))
     try:
-        text = (await structured.ainvoke([SystemMessage(content=COMPOSE_RESPONSE_SYSTEM_PROMPT), HumanMessage(content=payload)])).response_text
+        text = (await structured.ainvoke([system_message, HumanMessage(content=payload)])).response_text
         text = for_reader(text)
     except LengthFinishReasonError:
         logger.warning("compose_response_node: output limit reached; using the fixed text")

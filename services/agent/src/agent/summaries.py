@@ -110,15 +110,36 @@ def _peak(s: dict) -> dict:
     }
 
 
-def _latest_rates(s: dict, last_year: int) -> dict:
-    """Latest per-capita value with its own year, and the latest year's change on the year before; each left out when the data has none."""
+_QUERY_YEAR = re.compile(r"\b(?:19|20)\d\d\b")
+_LOWEST = re.compile(r"\b(?:lowest|least|smallest|fewest|cleanest)\b", re.IGNORECASE)
+_RATES = [
+    (re.compile(r"\b(?:carbon[- ]intensity|intensity|per[- ](?:unit of )?gdp)\b", re.IGNORECASE), "per_gdp", "carbon intensity"),
+    (re.compile(r"\bper[- ](?:capita|person|head)\b", re.IGNORECASE), "per_capita", "per-capita emissions"),
+]
+
+
+def _latest_rates(s: dict, last_year: int, query: str = "") -> dict:
+    """Latest rate/intensity values with their own years, plus the latest year-on-year change."""
     years, out = s.get("years") or [], {}
     pc = _first_last(s.get("per_capita") or [], years)
     if pc:
         out["last_per_capita_year"], out["last_per_capita"] = pc[1][0], round(pc[1][1], 2)
+    per_gdp = _first_last(s.get("per_gdp") or [], years)
+    if per_gdp:
+        out["last_per_gdp_year"], out["last_per_gdp"] = per_gdp[1][0], round(per_gdp[1][1], 3)
+    # Only for the series' own latest year: "last year" must not be answered with an older year's change.
     yoy = dict(zip(years, s.get("yoy_pct_change") or [])).get(last_year)
     if yoy is not None:
         out["last_yoy_pct"] = round(yoy, 1)
+    by_year = {
+        key: dict(zip(years, s.get(key) or []))
+        for key in ("per_capita", "per_gdp")
+    }
+    for year in sorted({int(y) for y in _QUERY_YEAR.findall(query)}):
+        for key, decimals in (("per_capita", 2), ("per_gdp", 3)):
+            value = by_year[key].get(year)
+            if value is not None:
+                out[f"{key}_{year}"] = round(value, decimals)
     return out
 
 
@@ -143,6 +164,13 @@ def _choose_series(rows: list[dict], query: str) -> tuple[list[dict], str | None
         how = f"percentage change {since}, {order}"
         if year_on_year and len(yoy) < len(rows):
             how += f"; ranked last, with no such figure for {latest}: {len(rows) - len(yoy)}"
+    elif rate := next((r for r in _RATES if r[0].search(query)), None):
+        # Only when the question isn't about change: "the largest increase, and its per-capita figure" is.
+        _, key, label = rate
+        year = max((int(y) for y in _QUERY_YEAR.findall(query)), default=None)
+        field, lowest = f"{key}_{year}" if year else f"last_{key}", bool(_LOWEST.search(query))
+        rows = sorted(rows, key=lambda x: (False, x[field] if lowest else -x[field]) if x.get(field) is not None else (True, 0))
+        how = (f"{label} in {year}" if year else f"latest {label}") + (", smallest first" if lowest else ", largest first")
     else:
         rows = sorted(rows, key=lambda x: x["last_value"], reverse=True)
         how = "latest value, largest first"
@@ -157,7 +185,7 @@ def _historical_summary(r: dict, query: str = "") -> dict | None:
             (y0, v0), (y1, v1) = fl
             rows.append(
                 {"name": s.get("name"), "first_year": y0, "first_value": round(v0, 1), "last_year": y1, "last_value": round(v1, 1)}
-                | _change(s, query) | _peak(s) | _latest_rates(s, y1)
+                | _change(s, query) | _peak(s) | _latest_rates(s, y1, query)
             )
     if not rows:
         return None

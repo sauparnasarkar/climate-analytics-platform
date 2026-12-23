@@ -1157,7 +1157,18 @@ full** in `ToolCallRecord.result` (the widget's source and the thread cache's va
 - `get_correlation_metadata`: per-source prose and URLs (`methodology`, `citations`,
   `required_citation_format`, `source_urls`, `land_use_license_note`) dropped, licence/coverage/release/
   caveats kept; `get_methodology_notes`: the weight scan dropped;
-- every other tool (all Stage 1 emissions tools, `get_scenario_temperature`) passes through unchanged.
+- `get_historical_emissions` for more than 5 countries: one row per country (the start of each decade, any year the question names, the latest year, the change, the peak, and each rate's latest available year/value, plus per-capita and carbon-intensity values for named earlier years) instead of every year of five series (2026-12-22). In full, 39 countries were about 67,000 tokens. The rows are built for the current question, so a cached result asked about another year shows that year;
+- every other tool passes through unchanged.
+
+Everything the model sees is compact JSON (`compact_json`), whatever layout the server used.
+
+**Prompt ceiling (`prompt_limit.py`, 2026-12-22).** No prompt is sent above `AGENT_MAX_PROMPT_TOKENS` (default 28,000), counting the system text and tool schemas. Nothing else enforced one: Ollama processed 98,159-token prompts in full for a model named for a 32K context, each holding several GB of the host's memory, and the endpoint is public. Two other tools can return more than the ceiling in one call (`compare_scenarios_across_countries`, `get_forecast_comparison`). Only the copy that is sent is cut, never the state, in this order:
+1. earlier turns' tool results, oldest first, replaced by a line saying to call again if needed;
+2. earlier turns, oldest first;
+3. this turn's tool results, largest first, replaced by a line saying the user is shown it. The widget and its `summary` are built from the full result, so the answer still has its key figures;
+4. in the answer step, the largest widget summaries.
+
+If that is not enough the prompt is not sent, and the visitor is told to ask about fewer countries. Tokens are estimated, without a tokenizer, from digits, marks, words and line breaks, on the high side: Qwen spends a token on every digit. The log line `prompt_tokens node=agent` gives the model's own count beside the estimate.
 
 `summary`, `fit` and the envelope (`note`, `caveats`, `attribution`) are never touched, and a
 `model_view_note` tells the model it is seeing a sample. Applying it to the MCP server instead was

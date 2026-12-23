@@ -28,6 +28,7 @@ from .access_auth import require_admin_access
 from .body_limit import MaxBodySizeMiddleware
 from .checkpoint_prune import prune_to_latest
 from .graph import _default_checkpointer, build_graph
+from .prompt_limit import PromptTooLargeError
 from .limits import QueryLimiter, QuerySlot, _env_int, client_key
 from .llm import get_llm
 from .mcp_client import get_mcp_tools
@@ -44,6 +45,8 @@ logger = logging.getLogger(__name__)
 # the exception's own text). This endpoint's failure modes aren't one small enumerable exception
 # type the way `DataNotFoundError` is, so one fixed fallback message covers the catch-all here.
 QUERY_STREAM_ERROR_MESSAGE = "Something went wrong while processing your query. Please try again."
+
+PROMPT_TOO_LARGE_MESSAGE = "That needs more data than can be handled in one answer. Please ask about fewer countries, or start a new conversation."
 
 MAX_LIVE_THREADS = 1000  # SPEC.md §5's client-supplied thread_id keys server memory (MemorySaver never evicts on its own).
 # At the cap the least recently used thread is evicted, history and all -- refusing new threads instead would let
@@ -372,7 +375,7 @@ async def stream_query(graph: CompiledStateGraph, query: str, thread_id: str, tr
                 }
             ),
         }
-    except Exception:
+    except Exception as exc:
         # Full exception (including internal details like an MCP connection failure's own
         # 127.0.0.1:8765 address, or a LangChain/Anthropic SDK error string) stays server-side
         # only -- this endpoint is public and unauthenticated, so `str(exc)` must never reach the
@@ -381,7 +384,8 @@ async def stream_query(graph: CompiledStateGraph, query: str, thread_id: str, tr
         # user-reported failure be matched to this same `logger.exception` call's server-side line.
         status = "error"
         logger.exception("stream_query failed mid-stream")
-        yield {"event": "error", "data": json.dumps({"message": QUERY_STREAM_ERROR_MESSAGE, "trace_id": trace_id})}
+        message = PROMPT_TOO_LARGE_MESSAGE if isinstance(exc, PromptTooLargeError) else QUERY_STREAM_ERROR_MESSAGE
+        yield {"event": "error", "data": json.dumps({"message": message, "trace_id": trace_id})}
     finally:
         # Here, not after the result: a failed or abandoned turn leaves checkpoints behind too.
         _prune_thread(graph, thread_id)
