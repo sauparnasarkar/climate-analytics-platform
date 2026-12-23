@@ -1,9 +1,12 @@
+import asyncio
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
+from .log_retention import trim_daily
 from .routers import correlation, country_profile, countries, coverage, explorer, forecasts, historical, overview, scenarios
 from .schemas import HealthResponse
 
@@ -67,10 +70,18 @@ def docs_urls(environ=os.environ) -> dict:
     return {"docs_url": "/docs" if on else None, "redoc_url": "/redoc" if on else None, "openapi_url": "/openapi.json" if on else None}
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    trimming = asyncio.create_task(trim_daily())
+    yield
+    trimming.cancel()
+
+
 app = FastAPI(
     title="GHG Emissions Analysis API",
     redirect_slashes=False,
     root_path=DEPLOY_PATH_PREFIX,
+    lifespan=lifespan,
     **docs_urls(),
 )
 

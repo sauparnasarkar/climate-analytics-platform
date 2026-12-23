@@ -13,24 +13,29 @@ import logging
 import os
 import re
 import stat
+import sys
+import threading
+from contextlib import contextmanager
 from datetime import date, timedelta
 
 logger = logging.getLogger(__name__)
 
 _DATE = re.compile(rb"(\d{4}-\d\d-\d\d)[ T]")
 _KEPT = b" agent.demand: demand kind="
+_STDERR_LOCK = threading.RLock()
 
 
-def _own_log_files() -> list[str]:
-    """The files stdout and stderr go to, if opened for appending as launchd does. Rewriting any other kind would leave the writer at its old place."""
-    paths = []
+def _own_log_files() -> dict[str, list[int]]:
+    """The files stdout and stderr go to, each with its descriptors, if opened for appending as launchd does."""
+    found: dict[str, list[int]] = {}
     for fd in (1, 2):
         try:
             if stat.S_ISREG(os.fstat(fd).st_mode) and fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_APPEND:
-                paths.append(fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).rstrip(b"\0").decode() if hasattr(fcntl, "F_GETPATH") else os.readlink(f"/proc/self/fd/{fd}"))
+                path = fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024)).rstrip(b"\0").decode() if hasattr(fcntl, "F_GETPATH") else os.readlink(f"/proc/self/fd/{fd}")
+                found.setdefault(path, []).append(fd)
         except OSError:
             continue
-    return list(dict.fromkeys(paths))
+    return found
 
 
 def kept_lines(lines: list[bytes], oldest: date) -> list[bytes]:
@@ -44,17 +49,63 @@ def kept_lines(lines: list[bytes], oldest: date) -> list[bytes]:
     return out
 
 
-def trim(path: str, days: int, today: date | None = None) -> int:
-    """Removes lines more than `days` old, in place so that the open log keeps working. Returns how many went."""
-    with open(path, "r+b") as f:
-        lines = f.readlines()
+class _LockedStderr:
+    """sys.stderr with a lock around each write. Python's warnings and uncaught errors go there without a log handler."""
+
+    def __init__(self, stream):
+        self._stream = stream
+
+    def write(self, text: str) -> int:
+        with _STDERR_LOCK:
+            written = self._stream.write(text)
+            self._stream.flush()
+            return written
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
+@contextmanager
+def _logging_paused():
+    """Holds the lock of every log handler, then stderr's: a write already under way has finished, and a new one waits."""
+    loggers = [logging.root, *(x for x in list(logging.root.manager.loggerDict.values()) if isinstance(x, logging.Logger))]
+    handlers = list({id(h): h for x in loggers for h in x.handlers}.values()) + ([logging.lastResort] if logging.lastResort else [])
+    held = []
+    try:
+        for handler in handlers:
+            handler.acquire()
+            held.append(handler)
+        with _STDERR_LOCK:
+            yield
+    finally:
+        for handler in reversed(held):
+            handler.release()
+
+
+def trim(path: str, days: int, fds: list[int], today: date | None = None) -> int:
+    """Removes lines more than `days` old. Returns how many went.
+
+    Log calls and writes to sys.stderr wait while this runs, so none is lost. The kept lines go to a new file that takes the old one's name, and `fds`
+    (this process's descriptors for the log) are pointed at it."""
+    with _logging_paused(), open(path, "rb") as old:
+        lines = old.readlines()
         if not any(_DATE.match(line) for line in lines):
             return 0
         kept = kept_lines(lines, (today or date.today()) - timedelta(days=days))
-        if len(kept) < len(lines):
-            f.seek(0)
-            f.writelines(kept)
-            f.truncate()
+        if len(kept) == len(lines):
+            return 0
+        temporary = f"{path}.trimming"
+        new = os.open(temporary, os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND, stat.S_IMODE(os.fstat(old.fileno()).st_mode))
+        try:
+            with open(new, "ab", closefd=False) as f:
+                f.writelines(kept)
+            os.replace(temporary, path)
+            for fd in fds:
+                os.dup2(new, fd)
+            if late := old.read():
+                os.write(new, late)
+        finally:
+            os.close(new)
     return len(lines) - len(kept)
 
 
@@ -64,11 +115,12 @@ async def trim_daily() -> None:
         if days:
             logger.warning("AGENT_LOG_RETENTION_DAYS is not a number of days: old log lines are kept")
         return
+    if _own_log_files() and not isinstance(sys.stderr, _LockedStderr):
+        sys.stderr = _LockedStderr(sys.stderr)
     while True:
-        for path in _own_log_files():
+        for path, fds in _own_log_files().items():
             try:
-                # On the event loop, not in a thread: nothing here logs while the file is rewritten. A month of log is under 1 MB.
-                if gone := trim(path, int(days)):
+                if gone := trim(path, int(days), fds):
                     logger.info("log retention: removed %d lines more than %s days old", gone, days)
             except OSError:
                 logger.warning("log retention: could not trim a log file", exc_info=True)
