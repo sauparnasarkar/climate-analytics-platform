@@ -1,13 +1,14 @@
 """An answer about a region names only that region's countries -- SPEC.md §15.18."""
 
 import json
+from datetime import date
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 from agent.assumptions import _REGIONS, named_regions
 from agent.graph import _ComposedResponse, compose_response_node, route_after_ui_selection, ui_selection_node
-from agent.regions import COUNTRIES, MEMBERS, allowed_countries, countries_in, keep_region, region_fallback
+from agent.regions import BLOCS, COUNTRIES, MEMBERS, allowed_countries, countries_in, keep_region, region_fallback
 from agent.state import AgentState, ToolCallRecord
 
 from .fakes import ScriptedChatModel
@@ -120,21 +121,28 @@ def test_every_region_has_members_and_every_member_is_a_country_in_the_data():
 
 
 @pytest.mark.parametrize("country, inside, outside", [
-    ("Egypt", ["Africa", "North Africa", "the Middle East", "Asia", "BRICS"], ["Sub-Saharan Africa", "Europe", "the G20"]),
-    ("Russia", ["Europe", "Eastern Europe", "Asia", "BRICS", "the G20"], ["the European Union", "Central Europe", "Central Asia", "the G7", "the OECD"]),
-    ("Turkey", ["Europe", "Asia", "the Middle East", "the G20", "the OECD"], ["the European Union", "Africa", "BRICS"]),
-    ("Cyprus", ["Europe", "Asia", "the European Union"], ["Africa"]), ("Georgia", ["Europe", "Asia"], ["the Middle East", "the European Union"]),
-    ("Sudan", ["Africa", "North Africa", "Sub-Saharan Africa"], ["the Middle East"]), ("Iran", ["Asia", "South Asia", "the Middle East", "BRICS"], ["Europe"]),
-    ("Taiwan", ["Asia", "East Asia"], ["Southeast Asia", "the G20"]), ("United Kingdom", ["Europe", "the G7"], ["the European Union"]),
+    ("Egypt", ["Africa", "North Africa", "the Middle East", "BRICS"], ["Asia", "Sub-Saharan Africa", "Europe", "the G20"]),
+    ("Russia", ["Europe", "Eastern Europe", "BRICS", "the G20"], ["Asia", "the European Union", "Central Europe", "Central Asia", "the G7", "the OECD"]),
+    ("Turkey", ["Asia", "the Middle East", "the G20", "the OECD"], ["Europe", "the European Union", "Africa", "BRICS"]),
+    ("Cyprus", ["Asia", "the European Union"], ["Europe", "Africa"]), ("Georgia", ["Asia"], ["Europe", "the Middle East", "the European Union"]),
+    ("Sudan", ["Africa", "North Africa"], ["Sub-Saharan Africa", "the Middle East"]), ("Iran", ["Asia", "South Asia", "the Middle East", "BRICS"], ["Europe"]),
+    ("Saudi Arabia", ["Asia", "the Middle East", "the G20"], ["BRICS"]), ("Taiwan", ["Asia", "East Asia"], ["Southeast Asia", "the G20"]), ("United Kingdom", ["Europe", "the G7"], ["the European Union"]),
     ("Mexico", ["North America", "Latin America", "the OECD"], ["South America"]), ("Greenland", ["North America"], ["Europe", "Scandinavia"]),
 ])
 def test_borderline_members(country, inside, outside):
     assert [r for r in inside if country not in MEMBERS[r]] == [] and [r for r in outside if country in MEMBERS[r]] == []
 
 
+def test_every_country_is_in_at_most_one_continent_and_every_bloc_list_has_a_date():
+    continents = [MEMBERS[c] for c in ("Africa", "Asia", "Europe", "North America", "South America", "Oceania")]
+    assert sum(map(len, continents)) == len(frozenset().union(*continents)) == len(COUNTRIES) - 1  # all but Antarctica
+    assert set(BLOCS) == {"the European Union", "the G7", "the G20", "BRICS", "the OECD", "ASEAN"} and len(MEMBERS["BRICS"]) == 10
+    assert all(date.fromisoformat(checked) >= date(2026, 12, 22) and MEMBERS[name] == members for name, (checked, members) in BLOCS.items())
+
+
 async def test_borderline_members_in_an_answer():
     ranking = _changes(["Turkey", "Egypt", "China"], ["Russia", "Germany"])
-    for query, shown in (("Which European country changed most?", {"Turkey", "Russia", "Germany"}), ("Which African country changed most?", {"Egypt"}),
+    for query, shown in (("Which European country changed most?", {"Russia", "Germany"}), ("Which African country changed most?", {"Egypt"}),
                          ("Which Middle Eastern country changed most?", {"Turkey", "Egypt"}), ("Which EU country changed most?", {"Germany"})):
         state = await _answer(query, [ranking], _ComposedResponse(response_text="See the table."))
         assert countries_in(json.dumps([w.model_dump() for w in state.widgets])) == shown, query
@@ -156,8 +164,8 @@ def test_country_names_are_found_whole(text, found):
 
 async def test_a_turn_that_only_read_the_country_list_uses_the_agents_own_answer():
     listed = _rec("list_countries", {"sovereign": ["Serbia", "Albania"]})
-    text = "Kosovo is not among the countries in this dataset."
-    state = AgentState(current_query="Kosovo's emissions in 2023?", messages=[HumanMessage("Kosovo's emissions in 2023?"), AIMessage(text)], tool_calls=[listed])
+    text = "The dataset covers Serbia and Albania."
+    state = AgentState(current_query="Which countries do you cover?", messages=[HumanMessage("Which countries do you cover?"), AIMessage(text)], tool_calls=[listed])
     got = await ui_selection_node(state, llm=None)
     assert got["response_text"] == text and route_after_ui_selection(state) == "finalize"
     for change in ({"messages": [AIMessage("")]}, {"tool_calls": [listed, WORLD]}, {"tool_calls": [_rec("list_countries", {"error": "x"})]}):
