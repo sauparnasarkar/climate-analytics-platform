@@ -5,8 +5,8 @@ import logging
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
-from agent.assumptions import named_regions
-from agent.demand import GROUPS, PLACES, rejected_names, unrecognised_groups
+from agent.blocs import named_blocs
+from agent.demand import GROUPS, ISO_NAMES, PLACES, rejected_names, unrecognised_groups
 from agent.graph import guardrail_router_node, ui_selection_node
 from agent.regions import countries_in
 from agent.state import AgentState, ToolCallRecord
@@ -29,7 +29,7 @@ def test_groups_are_found_by_the_name_on_the_list(query, found):
 
 
 def test_a_group_with_a_member_list_is_not_on_this_one():
-    assert [g for g in GROUPS if named_regions(g) and g not in ("African Union",)] == []
+    assert [g for g in GROUPS if named_blocs(g)] == []
 
 
 async def test_a_question_leaves_only_names_in_the_log(caplog):
@@ -49,7 +49,9 @@ def test_only_not_in_the_dataset_errors_count():
 
 
 @pytest.mark.parametrize("name, logged", [
-    ("Kosovo", ["Kosovo"]), ("the state of california", ["California"]), ("Africa", ["Africa"]), ("Mercosur", ["Mercosur"]), ("Jane Smith", ["(other)"]), ("my neighbour in Scotland", ["Scotland"]), ("Chnia", ["(other)"]),
+    ("Kosovo", ["Kosovo"]), ("the state of california", ["California"]), ("Africa", ["Africa"]), ("Mercosur", ["Mercosur"]), ("Jane Smith", ["(other)"]), ("Jordan Smith", ["(other)"]), ("Jordan", ["Jordan"]), ("the Falklands", ["Falkland Islands"]),
+    ("Curacao", ["Curaçao"]), ("The Isle of Man", ["Isle of Man"]), ("Guam", ["Guam"]), ("Svalbard", ["Svalbard and Jan Mayen"]), ("New Jersey", ["(other)"]), ("African Union", ["African Union"]),
+    ("East African Community", ["East African Community"]), ("OPEC", ["OPEC"]), ("Nato countries", ["NATO"]), ("my neighbour in Scotland", ["Scotland"]), ("Chnia", ["(other)"]),
 ])
 def test_a_rejected_name_is_logged_only_as_a_list_writes_it(name, logged):
     assert rejected_names([_rejected(name)]) == logged
@@ -57,3 +59,18 @@ def test_a_rejected_name_is_logged_only_as_a_list_writes_it(name, logged):
 
 def test_the_listed_places_are_not_in_the_dataset():
     assert [p for p in PLACES if countries_in(p)] == []
+
+
+def test_every_iso_name_is_logged_by_name():
+    assert len(set(ISO_NAMES)) == 249
+    assert [n for n in ISO_NAMES if rejected_names([_rejected(n)]) != [n]] == []
+
+
+def test_every_group_is_found_by_its_own_name():
+    plain = [g for g in GROUPS if " or " not in g and g not in ("Quad", "Income groups", "United Nations members")]
+    assert [g for g in plain if g not in unrecognised_groups(g)] == []
+
+
+@pytest.mark.parametrize("query", ["What does the IEA say about India?", "UN data on China", "Is this basic?", "Which country in East Africa emits most?", "Did emissions fall in Oas?"])
+def test_an_ordinary_question_counts_no_group(query):
+    assert unrecognised_groups(query) == []
