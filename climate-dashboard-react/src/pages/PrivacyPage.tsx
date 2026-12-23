@@ -22,6 +22,7 @@ export default function PrivacyPage() {
   return (
     <div className="syn-text-md" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
       <PageChrome title="Privacy" purpose="What this site records when you visit, who handles it, and for how long." />
+      <p style={prose}>Degrees of Carbon is a Syena project run by Sauparna Sarkar.</p>
       <Section title="Visits">
         <p style={prose}>
           We log your IP address, the time and the data each page asks for (such as the countries you pick), to run and protect the site. These logs are deleted after about 30 days.
@@ -31,7 +32,8 @@ export default function PrivacyPage() {
       <Section title="Questions to the agent">
         <p style={prose}>
           To answer a question, we send it to an AI model with the earlier questions and answers in the same conversation. Depending on how the site is set up, that model runs on
-          our own computer or is Anthropic’s Claude, reached through Anthropic’s API, so Anthropic may process your question. You can’t choose which is used, so please don’t include
+          our own computer or is Anthropic’s Claude, reached through Anthropic’s API, so Anthropic may process your
+          question under its own terms and privacy policy. You can’t choose which is used, so please don’t include
           personal details.
         </p>
         <p style={prose}>
