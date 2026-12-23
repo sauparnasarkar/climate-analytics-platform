@@ -1,4 +1,4 @@
-import { toolNameFromSourceTaggedCall } from './types';
+import { TEXT_ANSWER_TAGS, toolNameFromSourceTaggedCall } from './types';
 import type { WidgetSpec } from './types';
 
 // The Ask page's starter prompts: three category columns, two prompts each. Clicking a card
@@ -54,8 +54,8 @@ const FORECAST_TOOLS = new Set([
   'get_scenario_cumulative_impact',
   'compare_scenarios_across_countries',
 ]);
-// Answers that are text the model wrote, not data: they belong to no category.
-const TEXT_ONLY = new Set(['general_climate', 'context_reuse', 'get_methodology_notes']);
+// Answers that are text, not data: they belong to no category.
+const TEXT_ONLY = new Set([...TEXT_ANSWER_TAGS, 'get_methodology_notes']);
 
 /** The small category label above an answer's question: the starter column when the question IS a starter prompt, otherwise derived from the tools
  * that answered it (any climate-outcomes tool wins, then forecasts/scenarios, then everything else is a historical-trends answer); null when no data

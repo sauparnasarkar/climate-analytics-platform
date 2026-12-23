@@ -66,6 +66,10 @@ export interface AgentStreamError {
   message: string
 }
 
+/** `source_tool_call` of the text widgets the agent builds itself (graph.py), whose text is the whole answer. One without a renderer shows the reader
+ * "This result type isn't recognized yet." */
+export const TEXT_ANSWER_TAGS: ReadonlySet<string> = new Set(['general_climate', 'context_reuse', 'not_covered'])
+
 export function toolNameFromSourceTaggedCall(sourceTaggedCall: string): string {
   const colonIndex = sourceTaggedCall.indexOf(':')
   return colonIndex === -1 ? sourceTaggedCall : sourceTaggedCall.slice(0, colonIndex)
