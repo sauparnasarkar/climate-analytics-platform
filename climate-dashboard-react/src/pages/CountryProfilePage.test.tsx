@@ -33,7 +33,7 @@ vi.mock('@syena/ds', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
   return {
     ...actual,
-    Chart: (props: { ariaLabel?: string; height?: number; series: Array<{ name: string; kind?: string; color?: string; signed?: string; signLabels?: string[]; y: Array<number | null> }> }) => {
+    Chart: (props: { ariaLabel?: string; height?: number; series: Array<{ name: string; kind?: string; color?: string; signed?: unknown; signLabels?: string[]; y: Array<number | null> }> }) => {
       const bar = props.series.find((s) => s.kind === 'bar');
       const line = props.series.find((s) => s.kind === 'line');
       return (
@@ -43,7 +43,7 @@ vi.mock('@syena/ds', async (importOriginal) => {
           data-height={props.height}
           data-line-name={line?.name}
           data-line-color={line?.color}
-          data-bar-signed={bar?.signed}
+          data-bar-signed={bar?.signed ? JSON.stringify(bar.signed) : undefined}
           data-bar-sign-labels={bar?.signLabels ? JSON.stringify(bar.signLabels) : undefined}
           data-bar-y={bar ? JSON.stringify(bar.y) : undefined}
         />
@@ -174,7 +174,7 @@ describe('CountryProfilePage', () => {
 
     // Grid order: CO₂ Emissions (0), CO₂ per Capita (1), YoY Change (2) -- same ordering the expand/restore test above relies on.
     const yoyChart = screen.getAllByTestId('chart')[2];
-    expect(yoyChart).toHaveAttribute('data-bar-signed', 'change');
+    expect(yoyChart).toHaveAttribute('data-bar-signed', JSON.stringify({ kind: 'change', favorable: 'fall' }));
     expect(JSON.parse(yoyChart.getAttribute('data-bar-sign-labels')!)).toEqual(['Decrease', 'Increase']);
     expect(JSON.parse(yoyChart.getAttribute('data-bar-y')!)).toEqual([10.5, -3.2]);
   });

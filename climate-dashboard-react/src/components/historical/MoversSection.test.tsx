@@ -6,8 +6,8 @@ import { MoversSection } from './MoversSection';
 
 vi.mock('@syena/ds', async (orig) => ({
   ...(await orig<typeof import('@syena/ds')>()),
-  Chart: (p: { series: Array<{ x: string[]; y: number[]; signed?: string; signLabels?: string[] }> }) => (
-    <div data-testid="chart" data-x={JSON.stringify(p.series[0].x)} data-y={JSON.stringify(p.series[0].y)} data-signed={p.series[0].signed} data-sign-labels={JSON.stringify(p.series[0].signLabels)} />
+  Chart: (p: { series: Array<{ x: string[]; y: number[]; signed?: unknown; signLabels?: string[] }> }) => (
+    <div data-testid="chart" data-x={JSON.stringify(p.series[0].x)} data-y={JSON.stringify(p.series[0].y)} data-signed={JSON.stringify(p.series[0].signed)} data-sign-labels={JSON.stringify(p.series[0].signLabels)} />
   ),
 }));
 
@@ -40,7 +40,7 @@ describe('MoversSection', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Top Movers, 1990 → 2024' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'CO₂ % Change by Country, 1990–2024' })).toBeInTheDocument();
     const chart = screen.getByTestId('chart');
-    expect(chart).toHaveAttribute('data-signed', 'change');
+    expect(chart).toHaveAttribute('data-signed', JSON.stringify({ kind: 'change', favorable: 'fall' }));
     expect(chart).toHaveAttribute('data-sign-labels', JSON.stringify(['Decrease', 'Increase']));
     expect(JSON.parse(chart.getAttribute('data-x')!)).toEqual(['India', 'China', 'Peru', 'Brazil', 'Germany', 'United Kingdom']);
     expect(JSON.parse(chart.getAttribute('data-y')!)[0]).toBeCloseTo(400); // India: (2500 − 500) / 500

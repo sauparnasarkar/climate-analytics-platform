@@ -48,7 +48,7 @@ vi.mock('@syena/ds', async (importOriginal) => {
     scrollToJumpTarget: (id: string) => scrollSpy(id),
     Chart: (props: {
       ariaLabel?: string;
-      series?: Array<{ kind?: string; axis?: string; signed?: string; signLabels?: string[]; y?: Array<number | null> }>;
+      series?: Array<{ kind?: string; axis?: string; signed?: unknown; signLabels?: string[]; y?: Array<number | null> }>;
     }) => {
       const bar = props.series?.find((s) => s.kind === 'bar');
       return (
@@ -56,7 +56,7 @@ vi.mock('@syena/ds', async (importOriginal) => {
           data-testid="chart"
           aria-label={props.ariaLabel}
           data-axes={props.series ? JSON.stringify(props.series.map((s) => s.axis ?? 'y')) : undefined}
-          data-bar-signed={bar?.signed}
+          data-bar-signed={bar?.signed ? JSON.stringify(bar.signed) : undefined}
           data-bar-sign-labels={bar?.signLabels ? JSON.stringify(bar.signLabels) : undefined}
           data-bar-y={bar?.y ? JSON.stringify(bar.y) : undefined}
         />
