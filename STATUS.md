@@ -53,7 +53,7 @@ The live model is Qwen 4 (`qwen4-35b-a3b-ctx32k`); the 2026-12-23 model round is
 
 **Scheduled, or to watch**
 
-3. **First weekly question-shapes summary:** around 2026-12-30.
+3. **Question-shapes summary:** first run on 2026-12-31, with too few questions so far to draw conclusions from. Run it again before writing the third tier (item 2).
 4. **Data refresh of 2027-01-10 (03:30):** afterwards run `evals/tier2/fixture_check.py` and check Tier 2's frozen figures. If the data changed, re-freeze and record the new vintage.
 5. **Unload job log and name counts:** how often the job acts, and whether visitors ask about OPEC, NATO or similar groups, before adding more bloc lists.
 6. **Ollama bug [#19891](https://github.com/ollama/ollama/issues/19891)** (saved prompts are never released): when it is fixed, remove the unload job and the notes about it in the Tier 1 README and the deploy notes.

@@ -286,6 +286,13 @@ footer's `copyright`, for example). A forgotten value is then a *type error*, no
 leak. The lesson for any shared library: make the thing you want consumers to supply impossible
 to omit.
 
+The same rule covers *meaning*, not only branding. A chart that colours bars by change must say
+which direction is the good one, `signed: { kind: 'change', favorable: 'fall' }`, because the
+library can't know: a fall is good for emissions, a rise for investment returns. The colour tokens
+are likewise named `data-change-favorable` and `data-change-unfavorable` rather than for "decrease"
+and "increase", so one library can serve both kinds of app. Leaving `favorable` out is a type
+error, not a chart that quietly shows good news in red.
+
 ### 7.4 Consuming a design system
 
 How the application takes the dependency matters operationally:
@@ -362,3 +369,5 @@ These cost real debugging time and generalise beyond this library:
 - [React curriculum index](../README.md#react-front-end)
 - [Routing & API Integration](02-routing-api-integration.md) — building on these concepts to
   navigate between pages and talk to a backend
+- [Evaluating Models](../06-conversational-agent/05-evaluating-models.md) — the other half of
+  testing the Ask page: judging the model's answers, not the components that draw them
