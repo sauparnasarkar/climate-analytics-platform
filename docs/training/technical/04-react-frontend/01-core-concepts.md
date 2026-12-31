@@ -369,3 +369,5 @@ These cost real debugging time and generalise beyond this library:
 - [React curriculum index](../README.md#react-front-end)
 - [Routing & API Integration](02-routing-api-integration.md) — building on these concepts to
   navigate between pages and talk to a backend
+- [Evaluating Models](../06-conversational-agent/05-evaluating-models.md) — the other half of
+  testing the Ask page: judging the model's answers, not the components that draw them
