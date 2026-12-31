@@ -87,7 +87,7 @@ export function MoversSection({ series, loading, error, countryCount, year, onYe
               xTitle="Country"
               yTitle={`% Change in CO₂ (1990→${result!.year})`}
               ariaLabel={`Bar chart of percent change in CO₂ emissions from 1990 to ${result!.year} for ${movers.length} countries, coloured by whether emissions fell (decrease) or rose (increase)`}
-              series={[{ name: '% Change', x: movers.map((m) => m.country), y: movers.map((m) => m.pctChange), kind: 'bar', signed: 'change', signLabels: ['Decrease', 'Increase'] }]}
+              series={[{ name: '% Change', x: movers.map((m) => m.country), y: movers.map((m) => m.pctChange), kind: 'bar', signed: { kind: 'change', favorable: 'fall' }, signLabels: ['Decrease', 'Increase'] }]}
             />
           </ChartCard>
         )}

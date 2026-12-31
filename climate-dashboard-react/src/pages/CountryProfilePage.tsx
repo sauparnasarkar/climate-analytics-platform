@@ -104,7 +104,7 @@ function CountryProfileContent({ featured, expanded }: { featured: string[]; exp
                 x: data.yoy_years,
                 y: data.yoy_values,
                 kind: 'bar',
-                signed: 'change',
+                signed: { kind: 'change', favorable: 'fall' },
                 signLabels: ['Decrease', 'Increase'],
               }]}
             />
