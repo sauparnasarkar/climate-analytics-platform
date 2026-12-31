@@ -286,6 +286,13 @@ footer's `copyright`, for example). A forgotten value is then a *type error*, no
 leak. The lesson for any shared library: make the thing you want consumers to supply impossible
 to omit.
 
+The same rule covers *meaning*, not only branding. A chart that colours bars by change must say
+which direction is the good one, `signed: { kind: 'change', favorable: 'fall' }`, because the
+library can't know: a fall is good for emissions, a rise for investment returns. The colour tokens
+are likewise named `data-change-favorable` and `data-change-unfavorable` rather than for "decrease"
+and "increase", so one library can serve both kinds of app. Leaving `favorable` out is a type
+error, not a chart that quietly shows good news in red.
+
 ### 7.4 Consuming a design system
 
 How the application takes the dependency matters operationally:
