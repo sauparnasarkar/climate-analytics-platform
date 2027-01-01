@@ -12,6 +12,12 @@ Follow-ups recorded so they are not lost. Not a changelog: `SPEC.md` has the his
 - **Checks that name a hostname:** none. The front-end health check and the uptime script probe loopback; the monthly data refresh does not use the public hostname.
 - **Still to repoint by hand:** `~/Library/Application Support/Claude/claude_desktop_config.json` (remote MCP, still `https://climate-analytics.syena.io/mcp`) and `~/.claude/settings.json` line 71 (descriptive text). The Cloudflare redirect rule answers a POST with a 301, which many clients turn into a GET, so the MCP client may stop working until it is repointed to `https://degreesofcarbon.syena.io/mcp` (a 308 in the rule would keep the method).
 
+## Live release
+
+- **Dashboard `42abf53`**, live since 2027-01-01. Only the service worker file changed from `2e21d87`: PRs #239 and #240 update build and test packages for security alerts, and the order of the precache list moved with them. The production and preview checkouts are at the same commit; the API, MCP server and agent were not restarted.
+- **Rollback:** the `2e21d87` release folder, which is kept whole.
+- **Checked on both sites:** the ten pages load without errors in both themes, and a browser holding the previous service worker moves to the new one by itself.
+
 ## Chart colours: follow-ups from §5.34 (2026-11-10)
 
 - **`SHARE_PALETTE`** (`climate-dashboard-react/src/lib/shareBars.ts`, Overview's share view): kept deliberately; see `SPEC.md` §5.36 for the reason, the rejected alternatives and what would reopen it (a theme-aware or colour-matched share view, meaning a fill palette in the design system).
