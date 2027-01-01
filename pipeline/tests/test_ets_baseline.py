@@ -93,7 +93,7 @@ def test_the_training_window_is_the_whole_record_through_the_last_complete_year(
 def test_the_csv_holds_point_forecasts_only_with_the_week_4_style_columns(tmp_path):
     _, _, csv = go(tmp_path)
     assert list(csv.columns) == ["country", "year", "mean"] and len(csv) == len(COUNTRIES) * (2043 - LAST) and (csv["mean"] > 0).all()
-    assert not hasattr(E, "simulate") and ".simulate(" not in inspect.getsource(E)  # no unseeded Monte Carlo (Backlog B1)
+    assert not hasattr(E, "simulate") and ".simulate(" not in inspect.getsource(E)  # point forecasts only: no simulated bands
 
 
 def test_the_2020_dip_is_left_in_the_training_data(tmp_path):
@@ -220,7 +220,8 @@ def test_the_scope_limits_are_in_the_json_the_caveats_and_stated_in_the_methodol
     assert len(meta["scope_limits"]) == 7 and all(x in meta["caveats"] for x in meta["scope_limits"])
     text = " ".join(meta["scope_limits"])
     for phrase in ("ETS(A,Ad,N) only", "No model selection", "the covered countries only", "aggregates mix large and small emitters", "two cutoffs with short, overlapping horizons (2 and 3 years ahead)",
-                   "does not establish forecast skill over the 19-year horizon", "no outlier handling", "flagged but not altered", "unseeded Monte Carlo (Backlog B1)", "territorial fossil fuel and cement CO2"):
+                   "does not establish forecast skill over the 19-year horizon", "no outlier handling", "flagged but not altered",
+                   "Output: point forecasts only. Week 4's 95% bands are a separate simulation and are not reproduced here.", "territorial fossil fuel and cement CO2"):
         assert phrase in text, phrase
     assert "ETS(A,Ad,N)" in meta["methodology"] and "Week 4's fit" in meta["methodology"] and "unchanged" in meta["methodology"]
     assert meta["attribution"]["license"] == "CC BY 4.0"

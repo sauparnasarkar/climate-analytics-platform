@@ -5,7 +5,7 @@ production input: Week 5's BAU pathway is that forecast, so the pathways start i
 per-country steps from -51% to +62%). This stage is the second artifact: **the same model, ETS(A,Ad,N) with an optimised damped trend, fitted on every observed year (1990 to
 the last complete OWID year)**, for use only as the BAU input of Week 5 and the Area 2 temperature translation. Week 4's fit is untouched: it keeps its teaching job.
 
-Writes `ets_baseline_full_data.csv` (country, year, mean; point forecasts only -- the 95% bands of the Week 4 export are an unseeded Monte Carlo, Backlog B1, and are not
+Writes `ets_baseline_full_data.csv` (country, year, mean; point forecasts only -- Week 4's 95% bands are a separate simulation and are not
 reproduced here) and `ets_baseline_full_data.json` (method, parameters, the step check, a backtest, data-anomaly flags and the scope limits).
 
 - **No outlier handling.** The 2020 COVID dip is left in the training data: in a backtest, fitting through 2021 or 2022 forecasts the following years about twice as accurately
@@ -54,7 +54,7 @@ SCOPE_LIMITS = [
     "COVID: the 2020 dip is left in the training data (no outlier handling): interpolating it gave no consistent benefit in the backtest. The damped trend can still mis-handle a "
     "dip and rebound for an individual country, which is why the per-country step check exists.",
     "Anomalies: single-year data anomalies (for example Kuwait 1991, the oil fires) are flagged but not altered, and they distort the affected country's fit.",
-    "Output: point forecasts only. Week 4's 95% bands are an unseeded Monte Carlo (Backlog B1) and are not reproduced.",
+    "Output: point forecasts only. Week 4's 95% bands are a separate simulation and are not reproduced here.",
     "Scope of emissions: territorial fossil fuel and cement CO2; land-use change is not part of this forecast.",
 ]
 
